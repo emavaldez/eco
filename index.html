@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECO — juegos en una isla gigante</title>
+<meta name="description" content="ECO: Battle Royale de luz, Escondite en la ciudad, Carrera, Caza del Tesoro y El Piso es Lava. 100 jugadores, sin armas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arcade, luminoso, juvenil; se juega, no se lee
+   IDEA: juegos sin violencia en una isla viva; tu copia (el Eco) es un holograma cian
+   PICTURE: la isla 3D en vivo detrás de cada pantalla
+   COLOUR and TYPE: cielo de tarde, cian Eco #46f2e2, amarillo sol #ffd23f; Lilita One + Nunito
+   LAYOUT: pantalla completa, HUD en las esquinas, menús en una tarjeta central */
+:root{--eco:#46f2e2;--sun:#ffd23f;--panel:rgba(12,20,38,.6);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#5f9ccc,#b9d3e4);color:#fff;font:16px/1.5 'Nunito',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:linear-gradient(180deg,rgba(8,18,40,.05),rgba(8,18,40,.5));overflow:auto}
+.screen[hidden]{display:none}
+.card{width:min(580px,100%);background:rgba(11,19,38,.66);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:2px solid rgba(255,255,255,.14);border-radius:24px;padding:26px 28px 22px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+h1{margin:-8px 0 0 -10px}
+h1.logo img{display:block;width:min(400px,100%);height:auto;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))}
+img.mini{display:block;width:150px;height:auto;margin:-6px 0 6px -6px}
+h2{font:400 46px/1.05 'Lilita One',system-ui,sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{font:400 22px/1.2 'Lilita One',system-ui,sans-serif;margin:6px 0 14px;color:var(--sun)}
+.card p{margin:0 0 10px;color:#e6eefc}
+.card b{color:#fff}
+.eco{color:var(--eco)}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:16px 0 20px;font-size:14px;font-weight:800;color:#dbe5f7}
+.ctl div{display:flex;gap:9px;align-items:center}
+kbd{font:400 13px/1.5 'Lilita One',system-ui,sans-serif;background:#fff;color:#18213a;border-radius:6px;padding:0 7px;min-width:26px;text-align:center;box-shadow:0 2px 0 #95a3c4;white-space:nowrap;display:inline-block}
+button{font:400 26px/1 'Lilita One',system-ui,sans-serif;border:0;border-radius:14px;padding:14px 38px;min-height:48px;background:var(--sun);color:#3a2600;cursor:pointer;box-shadow:0 5px 0 #b8890f}
+button:hover{filter:brightness(1.06)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b8890f}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.note{font-size:13px;color:#aebcdc;margin:12px 0 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
+button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 0 #6b6b6b}
+.qual{display:flex;align-items:center;gap:8px;font-weight:800;color:#dbe5f7;font-size:15px}
+.qual select{font:800 15px/1 'Nunito',system-ui,sans-serif;background:#1b2848;color:#fff;border:2px solid rgba(255,255,255,.25);border-radius:10px;padding:10px 12px;min-height:44px}
+.qual select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#loading{margin:0 0 14px}
+#loading[hidden]{display:none}
+.lbar{height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-bottom:6px}
+.lbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#46f2e2,#ffd23f);transition:width .2s}
+#loadTxt{font-size:13px;font-weight:800;color:#b9c6e4}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.stats div{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px}
+.stats b{display:block;font:400 26px/1.1 'Lilita One',system-ui,sans-serif}
+.stats span{font-size:12px;color:#b9c6e4}
+.ecobox{border:2px solid rgba(70,242,226,.5);background:rgba(70,242,226,.08);border-radius:14px;padding:10px 14px;margin:0 0 16px}
+.ecobox p{margin:0}
+
+#hud{position:fixed;inset:0;pointer-events:none;font-family:'Lilita One',system-ui,sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#hud[hidden]{display:none}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}
+#cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+#cross i:nth-child(1){left:-1px;top:-14px;width:2px;height:8px}
+#cross i:nth-child(2){left:-1px;top:6px;width:2px;height:8px}
+#cross i:nth-child(3){top:-1px;left:-14px;height:2px;width:8px}
+#cross i:nth-child(4){top:-1px;left:6px;height:2px;width:8px}
+#cross i:nth-child(5){left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%}
+#hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0}
+#hit::before,#hit::after{content:'';position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg);box-shadow:0 0 2px #000}
+#hit::after{transform:rotate(-45deg)}
+#hit.h::before,#hit.h::after{background:var(--sun)}
+#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at center,transparent 0,transparent 32vh,rgba(0,0,0,.94) calc(32vh + 2px))}
+#scope::before,#scope::after{content:'';position:absolute;background:rgba(0,0,0,.85)}
+#scope::before{left:50%;top:18vh;bottom:18vh;width:2px;margin-left:-1px}
+#scope::after{top:50%;left:calc(50% - 32vh);right:calc(50% - 32vh);height:2px;margin-top:-1px}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,30,40,.7));opacity:0}
+#stormTint{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(150,60,230,.12),rgba(110,30,190,.45));opacity:0;transition:opacity .4s}
+#banner{position:absolute;left:50%;top:15%;transform:translateX(-50%);font-size:34px;text-align:center;opacity:0;transition:opacity .35s;white-space:nowrap}
+#banner.show{opacity:1}
+#hud:has(#mapbox.big) #banner{left:calc((100% - 470px) / 2)}
+#banner.eco{color:var(--eco)}
+#banner small{display:block;font:800 16px/1.4 'Nunito',system-ui,sans-serif}
+#banner.rqb{font-size:46px;font-weight:900;background:linear-gradient(90deg,#ff3b3b,#ff9a1f,#ffe23a,#3dff6e,#34c6ff,#7a5cff,#ff4fd8,#ff3b3b);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rq 1.4s linear infinite;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+#banner.rqb small{color:#fff;-webkit-text-fill-color:#fff}
+#banner.rsb{font-size:40px;color:#ff2b4e;text-shadow:0 0 18px rgba(255,43,78,.9),0 3px 6px rgba(0,0,0,.7)}
+#banner.rsb small{color:#ffd0d8}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#flash.mq{animation:fmq 1.6s ease-out}
+#flash.sec{animation:fsec 1s ease-out}
+@keyframes fmq{0%{opacity:1;background:#fff}20%{opacity:.85;background:radial-gradient(circle,rgba(255,255,255,.9),rgba(255,92,240,.55) 40%,rgba(52,198,255,.4) 70%,rgba(255,226,58,.3))}100%{opacity:0;background:radial-gradient(circle,rgba(255,255,255,0),rgba(122,92,255,.3))}}
+@keyframes fsec{0%{opacity:.9;background:radial-gradient(circle,rgba(255,200,210,.85),rgba(255,43,78,.6) 50%,rgba(40,0,8,.6))}100%{opacity:0;background:rgba(255,43,78,0)}}
+.logo.force img{animation:lf .9s ease}
+@keyframes lf{30%{filter:drop-shadow(0 0 22px #ff5cf0) hue-rotate(180deg)}}
+#prompt{position:absolute;left:50%;top:calc(50% + 74px);transform:translateX(-50%);font:800 17px/1.3 'Nunito',system-ui,sans-serif;background:var(--panel);padding:7px 14px;border-radius:10px;white-space:nowrap;text-shadow:none}
+#prompt:empty{display:none}
+#prompt small{opacity:.8;font-size:13px}
+#prompt .wd{display:block;font:700 12px/1.3 'Nunito',system-ui,sans-serif;opacity:.85;font-style:normal;margin-top:2px;white-space:normal;max-width:420px}
+.rq{background:linear-gradient(90deg,#ff3b3b,#ff9a1f,#ffe23a,#3dff6e,#34c6ff,#7a5cff,#ff4fd8,#ff3b3b);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rq 2.2s linear infinite;font-weight:900}
+.rs{text-shadow:0 0 8px rgba(255,43,78,.8)}
+@keyframes rq{to{background-position:200% 0}}
+#prog{position:absolute;left:50%;top:calc(50% + 32px);transform:translateX(-50%);width:210px;text-align:center;display:none;font-size:16px}
+#prog .bar{height:7px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden;margin-top:3px}
+#prog i{display:block;height:100%;background:#fff;width:0}
+#feed{position:absolute;left:22px;bottom:118px;display:flex;flex-direction:column;gap:4px;font:800 14px/1.3 'Nunito',system-ui,sans-serif;text-shadow:none;max-width:44vw}
+#feed div{background:var(--panel);padding:4px 10px;border-radius:7px;width:fit-content}
+#feed .me{background:rgba(255,210,63,.28)}
+#mapbox{position:absolute;right:18px;top:18px;width:200px}
+#map{width:100%;aspect-ratio:1;border-radius:14px;border:3px solid rgba(255,255,255,.9);display:block;background:#36a6d6;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#mapbox.big{width:min(430px,62vh)}
+#info{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:19px}
+#stormTxt{font:800 13px/1.3 'Nunito',system-ui,sans-serif;margin-top:4px;background:rgba(90,25,140,.6);padding:4px 9px;border-radius:7px;text-shadow:none}
+#vitals{position:absolute;left:22px;bottom:22px;width:300px}
+.vrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.vrow b{width:44px;text-align:right;font-weight:400;font-size:22px}
+.vbar{flex:1;height:19px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;transform:skewX(-14deg)}
+.vbar i{display:block;height:100%;width:100%;transition:width .15s}
+.hp i{background:linear-gradient(#8af27a,#36b23c)}
+.sh i{background:linear-gradient(#8fdcff,#2d8cf0)}
+#slots{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:6px;align-items:flex-end}
+.slot{width:88px;height:88px;border-radius:11px;background:rgba(10,16,30,.62);border:2px solid rgba(255,255,255,.18);position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:5px 6px;font-size:13px;line-height:1.05;overflow:hidden;transition:transform .12s}
+.slot.sel{border-color:#fff;transform:translateY(-9px);box-shadow:0 0 0 2px rgba(255,255,255,.3)}
+.slot .k{position:absolute;top:3px;left:6px;font-size:12px;opacity:.85}
+.slot .a{position:absolute;top:3px;right:6px;font-size:12px}
+.slot .n{position:relative}
+.slot .ico{position:absolute;left:4px;top:14px;width:calc(100% - 8px);height:46%;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55));pointer-events:none}
+.slot.ecos .ico{top:6px;height:62%;opacity:.95}
+.slot.r5{animation:ultra 1.6s ease-in-out infinite}
+.slot.r6{background:radial-gradient(ellipse at 50% 38%,#ff2b4e88,transparent 70%),linear-gradient(160deg,#3a0a14,#0a0608 75%)!important;box-shadow:0 0 14px rgba(255,43,78,.55),inset 0 0 10px rgba(255,43,78,.35)}
+.slot.r7{border-color:transparent!important;background:linear-gradient(#141020,#141020) padding-box,linear-gradient(120deg,#ff3b3b,#ffe23a,#3dff6e,#34c6ff,#7a5cff,#ff4fd8) border-box!important;animation:rq7 2s linear infinite}
+.slot.r7 .r{background:linear-gradient(90deg,#ff3b3b,#ffe23a,#3dff6e,#34c6ff,#ff4fd8);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes rq7{to{filter:hue-rotate(360deg)}}
+@keyframes ultra{50%{box-shadow:0 0 18px #8fe3ff,inset 0 0 12px rgba(143,227,255,.5)}}
+.slot .r{position:relative;font:800 10px/1.1 'Nunito',system-ui,sans-serif;opacity:.9;text-shadow:none}
+.slot.ecos{border-color:var(--eco)}
+.slot.ecos i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(rgba(70,242,226,.2),rgba(70,242,226,.75))}
+.slot.ecos.ready{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 22px var(--eco)}}
+#mats{position:absolute;right:22px;bottom:22px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.mat{background:var(--panel);border-radius:9px;padding:4px 11px;font-size:18px;border:2px solid transparent;display:flex;gap:14px;min-width:130px;justify-content:space-between}
+.mat.on{border-color:#fff}
+#keys{font:800 12px/1.4 'Nunito',system-ui,sans-serif;opacity:.9;text-align:right;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#dmg .dn{position:absolute;left:0;top:0;font-size:22px;white-space:nowrap;pointer-events:none;will-change:transform}
+#dmg .dn.h{color:var(--sun);font-size:27px}
+#dmg .dn.s{color:#9adcff}
+#dmg .dn.heal{color:#6dff8e;font-size:18px}
+#dmg .dn.m{font:900 15px/1 'Nunito',system-ui,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+@media (max-width:760px){
+  .slot{width:54px;height:54px;font-size:10px}
+  .slot .ico{top:10px;height:40%}
+  .slot .r{display:none}
+  #vitals{width:170px} #mapbox{width:120px} #mats{display:none} #feed{bottom:96px}
+  .ctl{grid-template-columns:minmax(0,1fr)} .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.slot.ecos.ready,.slot.r5,.slot.r7,.rq,#banner.rqb{animation:none}#flash.mq,#flash.sec{animation-duration:.3s}}
+
+/* ---------- lobby ---------- */
+#menu{place-items:stretch;justify-items:start;padding:22px;background:linear-gradient(90deg,rgba(8,16,34,.78) 0%,rgba(8,16,34,.5) 36%,rgba(8,16,34,0) 58%)}
+.lobby{width:min(560px,100%);display:flex;flex-direction:column;gap:12px;align-self:center}
+.lobby h1.logo img{width:min(300px,70%)}
+.topbar{position:fixed;top:18px;right:22px;display:flex;gap:10px;align-items:center;z-index:2}
+.coins{display:flex;align-items:center;gap:8px;background:rgba(11,19,38,.72);border:2px solid rgba(255,210,63,.5);border-radius:999px;padding:6px 16px 6px 8px;font:400 24px/1 'Lilita One',system-ui,sans-serif;color:var(--sun)}
+i.coin{display:inline-block;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c0,#f2c230 45%,#b8860f 80%);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 0 0 2px #8a6208;vertical-align:middle}
+button i.coin{width:18px;height:18px;margin-right:6px}
+.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+button.mode{font:400 16px/1.1 'Lilita One',system-ui,sans-serif;padding:12px 8px 10px;min-height:86px;background:rgba(18,30,58,.78);color:#fff;border:2px solid rgba(255,255,255,.16);box-shadow:0 4px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;border-radius:14px}
+button.mode span{font:800 11px/1.25 'Nunito',system-ui,sans-serif;color:#b9c6e4}
+button.mode.on{background:linear-gradient(160deg,#ffd23f,#f39c12);color:#3a2600;border-color:#fff}
+button.mode.on span{color:#5a3a00}
+button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.mdesc{background:rgba(11,19,38,.66);border:2px solid rgba(255,255,255,.12);border-radius:16px;padding:12px 16px;font-size:15px;color:#e6eefc;min-height:96px;margin:0}
+.mdesc b{color:var(--sun);font:400 18px/1 'Lilita One',system-ui,sans-serif}
+.playrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#play{font-size:34px;padding:16px 54px;min-height:62px}
+.ghost{background:rgba(18,30,58,.85);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.45);font-size:20px;padding:12px 22px;border:2px solid rgba(255,255,255,.2)}
+.ghost:active{box-shadow:0 2px 0 rgba(0,0,0,.45)}
+.ghost.gold{border-color:rgba(255,210,63,.7);color:var(--sun)}
+.avtag{position:fixed;right:9%;bottom:12%;text-align:center;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.avtag b{display:block;font:400 30px/1.1 'Lilita One',system-ui,sans-serif}
+.avtag span{font:900 14px/1.2 'Nunito',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.help{font-size:13px;color:#b9c6e4;margin:0}
+.help kbd{font-size:12px}
+#escRow{display:flex;gap:10px;align-items:center}
+#escRow[hidden]{display:none}
+/* ---------- tienda ---------- */
+#shop{overflow:hidden;place-items:stretch;justify-items:start;padding:18px;background:linear-gradient(90deg,rgba(8,16,34,.9) 0%,rgba(8,16,34,.78) 52%,rgba(8,16,34,0) 66%)}
+.shopbox{width:min(760px,64vw);height:calc(100vh - 36px);min-height:0;display:flex;flex-direction:column;gap:10px}
+.shophead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.shophead h2{font-size:40px;margin:0}
+.tabs{display:flex;gap:6px}
+.tabs button,.rarf button{font:400 17px/1 'Lilita One',system-ui,sans-serif;padding:9px 16px;min-height:40px;background:rgba(18,30,58,.85);color:#dbe5f7;box-shadow:none;border:2px solid rgba(255,255,255,.14);border-radius:11px}
+.tabs button.on{background:var(--sun);color:#3a2600;border-color:#fff}
+.rarf{display:flex;gap:6px;flex-wrap:wrap}
+.rarf button{font-size:13px;padding:6px 11px;min-height:32px}
+.rarf button.on{border-color:#fff;background:rgba(255,255,255,.18);color:#fff}
+#grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;padding:2px 6px 30px 2px;align-content:start}
+.av{position:relative;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--rc) 45%,transparent),transparent 70%),linear-gradient(165deg,color-mix(in srgb,var(--rc) 30%,#101a30),#0b1326 78%);border:2px solid color-mix(in srgb,var(--rc) 70%,transparent);border-radius:14px;padding:6px 8px 9px;display:flex;flex-direction:column;gap:2px;cursor:pointer;transition:transform .12s}
+.av:hover{transform:translateY(-3px)}
+.av.pv{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.av img{width:100%;aspect-ratio:1.6;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5));opacity:0;transition:opacity .25s}
+.av img.ok{opacity:1}
+.av b{font:400 14px/1.15 'Lilita One',system-ui,sans-serif}
+.av span{font:800 11px/1.2 'Nunito',system-ui,sans-serif}
+.av button{margin-top:6px;font-size:16px;padding:7px 10px;min-height:34px;border-radius:10px;box-shadow:0 3px 0 #b8890f}
+.av button.use{background:#46f2e2;color:#06302c;box-shadow:0 3px 0 #1e9f93}
+.av .eq{margin-top:6px;font:400 15px/34px 'Lilita One',system-ui,sans-serif;color:#46f2e2;text-align:center}
+.av.r6{box-shadow:0 0 16px rgba(255,43,78,.5)}
+.av.r7{border-color:transparent;background:linear-gradient(#141020,#141020) padding-box,linear-gradient(120deg,#ff3b3b,#ffe23a,#3dff6e,#34c6ff,#7a5cff,#ff4fd8) border-box}
+.empty{grid-column:1/-1;color:#b9c6e4;font-weight:800}
+#shopMsg{min-height:22px;margin:0;color:#46f2e2;font-weight:900}
+/* ---------- HUD por modo ---------- */
+.vlab{font:900 12px/1 'Nunito',system-ui,sans-serif;letter-spacing:.08em;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.vbar.lz{position:relative}
+.vbar.lz i{background:linear-gradient(#fff6b0,#ffc83a 55%,#f39c12)}
+.vbar .cap{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.7)}
+#vitals .big{font-size:38px;line-height:1.05}
+#vitals .gold{color:var(--sun)}
+.role{display:inline-block;font-size:26px;padding:4px 14px;border-radius:10px;background:rgba(70,242,226,.25);border:2px solid var(--eco)}
+.role.seeker{background:rgba(255,90,70,.3);border-color:#ff7a6a;color:#ffd7d0}
+.vsub{font:800 13px/1.3 'Nunito',system-ui,sans-serif;margin-top:6px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#stormTxt.lv{background:rgba(190,60,10,.65)}
+#stormTxt.es{background:rgba(160,40,40,.6)}
+#stormTxt.ot{background:rgba(20,60,110,.62)}
+#lavaTint{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 100%,rgba(255,110,20,.55),rgba(255,60,0,.1) 60%,transparent);opacity:0;transition:opacity .3s}
+#board{position:absolute;left:22px;top:18px;min-width:210px;background:var(--panel);border-radius:12px;padding:8px 10px;font:800 14px/1.35 'Nunito',system-ui,sans-serif;text-shadow:none}
+#board[hidden]{display:none}
+#board .bt{font:400 15px/1.3 'Lilita One',system-ui,sans-serif;color:var(--sun);margin-bottom:2px}
+#board div:not(.bt){display:grid;grid-template-columns:22px 1fr auto;gap:6px}
+#board div.me{color:var(--sun)}
+#board i{font-style:normal;opacity:.9}
+#blind{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(20,10,10,.82),rgba(0,0,0,.97));display:grid;place-items:center;text-align:center}
+#blind[hidden]{display:none}
+#blind b{display:block;font-size:120px;line-height:1;color:#ff7a6a}
+#blind span{font:800 18px/1.4 'Nunito',system-ui,sans-serif}
+.slot.on{box-shadow:0 0 14px var(--eco)}
+#dmg .dn.heal{color:#ffe28a}
+.ecobox .mini{font-size:13px;color:#b9c6e4}
+.gold{color:var(--sun)}
+.endrow{display:flex;gap:12px;flex-wrap:wrap}
+#mats[hidden]{display:none}
+@media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="hud" hidden>
+  <div id="stormTint"></div>
+  <div id="lavaTint"></div>
+  <div id="vig"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="dmg"></div>
+  <div id="banner"></div>
+  <div id="flash"></div>
+  <div id="prog"><span id="progTxt"></span><div class="bar"><i id="progBar"></i></div></div>
+  <div id="prompt"></div>
+  <div id="feed"></div>
+  <div id="board" hidden></div>
+  <div id="mapbox"><canvas id="map" width="512" height="512"></canvas><div id="info"><span id="alive"></span><span id="kills"></span></div><div id="stormTxt"></div></div>
+  <div id="vitals"></div>
+  <div id="slots"></div>
+  <div id="mats"><div id="matList"></div><div id="keys">Q pared · C rampa · V material</div></div>
+  <div id="blind" hidden><div><b id="blindT">45</b><span>Estás contando con los ojos tapados…<br>Cuando llegue a cero, salí a buscar.</span></div></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="topbar"><div class="coins"><i class="coin"></i><span id="coinN">0</span></div></div>
+  <div class="lobby">
+    <h1 class="logo"><img src="logo.webp" alt="ECO" width="512" height="288"></h1>
+    <div class="modes" id="modes"></div>
+    <p class="mdesc" id="modeDesc"></p>
+    <div id="escRow" class="qual" hidden>Tu rol <select id="escRole"><option value="auto">Al azar</option><option value="esconder">Esconderme</option><option value="buscar">Buscar</option></select></div>
+    <div id="loading"><div class="lbar"><i id="loadBar"></i></div><span id="loadTxt">Generando el mundo…</span></div>
+    <div class="playrow">
+      <button id="play" disabled>Jugar</button>
+      <button class="ghost gold" id="openShop">Tienda</button>
+      <button class="ghost" id="openLocker">Vestuario <small id="owned"></small></button>
+    </div>
+    <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
+    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><span class="note" id="qnote"></span></div>
+  </div>
+  <div class="avtag"><b id="avName"></b><span id="avRar"></span></div>
+</div>
+
+<div id="shop" class="screen" hidden>
+  <div class="topbar"><div class="coins"><i class="coin"></i><span id="shopCoins">0</span></div></div>
+  <div class="shopbox">
+    <div class="shophead"><h2>Avatares</h2><div class="tabs" id="shopTabs"><button data-t="tienda">Tienda</button><button data-t="vestuario">Vestuario</button></div><button class="ghost" id="closeShop">Volver</button></div>
+    <div class="rarf" id="rarF"><button data-r="-1">Todas</button><button data-r="0">Común</button><button data-r="1">Poco común</button><button data-r="2">Raro</button><button data-r="3">Épico</button><button data-r="4">Legendario</button><button data-r="5">Ultra</button><button data-r="6">SECRETO</button><button data-r="7">???</button></div>
+    <p id="shopMsg">Las monedas se ganan jugando. Los avatares SECRETO y ??? solo salen de sus cofres.</p>
+    <div id="grid"></div>
+  </div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="card">
+    <h2>Pausa</h2>
+    <p>La partida está detenida.</p>
+    <div class="row"><button id="resume">Seguir jugando</button><button class="ghost" id="quit">Salir al lobby</button>
+      <label class="qual">Gráficos <select id="quality2"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label></div>
+  </div>
+</div>
+
+<div id="end" class="screen" hidden>
+  <div class="card">
+    <img class="mini" src="logo.png" alt="ECO" width="512" height="288">
+    <h2 id="endT"></h2>
+    <p id="endS"></p>
+    <div class="stats" id="endStats"></div>
+    <div class="ecobox"><p id="endEco"></p></div>
+    <div class="endrow"><button id="again">Jugar de nuevo</button><button class="ghost" id="toLobby">Volver al lobby</button></div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

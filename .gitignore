@@ -1,0 +1,9 @@
+# copias locales que solo usan las pruebas (el juego carga three.js desde jsDelivr)
+addons/
+three.core.js
+three.module.js
+modeltest.html
+models/*.glb
+node_modules/
+.vercel/
+.DS_Store
