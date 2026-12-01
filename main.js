@@ -336,7 +336,7 @@ function newBatches() {
     paintFlat: new GX.Batch(GX.M.paintFlat, { far: 270 }), wood: new GX.Batch(GX.M.wood, { uv: 0.6, far: 420 }), plastic: new GX.Batch(GX.M.plastic, { far: 210 }),
     carPaint: new GX.Batch(GX.M.carPaint, { far: 520 }), rubber: new GX.Batch(GX.M.rubber, { far: 260 }), chrome: new GX.Batch(GX.M.chrome, { far: 260 }),
     bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
-    tiles: new GX.Batch(GX.M.tiles), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
+    tiles: new GX.Batch(GX.M.tiles), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
 let bushGrid = new Map(), noGrass = [];
@@ -420,11 +420,16 @@ function buildCity() {
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const cx = -E + P / 2 + i * P, cz = -E + P / 2 + j * P, h = BS / 2, top = CY + 0.14;
     const x0 = cx - h, x1 = cx + h, z0 = cz - h, z1 = cz + h;
-    slab(x0, x1, z0, z0 + SW, top, 0xbdb8ae); slab(x0, x1, z1 - SW, z1, top, 0xbdb8ae);
-    slab(x0, x0 + SW, z0 + SW, z1 - SW, top, 0xbdb8ae); slab(x1 - SW, x1, z0 + SW, z1 - SW, top, 0xbdb8ae);
-    for (const [ax, az, bx2, bz2] of [[x0, z0, x1, z0 + 0.16], [x0, z1 - 0.16, x1, z1], [x0, z0, x0 + 0.16, z1], [x1 - 0.16, z0, x1, z1]]) B.concrete.add(BOXG, GX.mtx((ax + bx2) / 2, top - 0.02, (az + bz2) / 2, 0, 0, 0, bx2 - ax, 0.08, bz2 - az), 0x8f8b84, 0.5);
-    /* faroles en las esquinas y árboles en la vereda */
-    for (const [sx, sz] of [[-1, -1], [1, 1], [1, -1], [-1, 1]]) if ((i + j + sx + sz) % 2 === 0) addLamp(cx + sx * (h - 0.8), cz + sz * (h - 0.8), Math.atan2(-sx, -sz));
+    /* veredas de baldosas con cordón de hormigón y cuneta */
+    const VT = 0xf0ece4;
+    slab(x0, x1, z0, z0 + SW, top, VT, B.vereda); slab(x0, x1, z1 - SW, z1, top, VT, B.vereda);
+    slab(x0, x0 + SW, z0 + SW, z1 - SW, top, VT, B.vereda); slab(x1 - SW, x1, z0 + SW, z1 - SW, top, VT, B.vereda);
+    for (const [ax, az, bx2, bz2] of [[x0, z0, x1, z0 + 0.22], [x0, z1 - 0.22, x1, z1], [x0, z0, x0 + 0.22, z1], [x1 - 0.22, z0, x1, z1]]) B.concrete.add(BOXG, GX.mtx((ax + bx2) / 2, (CY - 0.2 + top + 0.025) / 2, (az + bz2) / 2, 0, 0, 0, bx2 - ax, top + 0.025 - CY + 0.2, bz2 - az), 0xcdc9c1, 0.5);
+    for (const [ax, az, bx2, bz2] of [[x0 - 0.38, z0 - 0.38, x1 + 0.38, z0], [x0 - 0.38, z1, x1 + 0.38, z1 + 0.38], [x0 - 0.38, z0, x0, z1], [x1, z0, x1 + 0.38, z1]]) B.paintFlat.add(BOXG, GX.mtx((ax + bx2) / 2, CY + 0.031, (az + bz2) / 2, 0, 0, 0, bx2 - ax, 0.006, bz2 - az), 0x2c2e31);
+    if (Math.random() < 0.6) GX.addDrain(B, x0 + rand(3, 7), CY + 0.035, z0 - 0.2, 0);
+    if (Math.random() < 0.6) GX.addDrain(B, x1 + 0.2, CY + 0.035, z1 - rand(3, 7), Math.PI / 2);
+    /* faroles a mitad de cuadra y árboles en la vereda */
+    for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if ((i + j + sx + sz + 4) % 2 === 0) { const off = (Math.random() < 0.5 ? -1 : 1) * rand(4, 9); addLamp(cx + (sx ? sx * (h - 0.6) : off), cz + (sz ? sz * (h - 0.6) : off), Math.atan2(sx, sz)); }
     for (const side of [0, 1, 2, 3]) {
       if (Math.random() < 0.45) continue;
       const t = rand(-h + 6, h - 6), x = side < 2 ? cx + t : cx + (side === 2 ? -1 : 1) * (h - 1.5), z = side < 2 ? cz + (side === 0 ? -1 : 1) * (h - 1.5) : cz + t;
@@ -432,6 +437,29 @@ function buildCity() {
       addSolid({ kind: 'circle', x, z, r: tr.trunkR + 0.08, top: 999, res: 'wood', hp: 300, vis: tr.ranges }, [proxy(PCYL, x, top + tr.height / 2, z, tr.trunkR, tr.height, tr.trunkR), proxy(PSPH, tr.cx, tr.crownY, tr.cz, tr.crownR, tr.crownR * 0.85, tr.crownR)]);
     }
     cityBlock(cityBlockType(i, j), cx, cz, h - SW, top, i, j);
+  }
+  /* semáforos en las esquinas de adentro, carteles con el nombre de las calles y tapas en el asfalto */
+  for (let a = 1; a < N; a++) for (let b = 1; b < N; b++) {
+    const x = -E + a * P, z = -E + b * P, litA = Math.random() < 0.5 ? 0 : 2, litB = 2 - litA, o = ST / 2 + 0.55;
+    for (const [sx, sz] of [[1, 1], [-1, -1]]) {
+      const px = x + sx * o, pz = z + sz * o;
+      GX.addTrafficLight(B, px, CY + 0.14, pz, sz > 0 ? Math.PI : 0, litA, litB);
+      addSolid({ kind: 'circle', x: px, z: pz, r: 0.14, top: 999, res: null, hp: Infinity }, [proxy(PCYL, px, CY + 2, pz, 0.1, 4, 0.1)]);
+    }
+  }
+  const signs = [], SN = ['Av. Libertad', 'Belgrano', 'Sarmiento', 'Rivadavia', 'Mitre', 'San Martín', 'Moreno', 'Alsina', 'Brown', 'Lavalle', 'Av. del Puerto', 'Corrientes', 'Tucumán', 'Florida', 'Maipú', 'Esmeralda', 'Suipacha', 'Paraná', 'Uruguay', 'Av. Costanera'];
+  for (let a = 0; a <= N; a++) for (let b = 0; b <= N; b++) {
+    const x = -E + a * P, z = -E + b * P, px = x - (ST / 2 + 0.55), pz = z + (ST / 2 + 0.55);
+    if (a === 0 || b === N) continue;
+    B.chrome.add(PCYL, GX.mtx(px, CY + 1.75, pz, 0, 0, 0, 0.05, 3.5, 0.05), 0x3a3d42);
+    signs.push({ x: px + 0.62, y: CY + 3.25, z: pz, ry: 0, row: 10 + b }, { x: px, y: CY + 3.52, z: pz - 0.62, ry: Math.PI / 2, row: a });
+    addSolid({ kind: 'circle', x: px, z: pz, r: 0.08, top: 999, res: null, hp: Infinity }, []);
+  }
+  world.add(GX.makeStreetSigns(SN, signs));
+  for (let k = 0; k <= N; k++) for (let b = 0; b < N; b++) {
+    const L = -E + k * P, mid = -E + b * P + P / 2;
+    if (Math.random() < 0.4) GX.addManhole(B, L + pick([-2.6, 2.6]), CY + 0.035, mid + rand(-12, 12));
+    if (Math.random() < 0.4) GX.addManhole(B, mid + rand(-12, 12), CY + 0.035, L + pick([-2.6, 2.6]));
   }
   /* autos estacionados junto al cordón y paradas de colectivo */
   for (let k = 0; k <= N; k++) for (let b = 0; b < N; b++) {
@@ -450,7 +478,7 @@ function buildCity() {
   for (let i = 0; i < 28; i++) { const a = rand(0, 6.28), r = rand(CITY.E + 10, CITY.E + 40); const x = Math.cos(a) * r, z = Math.sin(a) * r; if (terrainH(x, z) > 1.2) addChest(x, z, 'chest', rand(0, 6.28), randTier(0)); }
 }
 function cityHouse(x, z, w, d, door, top) {
-  const R = GX.addHouse(B, x, top - 0.14, z, w, d, rand(4.2, 6.2), door, pick(GX.HOUSE_TONES), { pitched: Math.random() < 0.55, brick: Math.random() < 0.3, walk: true, doorGround: 0.14 });
+  const R = GX.addHouse(B, x, top - 0.14, z, w, d, rand(4.2, 6.2), door, pick(GX.HOUSE_TONES), { pitched: Math.random() < 0.55, brick: Math.random() < 0.3, walk: true, doorGround: 0.14, garage: Math.random() < 0.5, two: Math.random() < 0.45 });
   addKitSolids(R.solids); for (const r of R.regions) regAdd(r); foots.push(R.foot);
   noGrass.push({ minX: R.foot.minX - 1.6, maxX: R.foot.maxX + 1.6, minZ: R.foot.minZ - 1.6, maxZ: R.foot.maxZ + 1.6 });
   const sp = R.spots.slice();
@@ -621,7 +649,7 @@ function addHouse(x, z, w, d, h, p) {
   if (Math.abs(dx) > Math.abs(dz)) nx = Math.sign(dx) || 1; else nz = Math.sign(dz) || 1;
   const half = nx ? w / 2 : d / 2;
   const doorGround = terrainH(x + nx * (half + 1.2), z + nz * (half + 1.2)) - y;
-  const opt = { pitched: Math.random() < (p.town ? 0.45 : 0.35), brick: Math.random() < 0.3, walk: !!p.town && ymax - ymin < 0.35, doorGround };
+  const opt = { pitched: Math.random() < (p.town ? 0.45 : 0.35), brick: Math.random() < 0.3, walk: !!p.town && ymax - ymin < 0.35, doorGround, garage: ymax - ymin < 0.6 && Math.random() < 0.45, two: Math.random() < 0.35 };
   const R = GX.addHouse(B, x, y, z, w, d, Math.max(h, 4.2), { nx, nz }, pick(GX.HOUSE_TONES), opt);
   addKitSolids(R.solids);
   for (const r of R.regions) regAdd(r);
@@ -967,6 +995,7 @@ const sfxEco = () => { [392, 523, 784, 1046].forEach((f, i) => sTone(f, 0.3, 0.0
 const sfxCoin = (big) => { sTone(big ? 1046 : 1318, 0.07, 0.06, 'square', null); sTone(big ? 1568 : 1760, 0.12, 0.05, 'square', null, 0.06); };
 const sfxOrb = () => sTone(880, 0.18, 0.06, 'sine', 1760);
 const sfxTag = (p) => { const v = volAt(p); if (v < 0.02) return; sTone(1200, 0.08, 0.1 * v, 'triangle', 600); sNoise(0.12 * v, 0.08, 3000); };
+function sfxWhistle(p) { const v = volAt(p); if (v < 0.02) return; sTone(1700, 0.16, 0.09 * v, 'sine', 2500); sTone(2500, 0.22, 0.09 * v, 'sine', 1600, 0.22); }
 const sfxRing = () => [784, 1046, 1318].forEach((f, i) => sTone(f, 0.14, 0.07, 'triangle', null, i * 0.05));
 const sfxOut = () => { sTone(660, 0.5, 0.08, 'sine', 160); sNoise(0.15, 0.6, 1200); };
 function sfxGadget(type, p) {
@@ -1174,6 +1203,17 @@ function doTag(c, t) {
     const left = everyone.filter((q) => q.alive && real(q) && q.role === 'hider').length;
     if ([10, 5, 3, 2, 1].includes(left) && !aliveAnnounced[left]) { aliveAnnounced[left] = true; if (player.role === 'seeker' || left <= 3) banner(left === 1 ? '¡Queda 1 escondido!' : `Quedan ${left} escondidos`, 2); }
   }
+}
+/* silbar en el escondite: da monedas, pero los buscadores cercanos te oyen */
+function whistle(c) {
+  if (mode !== 'esc' || !hs || hs.phase !== 'seek' || c.role !== 'hider' || !c.alive || c.whistleCd > 0) return false;
+  c.whistleCd = 15;
+  GX.fx.ring(V3(c.pos.x, c.pos.y + 0.2, c.pos.z), 9, 0xffe28a, 0.8, true); GX.fx.sparks(V3(c.pos.x, c.pos.y + 2.1, c.pos.z), 14, 0xffe28a, 2, 0.08, -1, 0.7);
+  sfxWhistle(c.pos);
+  hs.pings.push({ x: c.pos.x, z: c.pos.z, t: time });
+  for (const s of everyone) if (s.alive && s.role === 'seeker' && s.ai && !s.isPlayer && dist2(s, c) < 55 && !s.ai.chase) { s.ai.seenPos = c.pos.clone(); goalTo(s.ai, c.pos.x, c.pos.z, c.pos.y, 'search', null, 9); s.ai.sprint = true; s.ai.lookT = 0; }
+  if (c.isPlayer) { stats.whistles++; banner('¡Silbaste! +15 monedas', 1.5, '', 'Los buscadores cercanos te oyeron'); }
+  return true;
 }
 /* quedar afuera (sin luz, o tocar la lava): se vuelve espectador */
 function knockOut(c, by, why) {
@@ -1541,6 +1581,7 @@ function physics(c, dt) {
 }
 function timers(c, dt) {
   c.swingT = Math.max(0, c.swingT - dt);
+  c.whistleCd = Math.max(0, (c.whistleCd || 0) - dt);
   c.useCd = Math.max(0, c.useCd - dt); c.tagCd = Math.max(0, c.tagCd - dt); c.protT = Math.max(0, c.protT - dt); c.frozenT = Math.max(0, c.frozenT - dt);
   if (c.turboT > 0) { c.turboT -= dt; if (c.onGround && Math.random() < dt * 14) GX.fx.sparks(V3(c.pos.x, c.pos.y + 0.15, c.pos.z), 2, 0xffd23f, 1.2, 0.1, -2, 0.35); }
   if (c.capaT > 0) { c.capaT -= dt; if (c.capaT <= 0) GX.setHolo(c.h, false); }
@@ -1626,6 +1667,7 @@ function onKey(code) {
   else if (code === 'KeyC' && MODES[mode].build && p.state === 'ground' && !p.swimming) placeBuild(p, 'ramp');
   else if (code === 'KeyV' && MODES[mode].build) { p.buildMat = (p.buildMat + 1) % 3; renderMats(); }
   else if (code === 'KeyG') deployEco();
+  else if (code === 'KeyH') { if (!whistle(p) && mode === 'esc' && p.role === 'hider' && p.whistleCd > 0) banner(`Podés volver a silbar en ${Math.ceil(p.whistleCd)} s`, 1.2); }
 }
 let spectating = null;
 function spectateNext() {
@@ -1802,6 +1844,7 @@ function thinkHider(b) {
   if (d < 1.1 && Math.abs(ai.spot.y - b.pos.y) < 1.6) {
     ai.hold = true; ai.goal = null;
     if (!b.disg && hasG(b, 'disfraz') && ai.spot.kind !== 'arbusto' && Math.random() < 0.4) botUse(b, 'disfraz');
+    if (hs.phase === 'seek' && Math.random() < 0.008 * (1 + b.pers.greed) && !everyone.some((s) => s.alive && s.role === 'seeker' && dist2(s, b) < 32)) whistle(b);
   } else {
     ai.hold = false;
     if (!ai.goal) goalTo(ai, ai.spot.x, ai.spot.z, ai.spot.y, 'spot', ai.spot, 40);
@@ -2137,7 +2180,7 @@ function updateHUD(dt) {
     lastVitals = v;
     const el = $('vitals');
     if (mode === 'br') el.innerHTML = `<div class="vlab">LUZ</div><div class="vrow"><b>${Math.max(0, Math.ceil(p.luz))}</b><div class="vbar lz"><i style="width:${clamp(p.luz, 0, LUZ_CAP) / LUZ_CAP * 100}%"></i><span class="cap" style="left:${MAX_LUZ / LUZ_CAP * 100}%"></span></div></div>`;
-    else if (mode === 'esc') el.innerHTML = `<div class="role ${p.role}">${p.role === 'seeker' ? 'BUSCADOR' : 'ESCONDIDO'}</div><div class="vsub">${p.role === 'seeker' ? 'Tocá a los escondidos con clic' : 'Que no te encuentren hasta el final'}</div>`;
+    else if (mode === 'esc') el.innerHTML = `<div class="role ${p.role}">${p.role === 'seeker' ? 'BUSCADOR' : 'ESCONDIDO'}</div><div class="vsub">${p.role === 'seeker' ? 'Tocá a los escondidos con clic · los silbidos se ven en el mapa' : 'Que no te encuentren · <kbd>H</kbd> silbar (+15 monedas)'}</div>`;
     else if (mode === 'lava') el.innerHTML = `<div class="vlab">ALTURA SOBRE LA LAVA</div><div class="big">${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) + ' m' : '—'}</div>`;
     else if (mode === 'tesoro') el.innerHTML = `<div class="vlab">TUS MONEDAS</div><div class="big gold">${p.score}</div>`;
     else el.innerHTML = `<div class="vlab">AROS</div><div class="big">${p.finishT ? '¡Llegaste!' : `${p.ring} / ${race.rings.length}`}</div>`;
@@ -2257,6 +2300,7 @@ function drawMap() {
   for (const ch of chests) if (ch.kind === 'supply' && !ch.open) { x.fillRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); x.strokeRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); }
   for (const ch of chests) if (ch.tier >= 5 && !ch.open) { const mx = w2m(ch.x), mz = w2m(ch.z), r = ch.tier === 6 ? 9 : 7; x.save(); x.translate(mx, mz); x.rotate(Math.PI / 4); x.fillStyle = ch.tier === 6 ? `hsl(${(rainbowT * 80) % 360},95%,62%)` : '#ff2b4e'; x.fillRect(-r / 2, -r / 2, r, r); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(-r / 2, -r / 2, r, r); x.restore(); }
   if (player && player.radarT > 0) for (const c of everyone) { if (!c.alive || c === player || c.isClone && !c.decoy) continue; if (dist2(c, player) > 90) continue; if (mode === 'esc' && player.role === c.role) continue; dot(x, c.pos.x, c.pos.z, 4.5, mode === 'esc' && c.role === 'seeker' ? '#ff7a6a' : '#7dffb0', '#0a1a10'); }
+  if (mode === 'esc' && hs) { hs.pings = hs.pings.filter((q) => time - q.t < 4); for (const q of hs.pings) { const k = (time - q.t) / 4; x.beginPath(); x.arc(w2m(q.x), w2m(q.z), 5 + k * 14, 0, Math.PI * 2); x.strokeStyle = `rgba(255,226,138,${1 - k})`; x.lineWidth = 3; x.stroke(); } }
   if (mode === 'esc' && player && player.role === 'seeker') for (const c of everyone) if (c.alive && c.role === 'seeker' && c !== player && real(c)) dot(x, c.pos.x, c.pos.z, 3.5, 'rgba(255,122,106,.85)');
   for (const c of clones) if (c.alive) dot(x, c.pos.x, c.pos.z, 5, '#46f2e2');
   const me = spectating && !player.alive ? spectating : player;
@@ -2301,7 +2345,7 @@ function setupBR() {
 }
 function setupEsc() {
   const sx = 0, sz = CITY.P / 2;
-  hs = { phase: 'hide', t: 45, dur: 240, sx, sz, playerFound: 0 };
+  hs = { phase: 'hide', t: 45, dur: 240, sx, sz, playerFound: 0, pings: [] };
   const pr = escRole === 'auto' ? (Math.random() < 0.15 ? 'seeker' : 'hider') : escRole === 'buscar' ? 'seeker' : 'hider';
   const seeker = pr === 'seeker' ? player : pick(bots);
   for (const c of everyone) {
@@ -2496,7 +2540,7 @@ function startMatch(m = mode) {
   removeLobbyAvatar();
   clearChars();
   time = 0; feedItems = []; renderFeed();
-  stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, unlocked: [] };
+  stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [] };
   ecoE = 0; endTimer = -1; result = null; matchOver = false; landedAnnounced = false; aliveAnnounced = {}; spectating = null;
   storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
   blimpMesh.visible = false; GX.setLava(false);
@@ -2518,7 +2562,7 @@ function reward() {
     if (p.role === 'hider') { base = 350; why = 'Nadie te encontró'; }
     else if (hs.playerFound) { const sv = hs.playerFound - 45; base = 60 + Math.floor(Math.max(0, sv) / 10) * 8; why = `Aguantaste ${fmtTime(Math.max(0, sv))} escondido`; }
     else { base = 80; why = 'Buscador'; }
-    base += stats.tags * 30; if (r.seekersWin && p.role === 'seeker') base += 100;
+    base += stats.tags * 30 + stats.whistles * 15; if (r.seekersWin && p.role === 'seeker') base += 100;
   }
   else if (mode === 'carrera') { const pl = r.place || placeOf(p); base = pl === 1 ? 400 : pl <= 3 ? 300 : pl <= 10 ? 180 : p.finishT ? 120 : 60 + p.ring * 2; why = p.finishT ? `Llegaste ${pl}º` : `Puesto ${pl}º`; }
   else if (mode === 'tesoro') { const pl = r.place || placeOf(p); base = (pl === 1 ? 350 : pl <= 3 ? 250 : pl <= 10 ? 150 : 70); why = `Puesto ${pl}º`; }
@@ -2581,7 +2625,7 @@ function goLobby() {
 }
 const MODE_INFO = {
   br: ['Battle Royale', 'Último en brillar', 'Saltá del dirigible con 99 Ecos. Tu luz se gasta de a poco: juntá orbes, abrí cofres y robale luz a los demás con un toque. Si te quedás sin luz, quedás afuera. Afuera de la zona, la tormenta te apaga más rápido.'],
-  esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás.'],
+  esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
   carrera: ['Carrera de Ecos', 'Aros por toda la isla', 'Una carrera de 100 jugadores por los caminos de la isla. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas con resortes, alas y jetpacks.'],
   tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
   lava: ['El Piso es Lava', 'Subí o te quemás los pies', 'La lava sube desde el mar. Buscá los cerros, construí escaleras con rampas y usá jetpacks o burbujas. Ganás si seguís arriba cuando termina.'],
@@ -2598,6 +2642,8 @@ function renderMenu() {
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'); if (!b) return; mode = b.dataset.m; renderMenu(); });
 $('escRole').addEventListener('change', (e) => { escRole = e.target.value; });
+function setHora(k, save = true) { GX.setTimeOfDay(k); $('hora').value = GX.todName; if (save) { try { localStorage.setItem('eco-hora', GX.todName); } catch (e) { /* sin almacenamiento */ } } }
+$('hora').addEventListener('change', (e) => setHora(e.target.value));
 /* tienda */
 let shopTab = 'tienda', shopRar = -1;
 const thumbQueue = []; let thumbBusy = false;
@@ -2726,7 +2772,7 @@ function frame(now) {
 }
 
 /* ---------- entrada ---------- */
-const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'ShiftLeft', 'ShiftRight']);
+const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyH', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'ShiftLeft', 'ShiftRight']);
 addEventListener('keydown', (e) => {
   if (state !== 'playing') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!locked) { paused ? resume() : pause(); } return; }
@@ -2798,6 +2844,7 @@ for (const id of ['quality', 'quality2']) $(id).addEventListener('change', (e) =
     Object.assign(ICONS, GX.makeIcons(specs));
   } catch (e) { console.warn('ECO: íconos no disponibles', e); }
   setQuality(saved || 'alta', !saved);
+  { let h = null; try { h = localStorage.getItem('eco-hora'); } catch (e) { h = null; } setHora(h || 'mediodia', false); }
   $('qnote').textContent = '';
   ready = true;
   $('loading').hidden = true; $('play').disabled = false;
@@ -2823,7 +2870,7 @@ window.__eco = {
   look: (y, p) => { yaw = y; pitch = p; },
   give: (type) => giveItem(player, makeGadget(type)), use: (i) => useGadget(player, i),
   ecoFull: () => { ecoE = 100; }, coins: (n) => SHOP.addCoins(n), shop: SHOP,
-  setQuality: (q) => setQuality(q), noAuto: () => { autoQ = null; },
+  setQuality: (q) => setQuality(q), noAuto: () => { autoQ = null; }, hora: (k) => setHora(k, false), whistle: () => whistle(player),
   h: (x, z) => terrainH(x, z), lobbyGo: goLobby, openShop, closeShop,
   interact: () => { const f = findInteract(player); return f ? (f.ch ? { ch: f.ch.tier, x: f.ch.x, z: f.ch.z } : { L: f.L.item.type }) : null; },
   forceMythic: () => { mythicForce = true; }, get mythic() { return mythic; },

@@ -37,7 +37,7 @@ sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 620 });
 sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.045;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x56653f, 0.6));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x56653f, 0.6); scene.add(hemi);
 export function followSun(p) {
   const tx = Math.round(p.x * 2) / 2, tz = Math.round(p.z * 2) / 2;
   sun.position.set(tx + SUN_DIR.x * 240, p.y + SUN_DIR.y * 240, tz + SUN_DIR.z * 240);
@@ -192,6 +192,15 @@ const TEX_STEPS = [
     const pc = 0.33 + pr * 0.12; r = lerp(r, pc * 1.05, peb * 0.6); g = lerp(g, pc * 0.95, peb * 0.6); b = lerp(b, pc * 0.82, peb * 0.6);
     o.r = r; o.g = g; o.b = b; o.h = n2 * 0.5 + n1 * 0.4 + peb * (1 - W1) * 0.5;
   }, 4); }],
+  ['vereda', () => genTex(512, (u, v, o) => {
+    const tu = u * 4, tv = v * 4, iu = Math.floor(tu), iv = Math.floor(tv), fu = tu - iu, fv = tv - iv;
+    const tone = h1(iu * 7 + iv * 13 + 3) - 0.5, grout = Math.min(fu, 1 - fu, fv, 1 - fv) < 0.022;
+    const su = (fu * 4) % 1, sv = (fv * 4) % 1, bump = su > 0.2 && su < 0.8 && sv > 0.2 && sv < 0.8 ? 1 : 0;
+    const n = fbm(u * 32, v * 32, 32, 32, 3), stain = fbm(u * 3, v * 3, 3, 3, 4), chip = h1(iu * 31 + iv * 17) > 0.93 && fu > 0.6 && fv < 0.35 ? 0.1 : 0;
+    let c = 0.74 + tone * 0.06 + n * 0.05 - Math.max(0, stain) * 0.13 - chip;
+    if (grout) c = 0.45 + n * 0.04;
+    o.r = c * 1.03; o.g = c * 0.99; o.b = c * 0.92; o.h = grout ? 0 : 0.45 + bump * 0.3 + n * 0.12 - chip * 2;
+  }, 3)],
   ['sand', () => genTex(512, (u, v, o) => {
     const w = fbm(u * 4, v * 4, 4, 4, 3), rip = Math.sin((v * 10 + u + w * 1.8) * Math.PI * 2), gr = fbm(u * 80, v * 80, 80, 80, 2), n1 = fbm(u * 6, v * 6, 6, 6, 4);
     o.r = 0.80 + n1 * 0.12 + gr * 0.1; o.g = 0.72 + n1 * 0.11 + gr * 0.09; o.b = 0.55 + n1 * 0.09 + gr * 0.07; o.h = rip * 0.25 + gr * 0.6 + n1 * 0.3;
@@ -342,6 +351,8 @@ function makeMaterials() {
   for (const m of [M.chests[5], M.chests[6]]) m.onBeforeCompile = M.weapon.onBeforeCompile;
   M.chest = M.chests[0];
   M.tiles = S({ map: T.tiles.map, normalMap: T.tiles.nmap, vertexColors: true, roughness: 0.78 });
+  M.vereda = S({ map: T.vereda.map, normalMap: T.vereda.nmap, vertexColors: true, roughness: 0.86 });
+  M.glowV = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   M.hbrick = S({ map: T.hbrick.map, normalMap: T.hbrick.nmap, vertexColors: true, roughness: 0.9 });
   M.wire = S({ color: 0x1a1a1a, roughness: 0.6 });
   M.supply = S({ map: T.metal.map, normalMap: T.metal.nmap, vertexColors: true, roughness: 0.45, metalness: 0.5, emissive: 0x3a9cff, emissiveIntensity: 0.1 });
@@ -354,20 +365,44 @@ function makeMaterials() {
 export const buildMat = (mi, k = 1) => M.build[mi][clamp(Math.round((1 - k) * 5), 0, 5)];
 
 /* ---------- cielo, entorno y agua ---------- */
-let sky = null;
+let sky = null, skyEnv = null;
+/* hora del día: el sol, el cielo, la niebla y el reflejo del entorno cambian juntos */
+export const TOD = {
+  manana: { n: 'Mañana', el: 13, az: 108, sun: 0xffdcb4, si: 5.4, fog: [1.5, 1.68, 1.98], hs: 0xd6e6ff, hg: 0x5a6644, hi: 0.58, tur: 2.4, ray: 1.7, mie: 0.006, env: 1.05, exp: 0.54 },
+  mediodia: { n: 'Mediodía', el: 27, az: 228, sun: 0xffe4c0, si: 6.6, fog: [1.62, 1.82, 2.12], hs: 0xcfe3ff, hg: 0x56653f, hi: 0.6, tur: 3.0, ray: 1.25, mie: 0.005, env: 1.15, exp: 0.5 },
+  atardecer: { n: 'Atardecer', el: 5, az: 252, sun: 0xff9a58, si: 4.6, fog: [1.78, 1.36, 1.14], hs: 0xffc9a2, hg: 0x4a4636, hi: 0.5, tur: 7, ray: 2.6, mie: 0.014, env: 0.85, exp: 0.62 },
+};
+export let todName = 'mediodia';
+function rebuildEnv() {
+  if (!sky) return;
+  const u = sky.material.uniforms;
+  const pm = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(), s2 = new Sky(); s2.scale.setScalar(1000);
+  const u2 = s2.material.uniforms; for (const k of Object.keys(u)) if (u2[k] && u[k].value !== undefined) { if (u[k].value.copy) u2[k].value.copy(u[k].value); else u2[k].value = u[k].value; }
+  u2.cloudCoverage.value = 0.3; u2.showSunDisc.value = 0;
+  env.add(s2);
+  const tex = pm.fromScene(env, 0, 0.1, 2000).texture;
+  if (skyEnv) skyEnv.dispose();
+  skyEnv = tex; scene.environment = tex;
+  pm.dispose(); s2.geometry.dispose(); s2.material.dispose();
+}
+export function setTimeOfDay(k) {
+  const P = TOD[k] || TOD.mediodia; todName = TOD[k] ? k : 'mediodia';
+  SUN_DIR.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - P.el), THREE.MathUtils.degToRad(P.az));
+  sun.color.setHex(P.sun); sun.intensity = P.si;
+  hemi.color.setHex(P.hs); hemi.groundColor.setHex(P.hg); hemi.intensity = P.hi;
+  FOG_BASE.setRGB(...P.fog);
+  renderer.toneMappingExposure = P.exp;
+  scene.environmentIntensity = P.env;
+  if (sky) { const u = sky.material.uniforms; u.turbidity.value = P.tur; u.rayleigh.value = P.ray; u.mieCoefficient.value = P.mie; u.sunPosition.value.copy(SUN_DIR); rebuildEnv(); }
+}
 function makeSky() {
   sky = new Sky(); sky.scale.setScalar(3000);
   const u = sky.material.uniforms;
   u.turbidity.value = 3.0; u.rayleigh.value = 1.25; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(SUN_DIR);
   u.cloudCoverage.value = 0.32; u.cloudDensity.value = 0.5; u.cloudScale.value = 0.00022; u.cloudSpeed.value = 0.00003; u.cloudElevation.value = 0.55;
   scene.add(sky);
-  const pm = new THREE.PMREMGenerator(renderer), env = new THREE.Scene(), s2 = new Sky(); s2.scale.setScalar(1000);
-  const u2 = s2.material.uniforms; for (const k of Object.keys(u)) if (u2[k] && u[k].value !== undefined) { if (u[k].value.copy) u2[k].value.copy(u[k].value); else u2[k].value = u[k].value; }
-  u2.cloudCoverage.value = 0.3; u2.showSunDisc.value = 0;
-  env.add(s2);
-  scene.environment = pm.fromScene(env, 0, 0.1, 2000).texture;
+  rebuildEnv();
   scene.environmentIntensity = 1.15;
-  pm.dispose();
 }
 let waterMesh = null, waterU = null;
 function makeWater() {
@@ -1035,10 +1070,14 @@ export const HOUSE_TONES = [0xe9dcc2, 0xd99f7c, 0xbcccd2, 0xe2c27e, 0xc8d1b5, 0x
 export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
   const ry = Math.atan2(door.nx, door.nz), W = door.nx ? d : w, D = door.nx ? w : d;
   const K = new Kit(B, x, y, z, ry);
+  const two = !!opt.two && D >= 9.2, garage = !!opt.garage && W >= 9.8;
   const tone = new THREE.Color(toneHex), wallB = opt.brick ? B.hbrick : B.plaster, wallTone = opt.brick ? new THREE.Color(1, 1, 1) : tone, wallUV = opt.brick ? 0.83 : 0.5;
-  const t = 0.26, F = 0.2, CH = F + 3.5, hh = Math.max(h, CH + 0.5);
+  const t = 0.26, F = 0.2, CH = F + 3.5, hh = Math.max(h, two ? CH + 3.7 : CH + 0.5);
+  const F1 = CH + 0.2, CH2 = F1 + 3.0, NS = 14, srun = 0.3;
   const ip = new THREE.Color(pick(INT_PAINT)).multiplyScalar(0.74), ext = { b: wallB, c: wallTone, u: wallUV }, int = { b: B.plaster, c: ip, u: 0.5 };
-  const ix0 = -W / 2 + t, ix1 = W / 2 - t, iz0 = -D / 2 + t, iz1 = D / 2 - t;
+  let ix0 = -W / 2 + t; const ixA = ix0, ix1 = W / 2 - t, iz0 = -D / 2 + t, iz1 = D / 2 - t;
+  const gx1 = -W / 2 + 3.7, szb = iz1 - 0.45, szt = szb - NS * srun, sx0 = ix1 - 1.0;
+  let RG = null, R2ref = null;
   const hasPart = D >= 7.6, pz = iz0 + (iz1 - iz0) * 0.44, kitchen = hasPart && rng() < 0.5;
   /* base, pisos */
   K.bx(B.concrete, -W / 2 - 0.07, W / 2 + 0.07, -2.5, F, -D / 2 - 0.07, D / 2 + 0.07, 0x8d8a84, 0.5, 'floor');
@@ -1061,10 +1100,26 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
   const segs = hasPart ? [[iz0, pz - 0.07], [pz + 0.07, iz1]] : [[iz0, iz1]];
   const sideA = []; for (const [s0, s1] of segs) { const L = s1 - s0; if (L > 2.2) { const n = L > 5.8 ? 2 : 1; for (let i = 0; i < n; i++) sideA.push(s0 + (i + 0.5) * L / n); } }
   const deco = { trim: 0xf0ede6 };
-  K.wall('x', D / 2 - t / 2, -W / 2, W / 2, -0.4, CH, t, { ext, int, side: 1 }, [{ a0: -0.6, a1: 0.6, y0: F, y1: F + 2.3, t: 'door', leaf: pick([0x7a4a2a, 0x2f5a3c, 0x3a4f6e, 0x6b2f2a]) }, ...frontA.map((a) => win(a))], deco);
+  const frontW = frontA.filter((a) => !garage || a > gx1 + 0.4);
+  K.wall('x', D / 2 - t / 2, -W / 2, W / 2, -0.4, CH, t, { ext, int, side: 1 }, [{ a0: -0.6, a1: 0.6, y0: F, y1: F + 2.3, t: 'door', leaf: pick([0x7a4a2a, 0x2f5a3c, 0x3a4f6e, 0x6b2f2a]) }, ...frontW.map((a) => win(a)), ...(garage ? [{ a0: -W / 2 + 0.5, a1: gx1 - 0.45, y0: F, y1: F + 2.35, t: 'gap' }] : [])], deco);
   K.wall('x', -D / 2 + t / 2, -W / 2, W / 2, -0.4, CH, t, { ext, int, side: -1 }, backA.map((a) => win(a)), deco);
   K.wall('z', -W / 2 + t / 2, -D / 2 + t, D / 2 - t, -0.4, CH, t, { ext, int, side: -1 }, sideA.map((a) => win(a)), deco);
   K.wall('z', W / 2 - t / 2, -D / 2 + t, D / 2 - t, -0.4, CH, t, { ext, int, side: 1 }, sideA.map((a) => win(a)), deco);
+  /* garage a un costado: persiana levantada, entrada de autos y un auto adentro */
+  if (garage) {
+    const g0 = ixA, g1 = gx1 - 0.07, ga0 = -W / 2 + 0.5, ga1 = gx1 - 0.45;
+    K.wall('z', gx1, iz0, iz1, F, CH, 0.14, { both: int }, [], deco);
+    K.bx(B.concrete, g0, g1, F - 0.005, F + 0.012, iz0, iz1, 0x8f8c86, 0.5);
+    K.bx(B.chrome, ga0, ga1, F + 2.0, F + 2.35, D / 2 - t - 0.02, D / 2 - t + 0.06, 0xc8ccd0);
+    for (let yy = F + 2.04; yy < F + 2.34; yy += 0.075) K.bx(B.paintFlat, ga0, ga1, yy, yy + 0.012, D / 2 - t + 0.06, D / 2 - t + 0.07, 0x8a9096);
+    K.bx(B.concrete, ga0 - 0.2, ga1 + 0.2, -2.5, F - 0.02, D / 2, D / 2 + 0.6, 0x9a968e, 0.5, 'floor');
+    K.bx(B.concrete, ga0 - 0.2, ga1 + 0.2, -0.6, 0.05, D / 2 + 0.6, D / 2 + 3.6, 0xb4afa6, 0.5);
+    const gcx = (g0 + g1) / 2, gcz = (iz0 + iz1) / 2 + 0.4;
+    if (rng() < 0.75) { const wp = K.w(gcx, F, gcz); addCar(B, wp.x, wp.y, wp.z, ry + Math.PI / 2 + (rng() < 0.5 ? Math.PI : 0), pick([0x8c1c1c, 0x1d3f73, 0xd8d8d2, 0x2b2d30, 0x6b6f73, 0x2f5a3a])); K.bx(null, gcx - 0.95, gcx + 0.95, F, F + 1.45, gcz - 2.25, gcz + 2.25, 0, 0, 'furn'); }
+    K.at(gcx, F, iz0 + 0.3, 0, () => FURN.bookcase(K, Math.min(2.2, g1 - g0 - 0.4), 1.8));
+    RG = K.room(g0, g1, iz0, iz1, F, [K.w((ga0 + ga1) / 2, F, D / 2 + 1.9), K.w((ga0 + ga1) / 2, F, iz1 - 1.0)], 'garage'); RG.lane = false;
+    ix0 = gx1 + 0.07;
+  }
   /* zócalo exterior y farol de la puerta */
   K.bx(B.chrome, -0.12, 0.12, F + 2.55, F + 2.8, D / 2, D / 2 + 0.12);
   K.bx(B.paintFlat, -0.08, 0.08, F + 2.45, F + 2.56, D / 2 + 0.02, D / 2 + 0.1, 0xfff1c8);
@@ -1074,19 +1129,50 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
   K.bx(B.paintFlat, -1.22, 1.22, F + 2.88, F + 2.92, D / 2 + 1.1, D / 2 + 1.17, 0xf4f1ea);
   if (rng() < 0.6) for (const sx of [-1, 1]) K.bx(B.wood, sx * 1.08 - 0.06, sx * 1.08 + 0.06, -0.1, F + 2.9, D / 2 + 1.0, D / 2 + 1.12, 0xf0ede6, 0.6);
   const FLOWERS = [0xe8463c, 0xf2c230, 0xff8ac8, 0xffffff, 0xb070e0, 0xff7a2a];
-  for (const a of frontA) {
+  for (const a of frontW) {
     K.bx(B.wood, a - 0.62, a + 0.62, wy0 - 0.3, wy0 - 0.06, D / 2 + 0.02, D / 2 + 0.3, pick([0x9a4a2a, 0x5a3a24, 0x3a5a3a]), 0.6);
     const fc = pick(FLOWERS);
     for (let q = 0; q < 7; q++) K.bx(B.paintFlat, a - 0.54 + q * 0.18 - 0.05, a - 0.54 + q * 0.18 + 0.05, wy0 - 0.06, wy0 + 0.05 + (q % 2) * 0.05, D / 2 + 0.1, D / 2 + 0.22, q % 3 === 1 ? 0x3f7a32 : fc);
   }
-  for (const sx of [-1, 1]) K.bx(B.chrome, sx * (W / 2 + 0.02) - 0.05, sx * (W / 2 + 0.02) + 0.05, -0.1, Math.max(h, CH + 0.5), D / 2 - 0.05, D / 2 + 0.07, 0x8a9096);
+  for (const sx of [-1, 1]) K.bx(B.chrome, sx * (W / 2 + 0.02) - 0.05, sx * (W / 2 + 0.02) + 0.05, -0.1, hh, D / 2 - 0.05, D / 2 + 0.07, 0x8a9096);
   if (rng() < 0.55) { const sd = rng() < 0.5 ? 1 : -1; K.bx(B.plastic, sd * W / 2 - (sd > 0 ? 0 : 0.42), sd * W / 2 + (sd > 0 ? 0.42 : 0), F + 0.25, F + 0.95, -0.55, 0.55, 0xdedcd6); K.bx(B.paintFlat, sd * (W / 2 + (sd > 0 ? 0.425 : -0.425)) - 0.01, sd * (W / 2 + (sd > 0 ? 0.425 : -0.425)) + 0.01, F + 0.35, F + 0.85, -0.4, 0.4, 0x3a3d42); }
   if (rng() < 0.7) { K.bx(B.wood, 1.55, 1.65, -0.4, 1.05, D / 2 + 2.3, D / 2 + 2.4, 0x5a4030, 0.6); K.bx(B.carPaint, 1.42, 1.78, 1.05, 1.35, D / 2 + 2.15, D / 2 + 2.6, pick([0x2f4a7a, 0x8a2a2a, 0x2f5a3a, 0x2a2d31])); }
   /* cielorraso + franja superior (sólida) */
-  K.bx(B.plaster, ix0, ix1, CH - 0.04, CH, iz0, iz1, 0xb8b4ac, 0.5);
-  K.bx(B.paintFlat, ix0, ix1, CH - 0.1, CH - 0.04, iz1 - 0.06, iz1, 0xf4f1ea); K.bx(B.paintFlat, ix0, ix1, CH - 0.1, CH - 0.04, iz0, iz0 + 0.06, 0xf4f1ea);
+  if (two) {
+    /* planta alta: losa con hueco, escalera de 14 escalones y muros con ventanas reales */
+    K.bx(B.plaster, ixA, sx0 - 0.05, CH - 0.04, CH, iz0, iz1, 0xb8b4ac, 0.5); K.bx(B.plaster, sx0 - 0.05, ix1, CH - 0.04, CH, iz0, szt, 0xb8b4ac, 0.5);
+    K.bx(B.concrete, ixA, sx0 - 0.05, CH, F1, iz0, iz1, 0x8d8a84, 0.5, 'floor'); K.bx(B.concrete, sx0 - 0.05, ix1, CH, F1, iz0, szt, 0x8d8a84, 0.5, 'floor');
+    K.bx(B.wood, ixA, sx0 - 0.05, F1 - 0.01, F1 + 0.006, iz0, iz1, fw, 0.6); K.bx(B.wood, sx0 - 0.05, ix1, F1 - 0.01, F1 + 0.006, iz0, szt, fw, 0.6);
+    const rise = (F1 - F) / NS;
+    for (let i = 0; i < NS; i++) { const za = szb - (i + 1) * srun, zb = szb - i * srun, tp = F + (i + 1) * rise; K.bx(B.concrete, sx0, ix1, F, tp - 0.04, za, zb, 0xd8d4cc, 0.5, 'floor'); K.bx(B.wood, sx0, ix1, tp - 0.04, tp, za - 0.02, zb, 0x6b4a32, 0.6); }
+    K.bx(null, sx0 - 0.12, sx0 - 0.04, F1, F1 + 1.0, szt + 0.6, iz1, 0, 0, 'block');
+    for (let zz = szt + 0.6; zz < iz1; zz += 0.42) K.bx(B.wood, sx0 - 0.1, sx0 - 0.06, F1, F1 + 0.95, zz - 0.025, zz + 0.025, 0xf0ede6, 0.6);
+    K.bx(B.wood, sx0 - 0.13, sx0 - 0.03, F1 + 0.92, F1 + 1.0, szt + 0.6, iz1, 0x6b4a32, 0.6);
+    for (let i = 3; i < NS; i += 2) { const zz = szb - i * srun, tp = F + i * rise; K.bx(B.wood, sx0 + 0.02, sx0 + 0.06, tp, tp + 0.95, zz - 0.025, zz + 0.025, 0xf0ede6, 0.6); }
+    const wu0 = F1 + 0.9, wu1 = F1 + 2.2, winU = (a, ww = 1.15) => ({ a0: a - ww / 2, a1: a + ww / 2, y0: wu0, y1: wu1, t: 'win', shutter, bars: false, curtain });
+    const upFront = W > 7.5 ? [-W / 2 + 1.35, 0, W / 2 - 1.35] : [0], upSide = spread(iz1 - iz0, iz0);
+    K.wall('x', D / 2 - t / 2, -W / 2, W / 2, CH, CH2, t, { ext, int, side: 1 }, upFront.map((a) => winU(a)), deco);
+    K.wall('x', -D / 2 + t / 2, -W / 2, W / 2, CH, CH2, t, { ext, int, side: -1 }, backA.map((a) => winU(a)), deco);
+    K.wall('z', -W / 2 + t / 2, -D / 2 + t, D / 2 - t, CH, CH2, t, { ext, int, side: -1 }, upSide.map((a) => winU(a)), deco);
+    K.wall('z', W / 2 - t / 2, -D / 2 + t, D / 2 - t, CH, CH2, t, { ext, int, side: 1 }, upSide.map((a) => winU(a)), deco);
+    K.bx(B.concrete, -W / 2 - 0.07, W / 2 + 0.07, CH + 0.02, CH + 0.2, -D / 2 - 0.07, D / 2 + 0.07, 0xe2ddd2, 0.5);
+    for (const a of upFront) { K.bx(B.concrete, a - 0.7, a + 0.7, wu0 - 0.14, wu0, D / 2, D / 2 + 0.16, 0xe8e4dc, 0.5); }
+    K.bx(B.plaster, ixA, ix1, CH2 - 0.04, CH2, iz0, iz1, 0xb8b4ac, 0.5);
+    K.bx(wallB, -W / 2, W / 2, CH2, hh, -D / 2, D / 2, wallTone, wallUV);
+    const fwU = fw;
+    K.at(ixA + 1.25, F1, iz0 + 1.05, 0, () => FURN.bed(K, 1.4, 1.95));
+    K.at(ixA + 0.27, F1, iz0 + 0.24, 0, () => FURN.nightstand(K));
+    K.at((ixA + sx0) / 2 + 0.2, F1, (iz0 + iz1) / 2 + 0.9, 0, () => FURN.rug(K, 2.2, 1.6, fwU === 0x6a4a34 ? 0x8a3a3a : undefined));
+    if (sx0 - ixA > 4.2) K.at(sx0 - 1.0, F1, iz0 + 0.31, 0, () => FURN.wardrobe(K, 1.3));
+    K.at(ixA + 0.2, F1, iz1 - 1.3, 1, () => FURN.bookcase(K, 1.2, 2.0));
+    K.at(ixA + 0.005, F1 + 1.6, (iz0 + iz1) / 2 + 0.6, 1, () => FURN.painting(K, 1.0, 0.7));
+    K.at(ixA + 0.3, F1, (iz0 + iz1) / 2 - 0.4, 1, () => FURN.plant(K));
+  } else {
+  K.bx(B.plaster, ixA, ix1, CH - 0.04, CH, iz0, iz1, 0xb8b4ac, 0.5);
+  K.bx(B.paintFlat, ixA, ix1, CH - 0.1, CH - 0.04, iz1 - 0.06, iz1, 0xf4f1ea); K.bx(B.paintFlat, ixA, ix1, CH - 0.1, CH - 0.04, iz0, iz0 + 0.06, 0xf4f1ea);
   K.bx(wallB, -W / 2, W / 2, CH, hh, -D / 2, D / 2, wallTone, wallUV);
-  if (hh - CH > 1.9) {
+  }
+  if (!two && hh - CH > 1.9) {
     const yy = CH + (hh - CH) * 0.52, wh = Math.min(1.3, hh - CH - 0.6);
     for (const a of [0, ...frontA]) K.fakeWin('x', D / 2, 1, a, yy, 1.12, wh, deco.trim, shutter);
     for (const a of backA) K.fakeWin('x', -D / 2, -1, a, yy, 1.12, wh, deco.trim, shutter);
@@ -1123,16 +1209,23 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
       K.g(B.plastic, new THREE.CylinderGeometry(0.55, 0.55, 1.15, 18), tx, hh + 1.38, tz, 1, 1, 1, rng() < 0.5 ? 0x1d1f22 : 0x3f78b0);
     }
   }
-  K.bx(null, -W / 2, W / 2, CH, top, -D / 2, D / 2, 0, 0, 'ceil');
+  K.bx(null, -W / 2, W / 2, two ? CH2 : CH, top, -D / 2, D / 2, 0, 0, 'ceil');
   /* paredes internas */
   if (hasPart) K.wall('x', pz, ix0, ix1, F, CH, 0.14, { both: int }, [{ a0: -0.55, a1: 0.55, y0: F, y1: F + 2.2, t: 'door', leaf: 0xe8e2d6 }], deco);
   /* recorrido para la IA: afuera → umbral → adentro */
   const dOut = K.w(0, F, D / 2 + 1.9), dIn = K.w(0, F, iz1 - 1.0);
   const fz0 = hasPart ? pz + 0.07 : iz0;
   const R1 = K.room(ix0, ix1, fz0, iz1, F, [dOut, dIn], 'living');
+  let R3 = null;
+  if (two) {
+    const stR = K.wb(sx0, ix1, F - 0.5, F1 - 0.1, szt, szb + 0.3); stR.path = [dOut, dIn, K.w(ix1 - 0.5, F, szb + 0.2)]; stR.name = 'escalera'; K.regions.push(stR);
+    const upR = K.wb(ixA, ix1, F1 - 0.4, F1 + 2.9, iz0, iz1); upR.path = [...stR.path, K.w(ix1 - 0.5, F1, szt - 0.6)]; upR.name = 'planta alta'; K.regions.push(upR);
+    R3 = { x0: ixA, x1: sx0 - 0.2, z0: iz0, z1: iz1, F: F1, name: 'planta alta' }; K.rooms.push(R3);
+    R1.x1 = sx0 - 0.15;
+  }
   /* living: sillón contra la pared izquierda, mesa ratona, alfombra, tele si entra */
   const zc = (fz0 + iz1) / 2 - 0.15, dR = iz1 - fz0, sw = dR > 3.4 ? 2.1 : 1.6;
-  K.at((ix0 - 0.9) / 2, F, zc, 1, () => FURN.rug(K, Math.min(2.6, dR - 0.8), Math.min(2.2, -0.9 - ix0 - 0.3)));
+  if (-0.9 - ix0 - 0.3 > 0.9) K.at((ix0 - 0.9) / 2, F, zc, 1, () => FURN.rug(K, Math.min(2.6, dR - 0.8), Math.min(2.2, -0.9 - ix0 - 0.3)));
   K.at(ix0 + 0.47, F, zc, 1, () => FURN.sofa(K, sw));
   K.at(ix0 + 1.55, F, zc, 1, () => FURN.coffeeTable(K, 1.0, 0.55));
   if (-1.0 - (ix0 + 1.9) > 0.5) K.at(-1.0 - 0.24, F, zc, 3, () => FURN.tv(K, 1.4));
@@ -1141,15 +1234,15 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
   K.at(ix0 + 0.005, F + 1.65, zc, 1, () => FURN.painting(K, Math.min(1.3, sw * 0.6), 0.75));
   /* lado derecho: comedor o biblioteca */
   const rx = (0.95 + ix1) / 2, rw = ix1 - 0.95;
-  if (dR > 2.6 && rw > 1.9) K.at(rx, F, zc, 0, () => FURN.table(K, Math.min(1.5, rw - 0.5), 0.8, rw > 2.4 ? 4 : 2));
-  if (iz1 - 0.2 - (zc + 1.0) > 0.4 && rng() < 0.7) K.at(rx, F, iz1 - 0.25, 2, () => FURN.sideboard(K, Math.min(1.4, rw - 0.4)));
+  if (!two && dR > 2.6 && rw > 1.9) K.at(rx, F, zc, 0, () => FURN.table(K, Math.min(1.5, rw - 0.5), 0.8, rw > 2.4 ? 4 : 2));
+  if (!two && iz1 - 0.2 - (zc + 1.0) > 0.4 && rng() < 0.7) K.at(rx, F, iz1 - 0.25, 2, () => FURN.sideboard(K, Math.min(1.4, rw - 0.4)));
   if (!hasPart) {
     /* casa chica: cocina contra el fondo */
     K.at(rx, F, iz0 + 0.31, 0, () => FURN.counter(K, Math.min(2.4, rw - 0.85)));
     if (!backA.some((a) => a > ix1 - 0.95 - 0.6)) K.at(ix1 - 0.37, F, iz0 + 0.36, 0, () => FURN.fridge(K));
   }
   if (hasPart) {
-    const R2 = K.room(ix0, ix1, iz0, pz - 0.07, F, [dOut, dIn, K.w(0, F, pz + 0.9), K.w(0, F, pz - 0.85)], kitchen ? 'cocina' : 'dormitorio');
+    const R2 = K.room(ix0, ix1, iz0, pz - 0.07, F, [dOut, dIn, K.w(0, F, pz + 0.9), K.w(0, F, pz - 0.85)], kitchen ? 'cocina' : 'dormitorio'); R2ref = R2;
     const bz0 = iz0, bz1 = pz - 0.07, dB = bz1 - bz0;
     if (kitchen) {
       K.at(rx, F, bz0 + 0.31, 0, () => FURN.counter(K, Math.min(2.6, rw - 0.85), { upper: !backA.some((a) => Math.abs(a - rx) < rw / 2 + 0.6) }));
@@ -1164,8 +1257,8 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
     if (dB > 3.0) K.at((ix0 - 0.95) / 2 + 0.2, F, (bz0 + bz1) / 2 + 0.6, 0, () => FURN.rug(K, 1.6, 1.1));
     R2.lane = true;
   }
-  const spotsC = K.spots(R1, 2), spotsB = hasPart ? K.spots(K.rooms[1], 2) : [];
-  return { top, solids: K.solids, regions: K.regions, spots: [...spotsC, ...spotsB], floorY: F, foot: K.wb(-W / 2 - 0.1, W / 2 + 0.1, 0, 1, -D / 2 - 0.1, D / 2 + 0.1) };
+  const spotsC = K.spots(R1, 2), spotsB = R2ref ? K.spots(R2ref, 2) : [], spotsU = R3 ? K.spots(R3, 2) : [], spotsG = RG ? K.spots(RG, 2) : [];
+  return { top, two, garage, solids: K.solids, regions: K.regions, spots: [...spotsC, ...spotsB, ...spotsU, ...spotsG], floorY: F, foot: K.wb(-W / 2 - 0.1, W / 2 + 0.1, 0, 1, -D / 2 - 0.1, D / 2 + 0.1) };
 }
 
 /* ---------- la mansión del centro ---------- */
@@ -1612,6 +1705,73 @@ export function addTower(B, x, y, z, w, d, h, tone) {
   K.g(B.chrome, new THREE.CylinderGeometry(1.1, 1.1, 2.4, 16), tx, h + 1.5, tz, 1, 1, 1, 0x9aa0a6);
   for (let i = 0; i < 3; i++) K.bx(B.plastic, -w / 2 + 1 + i * 1.6, -w / 2 + 2.2 + i * 1.6, h + 0.3, h + 1.1, d / 2 - 2.2, d / 2 - 1.2, 0xd8d8d4);
   return { solids: K.solids, foot: K.wb(-w / 2, w / 2, 0, 1, -d / 2, d / 2), top: y + h + 0.3 };
+}
+/* carteles de calle: un atlas con los nombres y placas de dos caras */
+let signTex = null, signKey = '';
+export function makeStreetSigns(names, list) {
+  const R = names.length, key = names.join('|');
+  if (signKey !== key) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64 * R;
+    const x = cv.getContext('2d');
+    names.forEach((n, i) => {
+      const y0 = i * 64;
+      x.fillStyle = '#1f4f8f'; x.fillRect(0, y0, 512, 64);
+      x.strokeStyle = '#f2f4f6'; x.lineWidth = 5; x.strokeRect(6, y0 + 6, 500, 52);
+      x.fillStyle = '#f7f8fa'; x.font = '700 34px Nunito, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(n.toUpperCase(), 256, y0 + 34, 470);
+    });
+    if (signTex) signTex.dispose();
+    signTex = new THREE.CanvasTexture(cv); signTex.colorSpace = THREE.SRGBColorSpace; signTex.anisotropy = ANISO; signKey = key;
+  }
+  const n = list.length, pos = new Float32Array(n * 12 * 3), uv = new Float32Array(n * 12 * 2), nor = new Float32Array(n * 12 * 3);
+  const Wp = 1.45, Hp = 0.24, v = new THREE.Vector3(), nv = new THREE.Vector3();
+  list.forEach((sg, k) => {
+    const v0 = 1 - (sg.row + 1) / R, v1 = 1 - sg.row / R, c = Math.cos(sg.ry), sn = Math.sin(sg.ry);
+    const quad = (side) => {
+      const zz = side * 0.012, uA = side > 0 ? 0 : 1, uB = side > 0 ? 1 : 0;
+      const pts = [[-Wp / 2, -Hp / 2, uA, v0], [Wp / 2, -Hp / 2, uB, v0], [Wp / 2, Hp / 2, uB, v1], [-Wp / 2, -Hp / 2, uA, v0], [Wp / 2, Hp / 2, uB, v1], [-Wp / 2, Hp / 2, uA, v1]];
+      if (side < 0) pts.reverse();
+      return pts.map(([lx, ly, uu, vv]) => [lx, ly, zz, uu, vv]);
+    };
+    const verts = [...quad(1), ...quad(-1)];
+    verts.forEach(([lx, ly, lz, uu, vv], i) => {
+      v.set(lx * c + lz * sn, ly, -lx * sn + lz * c).add(new THREE.Vector3(sg.x, sg.y, sg.z));
+      nv.set(sn, 0, c).multiplyScalar(i < 6 ? 1 : -1);
+      const o = (k * 12 + i); pos.set([v.x, v.y, v.z], o * 3); nor.set([nv.x, nv.y, nv.z], o * 3); uv.set([uu, vv], o * 2);
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45, metalness: 0.25 }));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+/* semáforo: poste, brazo y dos cajas de luces; una luz encendida por cara */
+export function addTrafficLight(B, x, y, z, ryA, litA, litB) {
+  const pole = 0x2a2d31, LAMP = [0xff3b2f, 0xffc21a, 0x2fe06a], OFF = [0x3a1412, 0x3a2e0e, 0x0e2a16];
+  B.chrome.add(CYL, mtx(x, y + 1.9, z, 0, 0, 0, 0.09, 3.8, 0.09), pole);
+  B.chrome.add(CYL, mtx(x, y + 0.08, z, 0, 0, 0, 0.16, 0.16, 0.16), pole);
+  const head = (ry, lit, h0) => {
+    const cx = x + Math.sin(ry) * 0.25, cz = z + Math.cos(ry) * 0.25;
+    B.chrome.add(BOXG, mtx(cx, y + h0, cz, 0, ry, 0, 0.36, 1.0, 0.26), pole);
+    B.chrome.add(BOXG, mtx(x + Math.sin(ry) * 0.13, y + h0, z + Math.cos(ry) * 0.13, 0, ry, 0, 0.12, 0.14, 0.18), pole);
+    for (let i = 0; i < 3; i++) {
+      const ly = y + h0 + 0.3 - i * 0.3, fx = cx + Math.sin(ry) * 0.135, fz = cz + Math.cos(ry) * 0.135;
+      (i === lit ? B.glow : B.paintFlat).add(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 14), mtx(fx, ly, fz, Math.PI / 2, ry, 0), i === lit ? LAMP[i] : OFF[i]);
+      B.chrome.add(BOXG, mtx(fx + Math.sin(ry) * 0.06, ly + 0.11, fz + Math.cos(ry) * 0.06, 0, ry, 0, 0.26, 0.03, 0.12), pole);
+    }
+  };
+  head(ryA, litA, 3.3); head(ryA + Math.PI / 2, litB, 2.6);
+}
+export function addManhole(B, x, y, z) {
+  B.chrome.add(new THREE.CylinderGeometry(0.44, 0.44, 0.03, 24), mtx(x, y, z), 0x3c3b38);
+  B.paintFlat.add(new THREE.TorusGeometry(0.4, 0.025, 4, 24), mtx(x, y + 0.016, z, Math.PI / 2), 0x2a2a28);
+  for (let i = -2; i <= 2; i++) B.paintFlat.add(BOXG, mtx(x + i * 0.13, y + 0.017, z, 0, 0, 0, 0.04, 0.008, 0.6 - Math.abs(i) * 0.1), 0x2e2d2a);
+}
+export function addDrain(B, x, y, z, ry) {
+  B.chrome.add(BOXG, mtx(x, y, z, 0, ry, 0, 0.95, 0.03, 0.38), 0x2e2f30);
+  for (let i = -3; i <= 3; i++) B.paintFlat.add(BOXG, mtx(x + Math.cos(ry) * i * 0.12, y + 0.016, z - Math.sin(ry) * i * 0.12, 0, ry, 0, 0.05, 0.006, 0.3), 0x121314);
 }
 export function addBench(B, x, y, z, ry) { B.wood.add(BOXG, mtx(x, y + 0.45, z, 0, ry, 0, 1.8, 0.06, 0.45), 0x8a5a32, 0.6); B.wood.add(BOXG, mtx(x - Math.sin(ry) * 0.2, y + 0.75, z - Math.cos(ry) * 0.2, -0.2, ry, 0, 1.8, 0.4, 0.05), 0x8a5a32, 0.6); for (const s2 of [-0.8, 0.8]) B.chrome.add(BOXG, mtx(x + Math.cos(ry) * s2, y + 0.22, z - Math.sin(ry) * s2, 0, ry, 0, 0.06, 0.45, 0.45), 0x2a2d31); }
 export function addDumpster(B, x, y, z, ry) { B.carPaint.add(BOXG, mtx(x, y + 0.65, z, 0, ry, 0, 1.9, 1.3, 1.1), pick([0x2f6a3a, 0x2f4a6a, 0x5a5f64])); B.rubber.add(BOXG, mtx(x, y + 1.33, z, 0.08, ry, 0, 1.95, 0.06, 1.15)); }
