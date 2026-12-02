@@ -140,7 +140,7 @@ const BUBBLE = new THREE.MeshPhysicalMaterial({ color: 0xbfe8ff, transparent: tr
 let world = null, solids = [], rayMeshes = [], camMeshes = [], pieces = new Map(), chests = [], loot = [], foots = [], REG = [], regGrid = new Map();
 let everyone = [], bots = [], clones = [], decoys = [], player = null;
 let state = 'menu', paused = false, time = 0, worldUsed = false, matchOver = false, endTimer = -1, result = null;
-let mode = 'br', builtKind = '', escRole = 'auto';
+let mode = 'br', builtKind = '', escRole = 'auto', raceTrack = 'isla';
 let yaw = 0, pitch = -0.2, camDist = 4.2, ecoE = 0, storm = null, blimp = null, bigMap = false, menuAng = 0;
 let stats = null, hudT = 0, landedAnnounced = false, aliveAnnounced = {};
 let hideSpots = [], bushSpots = [], lobby = null, lavaY = -99, race = null, hs = null, lava = null, tesoro = null;
@@ -339,7 +339,7 @@ function newBatches() {
     tiles: new GX.Batch(GX.M.tiles), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
-let bushGrid = new Map(), noGrass = [];
+let bushGrid = new Map(), noGrass = [], yards = [];
 function addBushSpot(x, y, z, s) { GX.addBush(B, x, y, z, s); const q = { x, y, z, kind: 'arbusto' }; bushSpots.push(q); const k = gkey(Math.floor(x / GRID), Math.floor(z / GRID)); let a = bushGrid.get(k); if (!a) bushGrid.set(k, (a = [])); a.push(q); }
 function inBush(c) { const a = bushGrid.get(gkey(Math.floor(c.pos.x / GRID), Math.floor(c.pos.z / GRID))); if (!a) return false; for (const q of a) if (Math.abs(q.x - c.pos.x) < 1.1 && Math.abs(q.z - c.pos.z) < 1.1 && Math.abs(q.y - c.pos.y) < 1.5) return true; return false; }
 function buildWorld(kind = 'isla') {
@@ -348,17 +348,88 @@ function buildWorld(kind = 'isla') {
   builtKind = kind;
   world = new THREE.Group(); GX.scene.add(world);
   solids = []; rayMeshes = []; camMeshes = []; pieces = new Map(); chests = []; loot = []; foots = []; REG = []; regGrid = new Map(); secretSpots = [];
-  hideSpots = []; bushSpots = []; bushGrid = new Map(); noGrass = []; lobby = null;
+  hideSpots = []; bushSpots = []; bushGrid = new Map(); noGrass = []; yards = []; lobby = null;
   B = newBatches();
   grid = new Map();
   makeFields();
   if (kind === 'ciudad') buildCity(); else buildIslandWorld();
+  buildYards();
+  if (kind !== 'ciudad') addPathTracks();
   for (const b of Object.values(B)) b.build(world);
   GX.setNoAO([...B.leaves.meshes, ...B.glass.meshes]);
   GX.setGrassHouses([...foots, ...noGrass, ...solids.filter((s) => s.res === 'metal')]);
   GX.setLava(false);
   drawMapBase();
   worldUsed = false;
+}
+
+/* ---------- patios traseros: cerco de madera con puerta, parrilla, pileta y tendedero ---------- */
+function yardPt(Y, u, v) { return { x: Y.cx + Y.lx * u + Y.bx * v, z: Y.cz + Y.lz * u + Y.bz * v }; }
+function buildYards() {
+  const depth = WORLD_KIND === 'ciudad' ? 2.9 : 3.8;
+  for (const Y0 of yards) {
+    const f = Y0.foot, nx = Y0.nx, nz = Y0.nz;
+    const Y = { y: Y0.y, bx: -nx, bz: -nz, lx: nz ? 1 : 0, lz: nx ? 1 : 0 };
+    if (nz) { Y.cx = (f.minX + f.maxX) / 2; Y.cz = nz > 0 ? f.minZ : f.maxZ; Y.wh = (f.maxX - f.minX) / 2; }
+    else { Y.cx = nx > 0 ? f.minX : f.maxX; Y.cz = (f.minZ + f.maxZ) / 2; Y.wh = (f.maxZ - f.minZ) / 2; }
+    if (Y.wh < 3.4 || Math.random() < 0.15) continue;
+    const pts = [yardPt(Y, -Y.wh, 0.25), yardPt(Y, Y.wh, 0.25), yardPt(Y, -Y.wh, depth), yardPt(Y, Y.wh, depth), yardPt(Y, 0, depth / 2), yardPt(Y, -Y.wh / 2, depth), yardPt(Y, Y.wh / 2, depth)];
+    const R = { minX: Math.min(...pts.map((q) => q.x)), maxX: Math.max(...pts.map((q) => q.x)), minZ: Math.min(...pts.map((q) => q.z)), maxZ: Math.max(...pts.map((q) => q.z)) };
+    if (foots.some((o) => o !== f && o.minX < R.maxX + 0.4 && o.maxX > R.minX - 0.4 && o.minZ < R.maxZ + 0.4 && o.maxZ > R.minZ - 0.4)) continue;
+    if (pts.some((q) => { const h = terrainH(q.x, q.z); return h < 0.7 || Math.abs(h - Y.y) > 0.45; })) continue;
+    const hit = (s) => (s.kind === 'circle' ? s.x > R.minX - s.r && s.x < R.maxX + s.r && s.z > R.minZ - s.r && s.z < R.maxZ + s.r : s.kind === 'box' && !s.piece && s.maxY > Y.y + 0.4 && s.minX < R.maxX && s.maxX > R.minX && s.minZ < R.maxZ && s.maxZ > R.minZ);
+    if (pts.some((q) => nearSolids(q.x, q.z).some(hit))) continue;
+    yardItems(Y, depth); Y0.built = yardPt(Y, 0, depth / 2); Y0.back = { x: Y.bx, z: Y.bz };
+  }
+}
+function yardItems(Y, depth) {
+  const y = Y.y, wh = Y.wh, wood = pick([0x8a6a48, 0x6b4a32, 0x9a7a52, 0x5a4a3a, 0xd8d0c0]), ry = Math.atan2(Y.bx, Y.bz);
+  const fenceSeg = (u0, v0, u1, v1) => {
+    const a = yardPt(Y, u0, v0), b = yardPt(Y, u1, v1), L = Math.hypot(b.x - a.x, b.z - a.z), ang = Math.atan2(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(L / 1.25));
+    if (L < 0.2) return;
+    for (let i = 0; i < n; i++) { const tm = (i + 0.5) / n; B.wood.add(BOXG, GX.mtx(lerp(a.x, b.x, tm), y + 0.6, lerp(a.z, b.z, tm), 0, ang, 0, 0.04, 1.08, L / n - 0.03), wood, 0.6); }
+    for (let i = 0; i <= n; i++) B.wood.add(BOXG, GX.mtx(lerp(a.x, b.x, i / n), y + 0.62, lerp(a.z, b.z, i / n), 0, ang, 0, 0.1, 1.24, 0.1), 0x5a4030, 0.6);
+    B.wood.add(BOXG, GX.mtx((a.x + b.x) / 2, y + 1.17, (a.z + b.z) / 2, 0, ang, 0, 0.07, 0.06, L), 0x5a4030, 0.6);
+    addSolid({ kind: 'box', minX: Math.min(a.x, b.x) - 0.07, maxX: Math.max(a.x, b.x) + 0.07, minZ: Math.min(a.z, b.z) - 0.07, maxZ: Math.max(a.z, b.z) + 0.07, minY: y - 0.5, maxY: y + 1.16, res: 'wood', hp: 220 }, [proxy(PBOX, (a.x + b.x) / 2, y + 0.6, (a.z + b.z) / 2, Math.abs(b.x - a.x) + 0.12, 1.16, Math.abs(b.z - a.z) + 0.12)]);
+  };
+  const gs = Math.random() < 0.5 ? 1 : -1;
+  fenceSeg(-gs * wh, 0.05, -gs * wh, depth); fenceSeg(-wh, depth, wh, depth);
+  fenceSeg(gs * wh, 0.05, gs * wh, 0.9); fenceSeg(gs * wh, 2.0, gs * wh, depth);
+  { const hinge = yardPt(Y, gs * wh, 0.9), out = yardPt(Y, gs * (wh + 0.55), 0.9); B.wood.add(BOXG, GX.mtx((hinge.x + out.x) / 2, y + 0.6, (hinge.z + out.z) / 2, 0, Math.atan2(out.x - hinge.x, out.z - hinge.z), 0, 0.04, 1.05, 1.05), wood, 0.6); }
+  /* parrilla de ladrillo contra el fondo */
+  const pu = -gs * (wh - 1.05), pq = yardPt(Y, pu, depth - 0.5);
+  B.hbrick.add(BOXG, GX.mtx(pq.x, y + 0.5, pq.z, 0, ry, 0, 1.4, 1.0, 0.75), 0xffffff, 0.83);
+  B.chrome.add(BOXG, GX.mtx(pq.x, y + 1.02, pq.z, 0, ry, 0, 1.3, 0.04, 0.66), 0x2a2b2d);
+  { const ch = yardPt(Y, pu, depth - 0.3); B.hbrick.add(BOXG, GX.mtx(ch.x, y + 1.6, ch.z, 0, ry, 0, 0.5, 1.2, 0.36), 0xffffff, 0.83); B.concrete.add(BOXG, GX.mtx(ch.x, y + 2.24, ch.z, 0, ry, 0, 0.62, 0.08, 0.46), 0xb8b0a4, 0.5); }
+  addSolid({ kind: 'box', minX: pq.x - 0.72, maxX: pq.x + 0.72, minZ: pq.z - 0.72, maxZ: pq.z + 0.72, minY: y, maxY: y + 1.05, res: 'stone', hp: 400 }, [proxy(PBOX, pq.x, y + 0.52, pq.z, 1.4, 1.05, 1.4)]);
+  { const hq = yardPt(Y, pu + gs * 1.15, depth - 0.45); hideSpots.push({ x: hq.x, y, z: hq.z, kind: 'patio' }); }
+  /* pileta de lona o tendedero con ropa */
+  if (Math.random() < 0.5) {
+    const r = Math.min(1.25, depth / 2 - 0.35), q = yardPt(Y, gs * (wh * 0.3), depth / 2 + 0.1);
+    B.plastic.add(new THREE.CylinderGeometry(r, r, 0.72, 28), GX.mtx(q.x, y + 0.36, q.z), pick([0x2f7fd0, 0x3a9a6a, 0x2a6ab8]));
+    B.paintFlat.add(new THREE.CylinderGeometry(r - 0.06, r - 0.06, 0.02, 28), GX.mtx(q.x, y + 0.63, q.z), 0x5ec4e8);
+    B.plastic.add(new THREE.TorusGeometry(r, 0.06, 6, 28), GX.mtx(q.x, y + 0.72, q.z, Math.PI / 2), 0xf2f2ee);
+    addSolid({ kind: 'circle', x: q.x, z: q.z, r: r + 0.05, top: y + 0.74, res: null, hp: Infinity }, [proxy(PCYL, q.x, y + 0.37, q.z, r, 0.74, r)]);
+  } else {
+    const a = yardPt(Y, gs * 0.2, depth * 0.55), b = yardPt(Y, gs * (wh - 0.6), depth * 0.55), ang = Math.atan2(b.x - a.x, b.z - a.z), L = Math.hypot(b.x - a.x, b.z - a.z);
+    for (const q of [a, b]) B.wood.add(BOXG, GX.mtx(q.x, y + 0.9, q.z, 0, 0, 0, 0.07, 1.8, 0.07), 0x6a6a66, 0.6);
+    B.chrome.add(BOXG, GX.mtx((a.x + b.x) / 2, y + 1.74, (a.z + b.z) / 2, 0, ang, 0, 0.012, 0.012, L), 0xd8d8d4);
+    const CL = [0xe8463c, 0xf2f2ee, 0x2f6fb0, 0xf2c230, 0x3a9a6a, 0xff8ac8];
+    for (let i = 0; i < 4; i++) { const t = (i + 0.7) / 4.6, w = rand(0.35, 0.6), hgt = rand(0.45, 0.75); B.paintFlat.add(BOXG, GX.mtx(lerp(a.x, b.x, t), y + 1.73 - hgt / 2, lerp(a.z, b.z, t), 0, ang, 0, 0.015, hgt, w), pick(CL)); }
+  }
+}
+/* huellas de ruedas en los caminos de tierra */
+function addPathTracks() {
+  for (const sg of PATHS) {
+    const L = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az), dx = (sg.bx - sg.ax) / L, dz = (sg.bz - sg.az) / L, ang = Math.atan2(dx, dz);
+    for (let t = 6; t < L - 6; t += 1.5) for (const sd of [-0.85, 0.85]) {
+      const x = sg.ax + dx * t + dz * sd, z = sg.az + dz * t - dx * sd, h = terrainH(x, z);
+      if (h < 0.5 || foots.some((o) => x > o.minX - 1 && x < o.maxX + 1 && z > o.minZ - 1 && z < o.maxZ + 1)) continue;
+      const h1 = terrainH(x - dx * 0.75, z - dz * 0.75), h2 = terrainH(x + dx * 0.75, z + dz * 0.75);
+      if (Math.abs(h2 - h1) > 0.35) continue;
+      B.paintFlat.add(BOXG, GX.mtx(x, h + 0.012, z, 0, ang, 0, 0.3, 0.05, 1.55), 0x5f4c3a);
+    }
+  }
 }
 
 /* ---------- la ciudad del escondite ---------- */
@@ -479,7 +550,7 @@ function buildCity() {
 }
 function cityHouse(x, z, w, d, door, top) {
   const R = GX.addHouse(B, x, top - 0.14, z, w, d, rand(4.2, 6.2), door, pick(GX.HOUSE_TONES), { pitched: Math.random() < 0.55, brick: Math.random() < 0.3, walk: true, doorGround: 0.14, garage: Math.random() < 0.5, two: Math.random() < 0.45 });
-  addKitSolids(R.solids); for (const r of R.regions) regAdd(r); foots.push(R.foot);
+  addKitSolids(R.solids); for (const r of R.regions) regAdd(r); foots.push(R.foot); yards.push({ foot: R.foot, nx: door.nx, nz: door.nz, y: top - 0.14 });
   noGrass.push({ minX: R.foot.minX - 1.6, maxX: R.foot.maxX + 1.6, minZ: R.foot.minZ - 1.6, maxZ: R.foot.maxZ + 1.6 });
   const sp = R.spots.slice();
   if (Math.random() < 0.45) { const q = takeSpot(sp); if (q) addChest(q.x, q.z, 'chest', rand(0, 6.28), randTier(0.4), q.y); }
@@ -653,7 +724,7 @@ function addHouse(x, z, w, d, h, p) {
   const R = GX.addHouse(B, x, y, z, w, d, Math.max(h, 4.2), { nx, nz }, pick(GX.HOUSE_TONES), opt);
   addKitSolids(R.solids);
   for (const r of R.regions) regAdd(r);
-  foots.push(R.foot);
+  foots.push(R.foot); yards.push({ foot: R.foot, nx, nz, y });
   if (opt.walk) noGrass.push({ minX: R.foot.minX - 1.6, maxX: R.foot.maxX + 1.6, minZ: R.foot.minZ - 1.6, maxZ: R.foot.maxZ + 1.6 });
   return R;
 }
@@ -2294,6 +2365,7 @@ function drawMap() {
     race.rings.forEach((r, i) => (i ? x.lineTo(w2m(r.x), w2m(r.z)) : x.moveTo(w2m(r.x), w2m(r.z)))); x.stroke();
     const nx = race.rings[player.ring]; if (nx && !player.finishT) dot(x, nx.x, nx.z, 8, '#ffd23f', '#1b2440');
     dot(x, race.rings[race.rings.length - 1].x, race.rings[race.rings.length - 1].z, 6, '#fff', '#1b2440');
+    if (race.ghost) dot(x, race.ghost.H.root.position.x, race.ghost.H.root.position.z, 4.5, '#7ffcf0', '#0a2a28');
   }
   if (mode === 'tesoro' && tesoro && tesoro.gran && tesoro.gran.alive) { const r = 9 + Math.sin(time * 6) * 2; dot(x, tesoro.gran.x, tesoro.gran.z, r, '#ffd23f', '#fff'); }
   x.fillStyle = '#3aa0ff'; x.strokeStyle = '#fff'; x.lineWidth = 2;
@@ -2380,10 +2452,18 @@ function updateEsc(dt) {
 const RING_G = new THREE.TorusGeometry(4.6, 0.3, 10, 48);
 const RING_M = { next: new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, toneMapped: false }), soon: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), fin: new THREE.MeshBasicMaterial({ color: 0x46f2e2, transparent: true, opacity: 0.95, toneMapped: false }) };
 const PAD_G = new THREE.PlaneGeometry(2.2, 1.1); PAD_G.rotateX(-Math.PI / 2);
-function buildRace() {
-  const names = ['La Mansión', 'La Feria', 'Barrio Ñandú', 'Villa Mate', 'Pampa Rota', 'Fábrica Vieja', 'Mina Cóndor', 'Estancia Vieja', 'Villa Pehuén', 'Cantera Gris', 'La Mansión'];
-  const P = names.map((n) => POIS.find((q) => q.n === n));
+function buildRace(track = 'isla') {
   const pts = [];
+  if (track === 'ciudad') {
+    /* vuelta a la ciudad por las calles: rectas largas y curvas en las esquinas */
+    const Lk = (k) => -CITY.E + k * CITY.P, RT = [[1, 1], [1, 8], [3, 8], [3, 2], [6, 2], [6, 8], [8, 8], [8, 1], [1, 1]];
+    for (let i = 0; i < RT.length - 1; i++) {
+      const A = { x: Lk(RT[i][0]), z: Lk(RT[i][1]) }, Bq = { x: Lk(RT[i + 1][0]), z: Lk(RT[i + 1][1]) }, n = Math.max(1, Math.round(Math.hypot(Bq.x - A.x, Bq.z - A.z) / 40));
+      for (let k = i === 0 ? 0 : 1; k <= n; k++) pts.push({ x: lerp(A.x, Bq.x, k / n), z: lerp(A.z, Bq.z, k / n) });
+    }
+  }
+  const names = track === 'ciudad' ? [] : ['La Mansión', 'La Feria', 'Barrio Ñandú', 'Villa Mate', 'Pampa Rota', 'Fábrica Vieja', 'Mina Cóndor', 'Estancia Vieja', 'Villa Pehuén', 'Cantera Gris', 'La Mansión'];
+  const P = names.map((n) => POIS.find((q) => q.n === n));
   for (let i = 0; i < P.length - 1; i++) {
     let A = { x: P[i].x, z: P[i].z }, Bq = { x: P[i + 1].x, z: P[i + 1].z };
     const L0 = Math.hypot(Bq.x - A.x, Bq.z - A.z);
@@ -2410,11 +2490,32 @@ function buildRace() {
     }
     if (i > 0 && i % 4 === 2) for (const o of [-3, 0, 3]) { const x = r.x + Math.cos(r.dir) * o, z = r.z - Math.sin(r.dir) * o; boxF.add(x, groundHeight(x, z, terrainH(x, z) + 20), z, 1); }
   });
-  return { rings, pads, phase: 'count', t: 5, t0: 0, limit: 420, finished: 0, endAt: 0 };
+  return { rings, pads, track, phase: 'count', t: 5, t0: 0, limit: track === 'ciudad' ? 360 : 420, finished: 0, endAt: 0, rec: [], recT: 0, ghost: null, newRecord: false };
 }
 const ringDist = (c) => { const r = race && race.rings[c.ring]; return r ? Math.hypot(r.x - c.pos.x, r.z - c.pos.z) : 0; };
+/* fantasma: la copia de tu mejor vuelta en cada pista */
+const ghostKey = (track) => 'eco-fantasma-' + track;
+function loadGhost(track) { try { const g = JSON.parse(localStorage.getItem(ghostKey(track))); if (g && g.t > 0 && Array.isArray(g.s) && g.s.length > 40) return g; } catch (e) { /* sin datos */ } return null; }
+function makeGhost(g) {
+  const H = GX.makeHumanoid(SHOP.equipped().pal, true); H.glider.visible = false;
+  const lab = textSprite(`TU RÉCORD ${fmtTime(g.t)}`, '#7ffcf0'); lab.position.y = 2.3; H.root.add(lab);
+  world.add(H.root);
+  return { g, H, phase: 0 };
+}
+function updateGhost(dt) {
+  const R = race, G = R.ghost;
+  if (!G || R.phase !== 'go') return;
+  const s = G.g.s, n = s.length / 4, tt = (time - R.t0) / 0.1, i = clamp(Math.floor(tt), 0, n - 2), f = clamp(tt - i, 0, 1), a = i * 4, b = a + 4;
+  const x = lerp(s[a], s[b], f), y = lerp(s[a + 1], s[b + 1], f), z = lerp(s[a + 2], s[b + 2], f), yw = s[a + 3] + angDiff(s[a + 3], s[b + 3]) * f;
+  const done = tt >= n - 1, sp = done ? 0 : Math.hypot(s[b] - s[a], s[b + 2] - s[a + 2]) / 0.1;
+  G.H.root.position.set(x, y, z); G.H.root.rotation.y = yw;
+  G.phase += dt * sp * 1.25;
+  GX.setHeld(G.H, null, false);
+  GX.poseHumanoid(G.H, { dt, near: true, dist: camera.position.distanceTo(G.H.root.position), swim: false, phase: G.phase, speed: sp, t: time, idle: sp < 0.5, state: 'ground', dead: 0, armed: false, aim: 0, reload: 0, recoil: 0, using: false, tool: false, swing: 0 });
+}
 function setupRace() {
-  race = buildRace();
+  race = buildRace(raceTrack);
+  { const g = loadGhost(raceTrack); if (g) race.ghost = makeGhost(g); }
   const s = race.rings[0], fx = Math.sin(s.dir), fz = Math.cos(s.dir), rx = Math.cos(s.dir), rz = -Math.sin(s.dir);
   everyone.forEach((c, i) => {
     const row = Math.floor(i / 10), col = (i % 10) - 4.5, jitter = c.isPlayer ? 0 : rand(-0.3, 0.3);
@@ -2425,7 +2526,7 @@ function setupRace() {
   const slot = everyone[24]; if (slot && slot !== player) { const t = player.pos.clone(); player.pos.copy(slot.pos); slot.pos.copy(t); }
   yaw = s.dir; pitch = -0.12; camDist = 4.2;
   bigMap = false; $('mapbox').classList.remove('big');
-  banner('Carrera de Ecos', 4, '', 'Pasá por todos los aros amarillos · las pistas naranjas dan turbo');
+  banner(raceTrack === 'ciudad' ? 'Carrera · Vuelta a la Ciudad' : 'Carrera · Vuelta a la Isla', 4, '', race.ghost ? `Corrés contra tu fantasma: tu récord es ${fmtTime(race.ghost.g.t)}` : 'Pasá por todos los aros amarillos · las pistas naranjas dan turbo');
   feed('Las cajas doradas te dan objetos para la carrera', true);
 }
 function updateRace(dt) {
@@ -2433,8 +2534,10 @@ function updateRace(dt) {
   if (R.phase === 'count') {
     const before = Math.ceil(R.t); R.t -= dt;
     if (Math.ceil(R.t) !== before && R.t > 0) { banner(String(Math.ceil(R.t)), 0.8); sTone(660, 0.12, 0.08, 'square'); }
-    if (R.t <= 0) { R.phase = 'go'; R.t0 = time; banner('¡YA!', 1.2); sTone(1320, 0.3, 0.1, 'square'); }
+    if (R.t <= 0) { R.phase = 'go'; R.t0 = time; R.recT = 0; R.rec.push(+player.pos.x.toFixed(1), +player.pos.y.toFixed(1), +player.pos.z.toFixed(1), +player.yaw.toFixed(2)); banner('¡YA!', 1.2); sTone(1320, 0.3, 0.1, 'square'); }
   } else {
+    if (!player.finishT) { R.recT += dt; while (R.recT >= 0.1) { R.recT -= 0.1; R.rec.push(+player.pos.x.toFixed(1), +player.pos.y.toFixed(1), +player.pos.z.toFixed(1), +player.yaw.toFixed(2)); } }
+    updateGhost(dt);
     for (const c of everyone) {
       if (!real(c) || !c.alive || c.finishT) continue;
       for (const pd of R.pads) if (Math.abs(pd.x - c.pos.x) < 2.2 && Math.abs(pd.z - c.pos.z) < 2.2 && Math.abs(pd.y - c.pos.y) < 1.5) { if (c.turboT < 2.5) { c.turboT = 2.5; if (c.isPlayer) sTone(500, 0.25, 0.06, 'sawtooth', 1400); } }
@@ -2445,7 +2548,11 @@ function updateRace(dt) {
         if (c.isPlayer) { sfxRing(); ecoGain(5); GX.fx.ring(V3(r.x, r.y, r.z), 6, 0xffd23f, 0.5, false); }
         if (c.ring >= R.rings.length) {
           c.finishT = time - R.t0; R.finished++; c.place = R.finished;
-          if (c.isPlayer) { banner(`¡Llegaste ${c.place}º!`, 3.5, c.place <= 3 ? 'rqb' : '', fmtTime(c.finishT)); sfxChest(4); R.endAt = time + 10; }
+          if (c.isPlayer) {
+            const best = loadGhost(R.track); R.newRecord = !best || c.finishT < best.t;
+            if (R.newRecord) { try { localStorage.setItem(ghostKey(R.track), JSON.stringify({ t: c.finishT, s: R.rec })); } catch (e) { /* sin espacio */ } }
+            banner(`¡Llegaste ${c.place}º!`, 3.5, c.place <= 3 ? 'rqb' : '', fmtTime(c.finishT) + (R.newRecord ? ' · ¡nuevo récord!' : best ? ` · récord ${fmtTime(best.t)}` : '')); sfxChest(4); R.endAt = time + 10;
+          }
           else if (R.finished === 1) feed(`${esc(c.name)} ganó la carrera`, false, true);
         }
       }
@@ -2524,6 +2631,10 @@ function updateLava(dt) {
     return;
   }
   const e = time - lava.t0; lavaY = -1.2 + 0.05 * e + 0.00012 * e * e; GX.setLava(true, lavaY);
+  /* calor que deforma el aire, brasas que suben y humo */
+  GX.setHeat(player.alive ? clamp(1 - (player.pos.y - lavaY) / 16, 0, 1) * 0.85 : 0.35);
+  for (let k = 0; k < 3; k++) if (Math.random() < dt * 14) { const x = camPos.x + rand(-28, 28), z = camPos.z + rand(-28, 28); if (terrainH(x, z) < lavaY - 0.3) GX.fx.sparks(V3(x, lavaY + 0.15, z), 2, pick([0xff7a20, 0xffb040, 0xff4a10]), 1.0, 0.09, -2.2, rand(1.3, 2.4)); }
+  if (Math.random() < dt * 2.2) { const x = camPos.x + rand(-35, 35), z = camPos.z + rand(-35, 35); if (terrainH(x, z) < lavaY - 0.3) GX.fx.puff(V3(x, lavaY + 0.5, z), 0x2e231e, 2.4, 2.8, 1.1, 0.32); }
   if (matchOver) return;
   const n = aliveCount();
   if (n <= 1 || lava.t <= 0) { matchOver = true; endTimer = 2.5; result = { win: player.alive, place: player.alive ? 1 : player.place, survivors: n }; banner(player.alive ? '¡Sobreviviste a la lava!' : 'Fin de la lava', 3, player.alive ? 'rqb' : ''); }
@@ -2534,7 +2645,7 @@ function updateLava(dt) {
 function clearChars() { for (const c of everyone) if (c.h.root.parent) c.h.root.parent.remove(c.h.root); everyone = []; bots = []; clones = []; decoys = []; }
 function startMatch(m = mode) {
   mode = m;
-  const kind = MODES[m].world;
+  const kind = m === 'carrera' ? (raceTrack === 'ciudad' ? 'ciudad' : 'isla') : MODES[m].world;
   if (worldUsed || builtKind !== kind) buildWorld(kind);
   worldUsed = true;
   removeLobbyAvatar();
@@ -2543,7 +2654,7 @@ function startMatch(m = mode) {
   stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [] };
   ecoE = 0; endTimer = -1; result = null; matchOver = false; landedAnnounced = false; aliveAnnounced = {}; spectating = null;
   storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
-  blimpMesh.visible = false; GX.setLava(false);
+  blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0);
   player = makeChar({ name: 'Vos', isPlayer: true, avatar: SHOP.equipped() });
   for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
   ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava })[m]();
@@ -2577,7 +2688,7 @@ function showEnd() {
   let title = '', sub = '';
   if (mode === 'br') { title = p.alive ? '¡Último en brillar!' : `Te apagaste · puesto #${r.place || '?'}`; sub = p.alive ? `Brillaste más que ${N_BOTS} Ecos y que la tormenta.` : r.why === 'storm' ? 'La tormenta te dejó sin luz.' : r.why === 'dark' ? 'Se te terminó la luz: juntá orbes seguido.' : `${esc(r.by || 'Un rival')} te robó la última luz.`; }
   else if (mode === 'esc') { const won = p.role === 'hider'; title = won ? '¡Nadie te encontró!' : r.seekersWin ? '¡Encontraron a todos!' : `Ganaron los ${r.left} escondidos`; sub = won ? 'Ganaste el escondite.' : p.score ? `Encontraste a ${p.score} jugador${p.score === 1 ? '' : 'es'}.` : 'Esta vez no encontraste a nadie.'; }
-  else if (mode === 'carrera') { title = p.finishT ? `¡Llegaste ${p.place}º!` : `Puesto ${r.place}º`; sub = p.finishT ? `Tu tiempo: ${fmtTime(p.finishT)}.` : `Pasaste ${p.ring - 1} de ${race.rings.length - 1} aros.`; }
+  else if (mode === 'carrera') { title = p.finishT ? `¡Llegaste ${p.place}º!` : `Puesto ${r.place}º`; sub = p.finishT ? `Tu tiempo: ${fmtTime(p.finishT)}.${race.newRecord ? ' ¡Nuevo récord! La próxima corrés contra este fantasma.' : ''}` : `Pasaste ${p.ring - 1} de ${race.rings.length - 1} aros.`; }
   else if (mode === 'tesoro') { title = r.place === 1 ? '¡El mayor tesoro es tuyo!' : `Puesto ${r.place}º`; sub = `Juntaste ${p.score} monedas.`; }
   else { title = p.alive ? '¡Sobreviviste a la lava!' : `Te alcanzó la lava · puesto #${p.place}`; sub = p.alive ? (r.survivors > 1 ? `Junto con ${r.survivors - 1} más.` : 'Fuiste el último en pie.') : 'La próxima, buscá altura antes.'; }
   const R = reward(); SHOP.addCoins(R.total);
@@ -2619,14 +2730,14 @@ function updateLobby(dt) {
 }
 function goLobby() {
   state = 'menu'; paused = false;
-  clearChars(); player = null; blimpMesh.visible = false; GX.setLava(false); lavaY = -99; storm = null;
+  clearChars(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); lavaY = -99; storm = null;
   $('hud').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('menu').hidden = false; $('shop').hidden = true;
   showLobbyAvatar(SHOP.wallet().eq); renderMenu();
 }
 const MODE_INFO = {
   br: ['Battle Royale', 'Último en brillar', 'Saltá del dirigible con 99 Ecos. Tu luz se gasta de a poco: juntá orbes, abrí cofres y robale luz a los demás con un toque. Si te quedás sin luz, quedás afuera. Afuera de la zona, la tormenta te apaga más rápido.'],
   esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
-  carrera: ['Carrera de Ecos', 'Aros por toda la isla', 'Una carrera de 100 jugadores por los caminos de la isla. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas con resortes, alas y jetpacks.'],
+  carrera: ['Carrera de Ecos', 'Dos pistas: isla o ciudad', 'Una carrera de 100 jugadores, por los caminos de la isla o por las calles de la ciudad. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas. Tu mejor tiempo queda guardado como un fantasma que corre con vos.'],
   tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
   lava: ['El Piso es Lava', 'Subí o te quemás los pies', 'La lava sube desde el mar. Buscá los cerros, construí escaleras con rampas y usá jetpacks o burbujas. Ganás si seguís arriba cuando termina.'],
 };
@@ -2637,11 +2748,12 @@ function renderMenu() {
   $('modes').innerHTML = Object.entries(MODE_INFO).map(([k, [n, s]]) => `<button class="mode ${k === mode ? 'on' : ''}" data-m="${k}"><b>${esc(n)}</b><span>${esc(s)}</span></button>`).join('');
   const I = MODE_INFO[mode];
   $('modeDesc').innerHTML = `<b>${esc(I[0])}</b> · ${esc(I[2])}`;
-  $('escRow').hidden = mode !== 'esc';
+  $('escRow').hidden = mode !== 'esc'; $('raceRow').hidden = mode !== 'carrera'; $('raceTrack').value = raceTrack; $('escRole').value = escRole;
   $('owned').textContent = `${SHOP.wallet().owned.length - 1} / ${SHOP.SHOP_COUNT}`;
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'); if (!b) return; mode = b.dataset.m; renderMenu(); });
 $('escRole').addEventListener('change', (e) => { escRole = e.target.value; });
+$('raceTrack').addEventListener('change', (e) => { raceTrack = e.target.value; });
 function setHora(k, save = true) { GX.setTimeOfDay(k); $('hora').value = GX.todName; if (save) { try { localStorage.setItem('eco-hora', GX.todName); } catch (e) { /* sin almacenamiento */ } } }
 $('hora').addEventListener('change', (e) => setHora(e.target.value));
 /* tienda */
@@ -2860,9 +2972,9 @@ window.__eco = {
   get state() { return state; }, get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
   get chests() { return chests; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
   get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get tesoro() { return tesoro; },
-  get hideSpots() { return hideSpots; }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
+  get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
   start: (m) => { startMatch(m || mode); fallbackLook = true; },
-  setRole: (r) => { escRole = r; },
+  setRole: (r) => { escRole = r; }, setTrack: (t) => { raceTrack = t; }, ghostOf: (t) => loadGhost(t),
   step: (sec, dt = 1 / 30) => { for (let t = 0; t < sec && state === 'playing'; t += dt) update(dt); GX.fx.update(dt); if (window.__camO) { camera.position.fromArray(window.__camO[0]); camera.lookAt(...window.__camO[1]); } GX.render(dt, renderTime += dt, player ? player.pos : MENU_FOCUS); },
   frame: (dt = 1 / 30) => { if (state === 'menu') { updateCamera(dt); updateLobby(dt); } GX.fx.update(dt); GX.render(dt, renderTime += dt, state === 'menu' && lobby ? V3(lobby.x, lobby.y, lobby.z) : player ? player.pos : MENU_FOCUS); },
   cam: (pos, look) => { window.__camO = pos ? [pos, look] : null; },

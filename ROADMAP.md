@@ -14,8 +14,8 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 
 - [x] Día 1 · Ciudad: veredas con baldosas, cordón con relieve, tapas de alcantarilla, semáforos y carteles de calle.
 - [x] Día 1 · Iluminación: ciclo de hora del día elegible en el lobby (mañana, tarde, atardecer) con cielo y niebla que acompañen.
-- [ ] Día 2 · Agua: espuma en la orilla y reflejos más suaves; lava con olas de calor (distorsión) y chispas.
-- [ ] Día 2 · Terreno: más variedad de pasto (flores, matas secas) y caminos con huellas.
+- [x] Día 2 · Agua: espuma en la orilla y reflejos más suaves; lava con olas de calor (distorsión) y chispas.
+- [x] Día 2 · Terreno: más variedad de pasto (flores, matas secas) y caminos con huellas.
 - [ ] Día 3 · Personajes: sombras de contacto bajo los pies y parpadeo de luz en los avatares metálicos.
 - [ ] Día 4 · Postproceso: viñeta suave, corrección de color por modo (cálida en lava, fría en escondite).
 - [ ] Día 5 · Nivel de detalle: impostores para árboles lejanos para poder subir la distancia de dibujo.
@@ -23,7 +23,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 ## Casas y mansión
 
 - [x] Día 1 · Casas con garage y auto adentro; algunas de dos pisos con escalera interior.
-- [ ] Día 2 · Patios traseros: parrilla, pileta de lona, ropa colgada, cerco de madera con puerta.
+- [x] Día 2 · Patios traseros: parrilla, pileta de lona, ropa colgada, cerco de madera con puerta.
 - [ ] Día 3 · Mansión: pileta y quincho en el jardín trasero (isla), sótano con bodega y pasadizo secreto.
 - [ ] Día 4 · Mansión: escalera doble en el hall, araña de luz, galería de cuadros, terraza en el techo.
 - [ ] Día 5 · Interiores: más muebles por ambiente (baño, cuarto de chicos, estudio) y luces encendidas de noche.
@@ -31,7 +31,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 ## Juego
 
 - [x] Día 1 · Escondite: botón para "silbar" (los buscadores te oyen, pero ganás monedas extra).
-- [ ] Día 2 · Carrera: segunda pista (vuelta a la ciudad) y repetición del mejor tiempo como fantasma.
+- [x] Día 2 · Carrera: segunda pista (vuelta a la ciudad) y repetición del mejor tiempo como fantasma.
 - [ ] Día 3 · Tesoro: mapa del tesoro con pistas que llevan a un cofre enterrado.
 - [ ] Día 4 · Lava: plataformas que flotan sobre la lava y objetos que caen del cielo.
 - [ ] Día 5 · Lobby: fila de amigos Eco que bailan, emotes en la tienda (se compran con monedas).
@@ -42,3 +42,4 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 
 - Día 0 · Sin armas. 5 modos (Battle Royale de luz, Escondite en la ciudad, Carrera, Tesoro, Lava). Lobby con avatar en 3D. Tienda con 120 avatares y 4 exclusivos de cofres. Ciudad nueva de 81 manzanas. Casas con alero, macetas y buzón. Mansión con dinteles, faroles, topiarios y frontis.
 - Día 1 · Veredas de baldosas con cordón y cuneta, rejillas, tapas de alcantarilla, 162 semáforos y carteles con el nombre de las 20 calles. Hora del día en el lobby (mañana, mediodía, atardecer). Casas con garage y auto, y casas de dos pisos con escalera y dormitorio arriba (los Ecos suben a esconderse). Escondite: tecla H para silbar (+15 monedas, los buscadores te oyen y el silbido aparece en el mapa).
+- Día 2 · Olas de espuma que llegan a la orilla y reflejos más suaves. Lava con aire que tiembla por el calor, brasas que suben y humo. Flores silvestres en manchones y matas secas en el pasto; huellas de ruedas en los caminos de tierra. Patios traseros con cerco de madera y puerta, parrilla de ladrillo, pileta de lona o tendedero con ropa (90 en la isla). Carrera: segunda pista, Vuelta a la Ciudad (46 aros), y fantasma con tu mejor tiempo en cada pista.

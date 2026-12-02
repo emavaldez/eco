@@ -429,7 +429,11 @@ diffuseColor.rgb = mix(vec3(0.09, 0.36, 0.36), vec3(0.004, 0.045, 0.075), dk);
 diffuseColor.a = mix(0.3, 0.96, smoothstep(0.0, 2.4, wDepth));
 float shoreF = 1.0 - smoothstep(0.02, 0.4, wDepth);
 float fn = texture2D(tWN, vWP.xz * 0.09 + vec2(uTime * 0.03, uTime * 0.01)).g;
-float foamW = shoreF * smoothstep(0.42, 0.72, fn);
+float fn2 = texture2D(tWN, vWP.xz * 0.23 - vec2(uTime * 0.02, uTime * 0.034)).r;
+float wave = sin(wDepth * 5.2 - uTime * 1.3 + fn * 3.2);
+float bands = smoothstep(0.72, 0.96, wave) * (1.0 - smoothstep(0.12, 1.25, wDepth)) * smoothstep(0.3, 0.62, fn2 + 0.15);
+float edgeF = (1.0 - smoothstep(0.0, 0.1 + fn2 * 0.14, wDepth)) * (0.6 + 0.4 * sin(uTime * 1.3 + fn * 6.0));
+float foamW = clamp(max(max(bands, edgeF), shoreF * smoothstep(0.5, 0.78, fn) * 0.7), 0.0, 1.0);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.88, 0.88), foamW * 0.85);
 diffuseColor.a = max(diffuseColor.a, foamW * 0.75);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.6, foamW);')
@@ -441,7 +445,7 @@ vec3 n1 = texture2D(tWN, w1).xyz * 2.0 - 1.0, n2 = texture2D(tWN, w2).xyz * 2.0 
 vec3 wn = normalize(vec3(n1.xy * 0.4 + n2.xy * 0.2 + n3.xy * 0.5, 1.0));
 normal = perturbW(-vViewPosition, normal, wn, vWP.xz * 0.045);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.directSpecular *= 0.35;`);
+reflectedLight.directSpecular *= 0.28 * (1.0 - foamW);`);
   };
   waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), m);
   waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.y = 0.25; waterMesh.receiveShadow = true; waterMesh.renderOrder = 1;
@@ -611,13 +615,67 @@ float bend = vT * vT * s;
 transformed.x += wv * bend * 0.35; transformed.z += wv * bend * 0.2;
 transformed.xz += wp; transformed.y += th - 0.03;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT; varying float vVar;')
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(0.016, 0.04, 0.008), mix(vec3(0.095, 0.2, 0.035), vec3(0.2, 0.23, 0.06), vVar * vVar), smoothstep(0.0, 1.0, vT));');
+      .replace('#include <color_fragment>', 'vec3 tipC = vVar > 0.9 ? mix(vec3(0.34, 0.28, 0.12), vec3(0.46, 0.38, 0.19), (vVar - 0.9) * 10.0) : mix(vec3(0.095, 0.2, 0.035), vec3(0.2, 0.23, 0.06), vVar * vVar);\ndiffuseColor.rgb = mix(vec3(0.016, 0.04, 0.008), tipC, smoothstep(0.0, 1.0, vT));');
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normalize(vNormal) + vec3(0.0, 0.0, 0.9));');
   };
   grass.mesh = new THREE.Mesh(geo, m);
   grass.mesh.frustumCulled = false; grass.mesh.receiveShadow = true;
   grass.mesh.layers.set(1); camera.layers.enable(1);
   scene.add(grass.mesh);
+}
+/* flores silvestres: tallo y corola, en manchones que siguen a la cámara como el pasto */
+const flowers = {};
+function makeFlowers() {
+  const pos = [], part = [], idx = [];
+  const quad = (pts, pv) => { const k = pos.length / 3; for (const q of pts) { pos.push(...q); part.push(pv); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  quad([[-0.008, 0, 0], [0.008, 0, 0], [0.008, 1, 0], [-0.008, 1, 0]], 0);
+  quad([[0, 0, -0.008], [0, 0, 0.008], [0, 1, 0.008], [0, 1, -0.008]], 0);
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, c = Math.cos(a) * 0.06, sn = Math.sin(a) * 0.06; quad([[-c, 0.97, -sn], [c, 0.97, sn], [c, 1.03, sn], [-c, 1.03, -sn]], 1); }
+  quad([[-0.06, 1.0, -0.06], [0.06, 1.0, -0.06], [0.06, 1.0, 0.06], [-0.06, 1.0, 0.06]], 1);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setAttribute('part', new THREE.Float32BufferAttribute(part, 1));
+  geo.setIndex(idx);
+  const MAX = 16000, P = 60, aPos = new Float32Array(MAX * 2), aRnd = new Float32Array(MAX * 4);
+  for (let i = 0; i < MAX; i++) { aPos[i * 2] = rng() * P; aPos[i * 2 + 1] = rng() * P; aRnd[i * 4] = rng() * 6.283; aRnd[i * 4 + 1] = 0.22 + rng() * 0.2; aRnd[i * 4 + 2] = rng(); aRnd[i * 4 + 3] = rng(); }
+  geo.setAttribute('aPos', new THREE.InstancedBufferAttribute(aPos, 2));
+  geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(aRnd, 4));
+  geo.instanceCount = Math.floor(Q.grass * 0.12);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  flowers.U = { tHeight: grass.U.tHeight, tDens: grass.U.tDens, uCam: grass.U.uCam, uTime: shaderTime, uPatch: { value: P }, uWorld: grass.U.uWorld };
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, flowers.U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform sampler2D tHeight, tDens; uniform vec3 uCam; uniform float uTime, uPatch, uWorld;
+attribute vec2 aPos; attribute vec4 aRnd; attribute float part; varying float vPart; varying float vVar;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', `
+vec3 transformed = vec3(position);
+vec2 base = uCam.xz - uPatch * 0.5;
+vec2 wp = base + mod(aPos - base, uPatch);
+vec2 tuv = (wp + uWorld * 0.5) / uWorld;
+float th = texture2D(tHeight, tuv).r, dens = texture2D(tDens, tuv).r;
+float clump = smoothstep(0.25, 0.75, sin(wp.x * 0.083 + 1.7) * sin(wp.y * 0.071 - 0.6) + sin(wp.x * 0.031 - wp.y * 0.027) * 0.6);
+float fade = 1.0 - smoothstep(uPatch * 0.32, uPatch * 0.48, length(wp - uCam.xz));
+float s = aRnd.y * step(0.55, dens) * step(aRnd.w, clump) * fade;
+vPart = part; vVar = aRnd.z;
+float c = cos(aRnd.x), sn = sin(aRnd.x);
+transformed.xz = mat2(c, -sn, sn, c) * transformed.xz * (part > 0.5 ? 1.0 + aRnd.z * 0.6 : 1.0);
+transformed *= s > 0.0 ? 1.0 : 0.0;
+transformed.y *= s;
+if (part > 0.5) transformed.y += (s > 0.0 ? 1.0 : 0.0) * 0.0;
+float wv = sin(uTime * 1.9 + wp.x * 0.4 + wp.y * 0.25) * 0.05;
+transformed.x += wv * position.y * s; transformed.xz += wp; transformed.y += th - 0.02;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPart; varying float vVar;')
+      .replace('#include <color_fragment>', `vec3 fc = vVar < 0.3 ? vec3(0.92, 0.9, 0.84) : vVar < 0.5 ? vec3(0.95, 0.76, 0.12) : vVar < 0.68 ? vec3(0.55, 0.36, 0.85) : vVar < 0.84 ? vec3(0.9, 0.24, 0.2) : vec3(0.98, 0.55, 0.72);
+diffuseColor.rgb = vPart > 0.5 ? fc * 0.8 : vec3(0.08, 0.17, 0.04);`);
+  };
+  flowers.mesh = new THREE.Mesh(geo, m);
+  flowers.mesh.frustumCulled = false; flowers.mesh.receiveShadow = true;
+  flowers.mesh.layers.set(1);
+  scene.add(flowers.mesh);
 }
 export function setGrassHouses(boxes) {
   const d = grass.dens; if (!d) return;
@@ -2691,11 +2749,14 @@ function buildComposer() {
   if (Q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.4, 2.2));
   composer.addPass(new OutputPass());
   gradePass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: Q.name === 'Baja' ? 0 : 0.022 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uT2: { value: 0 }, uHeat: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: Q.name === 'Baja' ? 0 : 0.022 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uT2, uHeat, uVig, uGrain; varying vec2 vUv;
 void main(){
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  vec2 uv = vUv;
+  if (uHeat > 0.001) { float k = uHeat * (1.0 - smoothstep(0.05, 0.75, vUv.y)); uv += vec2(sin(vUv.y * 95.0 + uT2 * 5.0) + sin(vUv.y * 41.0 - uT2 * 3.1) * 0.6, cos(vUv.x * 63.0 + uT2 * 4.2)) * 0.0021 * k; }
+  vec3 c = texture2D(tDiffuse, uv).rgb;
+  c += vec3(0.05, 0.012, -0.02) * uHeat;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, 1.1);
   c = (c - 0.5) * 1.06 + 0.5;
@@ -2708,7 +2769,8 @@ void main(){
   });
   composer.addPass(gradePass);
 }
-let gradePass = null;
+let gradePass = null, heatK = 0;
+export function setHeat(k) { heatK = Math.max(0, Math.min(1, k)); }
 const extraNoAO = [];
 export function setNoAO(list) { extraNoAO.length = 0; extraNoAO.push(...list); }
 let shadowExt = 60;
@@ -2723,6 +2785,7 @@ export function applyQuality(name) {
   sun.shadow.mapSize.set(Q.shadow, Q.shadow);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   if (grass.mesh) { grass.mesh.geometry.instanceCount = Q.grass; grass.U.uPatch.value = Q.patch; }
+  if (flowers.mesh) flowers.mesh.geometry.instanceCount = Math.floor(Q.grass * 0.12);
   fx.setPR(Q.pr);
   buildComposer();
 }
@@ -2742,7 +2805,7 @@ export async function init(progress) {
   try { await loadHumans(); } catch (e) { console.warn('ECO: no se pudieron cargar los modelos humanos, se usan maniquíes', e); }
   await tick(); makeSky(); progress(++n / total);
   await tick(); makeTerrain(); progress(++n / total);
-  await tick(); makeGrass(); makeWater(); makeHorizon(); progress(++n / total);
+  await tick(); makeGrass(); makeFlowers(); makeWater(); makeHorizon(); progress(++n / total);
   applyQuality('alta'); progress(++n / total);
 }
 export function render(dt, time, playerPos) {
@@ -2752,7 +2815,7 @@ export function render(dt, time, playerPos) {
   scene.fog.color.copy(FOG_BASE).lerp(FOG_STORM, stormFog);
   scene.fog.density = lerp(0.0011, 0.012, stormFog);
   if (playerPos) followSun(playerPos);
-  if (gradePass) gradePass.uniforms.uTime.value = (time * 7.13) % 100;
+  if (gradePass) { gradePass.uniforms.uTime.value = (time * 7.13) % 100; gradePass.uniforms.uT2.value = time % 1000; gradePass.uniforms.uHeat.value = heatK; }
   const cp = camera.position;
   for (const m of farCull) { const bs = m.geometry.boundingSphere; m.visible = cp.distanceTo(bs.center) - bs.radius < m.userData.far; }
   composer.render(dt);

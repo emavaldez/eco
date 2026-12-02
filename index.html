@@ -178,7 +178,8 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 .help{font-size:13px;color:#b9c6e4;margin:0}
 .help kbd{font-size:12px}
 #escRow{display:flex;gap:10px;align-items:center}
-#escRow[hidden]{display:none}
+#escRow[hidden],#raceRow[hidden]{display:none}
+#raceRow{display:flex;gap:10px;align-items:center}
 /* ---------- tienda ---------- */
 #shop{overflow:hidden;place-items:stretch;justify-items:start;padding:18px;background:linear-gradient(90deg,rgba(8,16,34,.9) 0%,rgba(8,16,34,.78) 52%,rgba(8,16,34,0) 66%)}
 .shopbox{width:min(760px,64vw);height:calc(100vh - 36px);min-height:0;display:flex;flex-direction:column;gap:10px}
@@ -235,6 +236,7 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 .gold{color:var(--sun)}
 .endrow{display:flex;gap:12px;flex-wrap:wrap}
 #mats[hidden]{display:none}
+#info span{white-space:nowrap}
 @media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
 </style>
 </head>
@@ -267,6 +269,7 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
     <div class="modes" id="modes"></div>
     <p class="mdesc" id="modeDesc"></p>
     <div id="escRow" class="qual" hidden>Tu rol <select id="escRole"><option value="auto">Al azar</option><option value="esconder">Esconderme</option><option value="buscar">Buscar</option></select></div>
+    <div id="raceRow" class="qual" hidden>Pista <select id="raceTrack"><option value="isla">Vuelta a la Isla</option><option value="ciudad">Vuelta a la Ciudad</option></select></div>
     <div id="loading"><div class="lbar"><i id="loadBar"></i></div><span id="loadTxt">Generando el mundo…</span></div>
     <div class="playrow">
       <button id="play" disabled>Jugar</button>
