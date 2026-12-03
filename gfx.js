@@ -353,6 +353,7 @@ function makeMaterials() {
   M.tiles = S({ map: T.tiles.map, normalMap: T.tiles.nmap, vertexColors: true, roughness: 0.78 });
   M.vereda = S({ map: T.vereda.map, normalMap: T.vereda.nmap, vertexColors: true, roughness: 0.86 });
   M.glowV = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  M.pool = new THREE.MeshStandardMaterial({ color: 0x46b4dc, roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.74, envMapIntensity: 1.3, depthWrite: false });
   M.hbrick = S({ map: T.hbrick.map, normalMap: T.hbrick.nmap, vertexColors: true, roughness: 0.9 });
   M.wire = S({ color: 0x1a1a1a, roughness: 0.6 });
   M.supply = S({ map: T.metal.map, normalMap: T.metal.nmap, vertexColors: true, roughness: 0.45, metalness: 0.5, emissive: 0x3a9cff, emissiveIntensity: 0.1 });
@@ -480,16 +481,18 @@ function terrainTile(cx, cz, S, N) {
 }
 const terrainTiles = [];
 let terrainMat = null;
+const terrainHolesU = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };
+export function setTerrainHoles(rects) { terrainHolesU.value.forEach((v, i) => { const r = rects[i]; if (r) v.set(r.minX, r.minZ, r.maxX, r.maxZ); else v.set(0, 0, 0, 0); }); }
 function makeTerrain() {
   if (terrainMat) return buildTerrainTiles(terrainMat);
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.6 });
-  const U = { uTime: shaderTime, tG: { value: T.grass.map }, tGn: { value: T.grass.nmap }, tD: { value: T.dirt.map }, tDn: { value: T.dirt.nmap }, tS: { value: T.sand.map }, tSn: { value: T.sand.nmap }, tR: { value: T.rock.map }, tRn: { value: T.rock.nmap } };
+  const U = { uHoles: terrainHolesU, uTime: shaderTime, tG: { value: T.grass.map }, tGn: { value: T.grass.nmap }, tD: { value: T.dirt.map }, tDn: { value: T.dirt.nmap }, tS: { value: T.sand.map }, tSn: { value: T.sand.nmap }, tR: { value: T.rock.map }, tRn: { value: T.rock.nmap } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 splat;\nattribute float tint;\nvarying vec4 vSplat;\nvarying vec3 vWP;\nvarying float vTint;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvTint = tint;\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tG, tGn, tD, tDn, tS, tSn, tR, tRn; uniform float uTime;
+uniform sampler2D tG, tGn, tD, tDn, tS, tSn, tR, tRn; uniform float uTime; uniform vec4 uHoles[4];
 varying vec4 vSplat; varying vec3 vWP; varying float vTint;
 vec3 tNormal; float tWet;
 vec3 perturbT(vec3 eye, vec3 N, vec3 mapN, vec2 uv) {
@@ -499,6 +502,7 @@ vec3 perturbT(vec3 eye, vec3 N, vec3 mapN, vec2 uv) {
   float det = max(dot(Tg, Tg), dot(Bg, Bg)); float sc = det == 0.0 ? 0.0 : inversesqrt(det);
   return normalize(Tg * (mapN.x * sc) + Bg * (mapN.y * sc) + N * mapN.z);
 }`).replace('#include <map_fragment>', `
+for (int i = 0; i < 4; i++) { vec4 hq = uHoles[i]; if (vWP.x > hq.x && vWP.x < hq.z && vWP.z > hq.y && vWP.z < hq.w) discard; }
 vec2 uA = vWP.xz * 0.22, uB = vWP.xz * 0.047;
 vec3 cg = mix(texture2D(tG, uA).rgb, texture2D(tG, uB).rgb, 0.45);
 vec3 cd = mix(texture2D(tD, uA).rgb, texture2D(tD, uB * 1.7).rgb, 0.35);
@@ -1320,14 +1324,15 @@ export function addHouse(B, x, y, z, w, d, h, door, toneHex, opt = {}) {
 }
 
 /* ---------- la mansión del centro ---------- */
-export function addMansion(B, x, y, z, ry = 0) {
+export function addMansion(B, x, y, z, ry = 0, opt = {}) {
   const K = new Kit(B, x, y, z, ry);
+  const baseY = opt.basement ? -0.55 : -3;
   const W = 28, D = 20, t = 0.36, F0 = 0.6, F1 = F0 + 4.3, SL = 0.35, RT = F1 + 4.0, ix = W / 2 - t, iz = D / 2 - t;
   const ext = { b: B.plaster, c: 0xf3e9d6, u: 0.5 }, deco = { trim: 0xf6f2ea };
   const paint = { hall: 0xf2ece0, lib: 0x5a4a3a, liv: 0xe6dccb, din: 0xd9e1d4, kit: 0xf1ede6, bed: 0xdfe5ea, game: 0x3a4a5a, suite: 0xe9dcd6, study: 0xd8cfc0 };
   const sk = (c) => ({ b: B.plaster, c: new THREE.Color(c).multiplyScalar(0.78), u: 0.5 });
   /* base, porche y escalinata */
-  K.bx(B.concrete, -W / 2 - 0.15, W / 2 + 0.15, -3, F0, -D / 2 - 0.15, D / 2 + 0.15, 0xb8b2a6, 0.5, 'floor');
+  K.bx(B.concrete, -W / 2 - 0.15, W / 2 + 0.15, baseY, F0, -D / 2 - 0.15, D / 2 + 0.15, 0xb8b2a6, 0.5, 'floor');
   K.bx(B.concrete, -4.4, 4.4, -3, F0, D / 2, D / 2 + 3.4, 0xd8d2c6, 0.5, 'floor');
   K.bx(B.concrete, -4.4, 4.4, -3, F0 - 0.2, D / 2 + 3.4, D / 2 + 3.85, 0xcfc9bd, 0.5, 'floor');
   K.bx(B.concrete, -4.4, 4.4, -3, F0 - 0.4, D / 2 + 3.85, D / 2 + 4.3, 0xc6c0b4, 0.5, 'floor');
@@ -1652,6 +1657,100 @@ export function addWreck(B, x, y, z, ang) {
   B.wood.add(CYL, mtx(x + Math.sin(ang) * 1.5, y + 4.2, z + Math.cos(ang) * 1.5, 0.25, 0, 0.6, 0.16, 7, 0.16), 0x4a3020, 0.6);
   B.paintFlat.add(BOXG, mtx(x + Math.sin(ang) * 1.6 + 0.8, y + 5, z + Math.cos(ang) * 1.6, 0.2, ang, 0.5, 0.05, 3.2, 2.4), 0xd8cfb8);
 }
+/* ---------- jardín de la mansión (isla): bodega en el sótano, pasadizo secreto, quincho y pileta ---------- */
+export function addMansionGrounds(B, x, y, z) {
+  const K = new Kit(B, x, y, z, 0), yC = -3.4, NS = 13, rise = 3.4 / NS, run = 6 / NS;
+  const holes = [], unders = [], pools = [];
+  const wallC = 0xb8b2a6, brick = 0xffffff;
+  const lamp = (lx, ly, lz) => { K.bx(B.chrome, lx - 0.02, lx + 0.02, ly, ly + 0.4, lz - 0.02, lz + 0.02, 0x2a2b2d); K.g(B.glow, new THREE.SphereGeometry(0.09, 10, 8), lx, ly - 0.05, lz, 1, 1, 1, 0xffd9a0); };
+  /* escalera exterior que baja a la bodega */
+  for (let i = 0; i < NS; i++) { const xa = 11.5 - (i + 1) * run, xb = 11.5 - i * run, tp = -(i + 1) * rise; K.bx(B.concrete, xa, xb, yC - 0.3, tp, -13.0, -11.6, 0xc8c2b6, 0.5, 'floor'); }
+  K.bx(B.concrete, 4.0, 5.5, yC - 0.3, yC, -13.0, -9.4, 0xa8a49c, 0.5, 'floor');
+  K.bx(B.concrete, 3.7, 11.5, yC - 0.3, 0.06, -13.3, -13.0, wallC, 0.5, 'wall');
+  K.bx(B.concrete, 5.5, 11.5, yC - 0.3, 0.06, -11.6, -11.3, wallC, 0.5, 'wall');
+  K.bx(B.concrete, 3.7, 4.0, yC - 0.3, 0.06, -13.3, -9.4, wallC, 0.5, 'wall');
+  K.bx(B.concrete, 5.5, 5.8, yC - 0.3, -0.6, -11.3, -9.4, wallC, 0.5, 'wall');
+  K.bx(B.concrete, 3.7, 5.8, -0.6, 0.02, -11.6, -10.1, 0xb4aea2, 0.5, 'floor');
+  for (const [z0, z1] of [[-13.25, -13.1], [-11.5, -11.35]]) { K.bx(null, 4.0, 11.3, 0, 1.0, z0, z1, 0, 0, 'block'); K.bx(B.chrome, 4.0, 11.3, 0.95, 1.02, z0, z1, 0x2a2d31); for (let xx = 4.1; xx < 11.3; xx += 0.9) K.bx(B.chrome, xx - 0.025, xx + 0.025, 0, 0.95, z0, z1, 0x2a2d31); }
+  K.bx(null, 3.75, 3.9, 0, 1.0, -13.25, -11.35, 0, 0, 'block'); K.bx(B.chrome, 3.75, 3.9, 0.95, 1.02, -13.25, -11.35, 0x2a2d31);
+  holes.push(K.wb(4.0, 11.5, -4, 1, -13.0, -11.6));
+  unders.push(K.wb(3.7, 5.8, -4, 0, -11.6, -9.4));
+  /* bodega: ladrillo, barricas, estantes de vino y mesa de degustación */
+  const bx0 = 4.0, bx1 = 13.2, bz0 = -9.4, bz1 = -2.6;
+  K.bx(B.concrete, 3.7, 13.5, yC - 0.3, yC, bz0 - 0.3, bz1 + 0.3, 0x8a7a6a, 0.5, 'floor');
+  K.bx(B.tiles, bx0, bx1, yC - 0.005, yC + 0.008, bz0, bz1, 0xb08a6a);
+  K.bx(B.hbrick, 5.5, 13.5, yC, -0.55, bz0 - 0.3, bz0, brick, 0.83, 'wall');
+  K.bx(B.hbrick, 3.7, 13.5, yC, -0.55, bz1, bz1 + 0.3, brick, 0.83, 'wall');
+  K.bx(B.hbrick, bx1, bx1 + 0.3, yC, -0.55, bz0, bz1, brick, 0.83, 'wall');
+  K.bx(B.hbrick, 3.7, bx0, yC, -0.55, bz0, -7.0, brick, 0.83, 'wall'); K.bx(B.hbrick, 3.7, bx0, yC, -0.55, -5.6, bz1, brick, 0.83, 'wall');
+  K.bx(B.hbrick, 3.7, bx0, yC + 2.3, -0.55, -7.0, -5.6, brick, 0.83, 'wall');
+  K.bx(B.plaster, 3.7, 13.5, -0.65, -0.55, bz0 - 0.3, bz1 + 0.3, 0xd8cfc0, 0.5);
+  for (let xx = 5; xx < 13; xx += 1.8) K.bx(B.wood, xx - 0.12, xx + 0.12, -0.9, -0.65, bz0, bz1, 0x4a3426, 0.6);
+  unders.push(K.wb(3.7, 13.5, -4, 0, bz0 - 0.3, bz1 + 0.3));
+  /* estantes con botellas contra la pared norte y la del este */
+  const rack = (cx2, cz2, q, L) => K.at(cx2, yC, cz2, q, () => {
+    K.bx(null, -L / 2, L / 2, 0, 2.2, -0.25, 0.25, 0, 0, 'furn');
+    K.bx(B.wood, -L / 2, L / 2, 0, 2.2, -0.25, -0.2, 0x5a3a24, 0.6);
+    for (let k = 0; k <= 4; k++) K.bx(B.wood, -L / 2, L / 2, k * 0.52, k * 0.52 + 0.05, -0.25, 0.25, 0x6b4a32, 0.6);
+    for (let k = 0; k <= Math.round(L / 0.6); k++) { const xx = -L / 2 + k * (L / Math.round(L / 0.6)); K.bx(B.wood, xx - 0.03, xx + 0.03, 0, 2.2, -0.25, 0.25, 0x5a3a24, 0.6); }
+    for (let k = 0; k < 4; k++) for (let q2 = 0; q2 < Math.floor(L / 0.12); q2++) { if ((q2 * 7 + k * 3) % 5 === 0) continue; K.g(B.glass, new THREE.CylinderGeometry(0.04, 0.04, 0.42, 8), -L / 2 + 0.08 + q2 * 0.12, k * 0.52 + 0.27, 0.02, 1, 1, 1, null, undefined, Math.PI / 2, 0, 0); K.g(B.paintFlat, new THREE.CylinderGeometry(0.041, 0.041, 0.02, 8), -L / 2 + 0.08 + q2 * 0.12, k * 0.52 + 0.27, 0.235, 1, 1, 1, (q2 + k) % 3 ? 0x5a1a22 : 0xd8c070, undefined, Math.PI / 2, 0, 0); }
+  });
+  rack(8.6, bz1 - 0.3, 0, 7.6); rack(bx1 - 0.3, -6.0, 3, 5.6);
+  for (let i = 0; i < 5; i++) { const xx = 6.8 + i * 1.25; K.g(B.wood, new THREE.CylinderGeometry(0.5, 0.5, 0.95, 18), xx, yC + 0.55, bz0 + 0.65, 1, 1, 1, 0x7a5232, 0.6, Math.PI / 2, 0, 0); K.g(B.chrome, new THREE.TorusGeometry(0.5, 0.025, 6, 20), xx, yC + 0.55, bz0 + 0.4, 1, 1, 1, 0x2a2b2d, undefined, 0, 0, 0); K.g(B.chrome, new THREE.TorusGeometry(0.5, 0.025, 6, 20), xx, yC + 0.55, bz0 + 0.9, 1, 1, 1, 0x2a2b2d, undefined, 0, 0, 0); }
+  K.bx(null, 6.2, 12.4, yC, yC + 1.1, bz0, bz0 + 1.2, 0, 0, 'furn');
+  K.at(8.4, yC, -6.2, 0, () => FURN.table(K, 2.0, 0.9, 4, 0x4a3426));
+  for (const xx of [6.5, 9.5, 12]) lamp(xx, -1.3, -6.0);
+  const RB = K.room(bx0, bx1, bz0, bz1, yC, [K.w(12.6, 0, -12.3), K.w(4.75, yC, -12.3), K.w(4.75, yC, -10.3), K.w(4.75, yC, -8.7)], 'bodega'); RB.lane = false;
+  /* pasadizo secreto: un estante que gira y un túnel hasta el quincho */
+  K.at(4.0, yC, -5.6, 0, () => { K.g(B.wood, new THREE.BoxGeometry(1.4, 2.2, 0.22), 0.55, 1.1, -0.55, 1, 1, 1, 0x5a3a24, 0.6, 0, 0.9, 0); });
+  const tx0 = -19, tz0 = -7.0, tz1 = -5.6;
+  K.bx(B.concrete, tx0, 4.0, yC - 0.3, yC, tz0 - 0.3, tz1 + 0.3, 0x7a6e60, 0.5, 'floor');
+  K.bx(B.concrete, tx0, 4.0, yC, yC + 2.4, tz0 - 0.3, tz0, 0x8a8074, 0.5, 'wall'); K.bx(B.concrete, tx0, 4.0, yC, yC + 2.4, tz1, tz1 + 0.3, 0x8a8074, 0.5, 'wall');
+  K.bx(B.concrete, tx0, 4.0, yC + 2.4, yC + 2.6, tz0 - 0.3, tz1 + 0.3, 0x6e6458, 0.5);
+  for (let xx = tx0 + 1; xx < 4; xx += 2.2) { K.bx(B.wood, xx - 0.1, xx + 0.1, yC, yC + 2.4, tz0, tz0 + 0.12, 0x4a3426, 0.6); K.bx(B.wood, xx - 0.1, xx + 0.1, yC, yC + 2.4, tz1 - 0.12, tz1, 0x4a3426, 0.6); K.bx(B.wood, xx - 0.1, xx + 0.1, yC + 2.28, yC + 2.4, tz0, tz1, 0x4a3426, 0.6); }
+  for (let xx = tx0 + 2; xx < 3; xx += 5) lamp(xx, yC + 2.0, (tz0 + tz1) / 2);
+  unders.push(K.wb(tx0, 4.0, -4, 0, tz0 - 0.3, tz1 + 0.3));
+  for (let i = 0; i < NS; i++) { const xa = tx0 - (i + 1) * run, xb = tx0 - i * run, tp = yC + (i + 1) * rise; K.bx(B.concrete, xa, xb, yC - 0.3, tp, tz0, tz1, 0xa8a49c, 0.5, 'floor'); }
+  K.bx(B.concrete, tx0 - 6.1, tx0, yC - 0.3, 0.04, tz0 - 0.3, tz0, 0x8a8074, 0.5, 'wall'); K.bx(B.concrete, tx0 - 6.1, tx0, yC - 0.3, 0.04, tz1, tz1 + 0.3, 0x8a8074, 0.5, 'wall');
+  holes.push(K.wb(tx0 - 6, tx0, -4, 1, tz0, tz1));
+  const tR = K.wb(tx0 - 6, 4.0, yC - 0.5, -0.4, tz0, tz1); tR.path = [K.w(tx0 - 7.0, 0.1, (tz0 + tz1) / 2), K.w(tx0 + 0.4, yC, (tz0 + tz1) / 2), K.w(-4, yC, (tz0 + tz1) / 2)]; tR.name = 'pasadizo'; K.regions.push(tR);
+  const RT = { x0: tx0 + 0.5, x1: 3.5, z0: tz0, z1: tz1, F: yC, name: 'pasadizo' }; K.rooms.push(RT);
+  /* quincho: techo sobre postes, parrilla de ladrillo, mesa larga y la trampa del pasadizo */
+  const qx0 = -29.5, qx1 = -18.5, qz0 = -14, qz1 = -4, QF = 0.12;
+  K.bx(B.tiles, qx0, qx1, -0.4, QF, qz0, tz0, 0xc8b49a, 0.5, 'floor'); K.bx(B.tiles, qx0, qx1, -0.4, QF, tz1, qz1, 0xc8b49a, 0.5, 'floor');
+  K.bx(B.tiles, qx0, tx0 - 6, -0.4, QF, tz0, tz1, 0xc8b49a, 0.5, 'floor'); K.bx(B.tiles, tx0, qx1, -0.4, QF, tz0, tz1, 0xc8b49a, 0.5, 'floor');
+  for (const [px, pz] of [[qx0 + 0.15, qz0 + 0.15], [qx1 - 0.15, qz0 + 0.15], [qx0 + 0.15, qz1 - 0.15], [qx1 - 0.15, qz1 - 0.15], [qx1 - 0.15, (qz0 + qz1) / 2]]) K.bx(B.wood, px - 0.12, px + 0.12, QF, 2.9, pz - 0.12, pz + 0.12, 0x6b4a32, 0.6, 'wall');
+  K.bx(B.hbrick, qx0 - 0.3, qx0, -0.4, 2.9, qz0, qz1, brick, 0.83, 'wall');
+  K.bx(B.wood, qx0 - 0.5, qx1 + 0.5, 2.9, 3.05, qz0 - 0.5, qz1 + 0.5, 0x5a3a24, 0.6, 'ceil');
+  { const gab = new THREE.Shape(); gab.moveTo(-(qz1 - qz0) / 2 - 0.6, 0); gab.lineTo((qz1 - qz0) / 2 + 0.6, 0); gab.lineTo(0, 1.6); gab.closePath(); const gg = new THREE.ExtrudeGeometry(gab, { depth: qx1 - qx0 + 1.0, bevelEnabled: false }); K.g(B.tiles, gg, qx0 - 0.5, 3.05, (qz0 + qz1) / 2, 1, 1, 1, 0xa0522d, 0.5, 0, Math.PI / 2, 0); }
+  for (let xx = qx0 + 1; xx < qx1; xx += 1.6) K.bx(B.wood, xx - 0.07, xx + 0.07, 2.72, 2.9, qz0, qz1, 0x4a3426, 0.6);
+  K.bx(B.hbrick, qx0, qx0 + 1.0, QF, QF + 1.0, -11.0, -7.6, brick, 0.83, 'furn');
+  K.bx(B.chrome, qx0 + 0.05, qx0 + 0.95, QF + 1.0, QF + 1.04, -10.9, -7.7, 0x2a2b2d);
+  K.bx(B.hbrick, qx0, qx0 + 0.9, QF + 1.0, 4.6, -10.0, -8.6, brick, 0.83, 'furn');
+  K.at((qx0 + tx0 - 6) / 2 + 1.2, QF, -11.4, 1, () => FURN.table(K, 3.0, 1.0, 6, 0x6b4a32));
+  K.at(qx0 + 0.45, QF, qz0 + 0.6, 1, () => FURN.fridge(K));
+  for (let xx = qx0 + 1.5; xx < qx1 - 0.5; xx += 1.2) K.g(B.glow, new THREE.SphereGeometry(0.07, 8, 6), xx, 2.55 + Math.sin(xx) * 0.08, qz1 - 0.3, 1, 1, 1, 0xffe2a8);
+  K.g(B.wood, new THREE.BoxGeometry(1.3, 0.07, 1.55), tx0 - 3.0, QF + 0.62, tz1 + 0.15, 1, 1, 1, 0x7a5232, 0.6, -1.15, 0, 0);
+  const RQ = { x0: qx0 + 0.4, x1: qx1 - 0.4, z0: qz0 + 0.4, z1: qz1 - 0.4, F: QF, name: 'quincho' }; K.rooms.push(RQ);
+  /* pileta con solárium de baldosas, escalera, reposeras y sombrilla */
+  const px0 = 20, px1 = 27.5, pz0 = -13.5, pz1 = -3.5, PD = 0.55, PF = -1.15;
+  for (const [a0, a1, c0, c1] of [[18, 29.5, -15.5, pz0], [18, 29.5, pz1, -1.5], [18, px0, pz0, pz1], [px1, 29.5, pz0, pz1]]) K.bx(B.tiles, a0, a1, PF - 0.3, PD, c0, c1, 0xe6dfd2, 0.5, 'floor');
+  K.bx(B.tiles, px0, px1, PF - 0.3, PF, pz0, pz1, 0x7cc8e6, 0.5, 'floor');
+  for (const [a0, a1, c0, c1] of [[px0, px1, pz0, pz0 + 0.02], [px0, px1, pz1 - 0.02, pz1], [px0, px0 + 0.02, pz0, pz1], [px1 - 0.02, px1, pz0, pz1]]) K.bx(B.tiles, a0, a1, PF, PD - 0.08, c0, c1, 0x8ad0ea);
+  for (const [a0, a1, c0, c1] of [[px0 - 0.25, px1 + 0.25, pz0 - 0.25, pz0], [px0 - 0.25, px1 + 0.25, pz1, pz1 + 0.25], [px0 - 0.25, px0, pz0, pz1], [px1, px1 + 0.25, pz0, pz1]]) K.bx(B.concrete, a0, a1, PD, PD + 0.05, c0, c1, 0xf2eee6, 0.5);
+  for (let k = 0; k < 3; k++) K.bx(B.tiles, px0, px0 + 1.6, PF, PD - 0.45 - k * 0.42, pz1 - 1.2 - k * 0.4, pz1, 0xe6dfd2, 0.5, 'floor');
+  for (const dz of [0, 0.6]) { K.bx(B.chrome, px1 - 0.06, px1 - 0.02, PF + 0.4, PD + 0.9, -8.6 + dz, -8.55 + dz, 0xd8dde2); K.g(B.chrome, new THREE.TorusGeometry(0.3, 0.025, 6, 12, Math.PI), px1 + 0.25, PD + 0.85, -8.575 + dz, 1, 1, 1, 0xd8dde2, undefined, 0, Math.PI / 2, 0); }
+  K.bx(null, 18, 29.5, PD, PD + 0.05, -15.5, -1.5, 0, 0);
+  for (let i = 0; i < 3; i++) K.at(28.6, PD, -12 + i * 2.6, 3, () => { K.bx(null, -1.0, 1.0, 0, 0.45, -0.35, 0.35, 0, 0, 'furn'); K.bx(B.plastic, -1.0, 0.4, 0.3, 0.36, -0.33, 0.33, 0xf4f4f0); K.g(B.plastic, new THREE.BoxGeometry(0.75, 0.06, 0.66), 0.75, 0.55, 0, 1, 1, 1, 0xf4f4f0, undefined, 0, 0, 0.6); for (const sx of [-0.9, 0.3]) K.bx(B.chrome, sx, sx + 0.05, 0, 0.3, -0.3, 0.3, 0xb8bcc2); K.bx(B.paintFlat, -0.95, 0.35, 0.36, 0.4, -0.3, 0.3, i === 1 ? 0x2f6fb0 : 0xe8463c); });
+  K.bx(B.chrome, 28.3, 28.36, PD, PD + 2.4, -4.9, -4.84, 0xd8dde2);
+  K.g(B.plastic, new THREE.ConeGeometry(1.5, 0.55, 10, 1, true), 28.33, PD + 2.3, -4.87, 1, 1, 1, 0xe8463c);
+  pools.push({ ...K.wb(px0, px1, PF, PD, pz0, pz1), level: y + PD - 0.14 });
+  holes.push(K.wb(px0, px1, -4, 1, pz0, pz1));
+  unders.push(K.wb(px0, px1, -4, 1, pz0, pz1));
+  const spots = [...K.spots(RB, 4, 0, 0.4), ...K.spots(RT, 3, 0, 0.3), ...K.spots(RQ, 3, 0, 0.4)];
+  return { solids: K.solids, regions: K.regions, spots, holes, unders, pools };
+}
+
 /* ---------- lava que sube (modo "El piso es lava") ---------- */
 let lavaMesh = null;
 export function setLava(on, y = 0) {
@@ -2049,6 +2148,17 @@ async function loadHumans() {
   HUM.x = { scene: xb.scene, h: 1.8, clips: { idle: clipX('idle'), walk: clipX('walk'), run: clipX('run') } };
   HUM.ready = true;
 }
+/* sombra de contacto: un disco suave bajo los pies */
+let BLOB_M = null; const BLOB_G = new THREE.PlaneGeometry(1.25, 1.25); BLOB_G.rotateX(-Math.PI / 2);
+function blobMat() {
+  if (BLOB_M) return BLOB_M;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(0.55, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  BLOB_M = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false });
+  return BLOB_M;
+}
 /* ---------- avatares: colores y accesorios ---------- */
 const accMats = new Map();
 const accMat = (hex, glow = false) => { const k = hex + (glow ? 'g' : ''); let m = accMats.get(k); if (!m) { m = glow ? new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }) : new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.35 }); accMats.set(k, m); } return m; };
@@ -2079,7 +2189,21 @@ function avatarMaterial(body, mat, pal) {
   else if (body === 's') hex = /visor/i.test(name) ? mixHex(pal.secondary, 0.8) : mixHex(pal.primary, 0.85);
   else hex = mixHex(pal.primary, 0.5);
   const k = mat.uuid + ':' + hex; let m = bodyMats.get(k);
-  if (!m) { m = mat.clone(); if (body === 'x') m.color.setHex(hex); else m.color.multiply(new THREE.Color(hex)); if (pal.metal && body === 'x') { m.metalness = 0.85; m.roughness = 0.25; } bodyMats.set(k, m); }
+  if (!m) {
+    m = mat.clone(); if (body === 'x') m.color.setHex(hex); else m.color.multiply(new THREE.Color(hex));
+    if (pal.metal) {
+      if (body === 'x') { m.metalness = 0.85; m.roughness = 0.25; }
+      const glint = new THREE.Color(pal.accent ?? 0xffffff);
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = shaderTime; sh.uniforms.uGlint = { value: glint };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vShY;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvShY = (modelMatrix * vec4(transformed, 1.0)).y + (modelMatrix * vec4(transformed, 1.0)).x * 0.35;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uGlint; varying float vShY;')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat shine = pow(max(0.0, sin(vShY * 2.4 - uTime * 2.6)), 28.0);\ntotalEmissiveRadiance += uGlint * shine * 0.9;');
+      };
+      m.customProgramCacheKey = () => 'avatar-shine';
+    }
+    bodyMats.set(k, m);
+  }
   return m;
 }
 /* invisibilidad: cambia todos los materiales del cuerpo por el holograma */
@@ -2132,6 +2256,7 @@ export function makeHumanoid(pal, holo = false) {
   const gun = new THREE.Mesh(undefined, holo ? M.holo : M.weapon); gun.castShadow = !holo; gun.visible = false; gunMount.add(gun);
   const tool = new THREE.Mesh(itemGeo({ kind: 'p' }), holo ? M.holo : M.weapon); tool.castShadow = !holo; tool.visible = false; root.add(tool);
   const glider = makeGlider(pal); root.add(glider);
+  const blob = new THREE.Mesh(BLOB_G, blobMat()); blob.position.y = 0.035; blob.renderOrder = 1; blob.visible = !holo; root.add(blob);
   let acc = null;
   if (pal.acc && bones.head && !holo) {
     model.updateMatrixWorld(true);
@@ -2139,7 +2264,7 @@ export function makeHumanoid(pal, holo = false) {
     acc = makeAccessory(pal.acc, pal.accent ?? 0xffd23f, pal.secondary ?? 0x2a2d31);
     acc.scale.setScalar(1 / ws.y); bones.head.add(acc);
   }
-  return { real: true, root, body, model, mixer, acts, bones, gun, gunMount, tool, glider, accG: acc, gunKey: '', k: src.h / 1.83, held: null, deadT: 0 };
+  return { real: true, root, body, model, mixer, acts, bones, gun, gunMount, tool, glider, accG: acc, blob, gunKey: '', k: src.h / 1.83, held: null, deadT: 0 };
 }
 export const MELEE = new Set(['propulsor', 'nunchakus']);
 const isMelee = (it) => !!(it && it.kind === 'w' && MELEE.has(it.type));

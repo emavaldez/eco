@@ -237,6 +237,8 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 .endrow{display:flex;gap:12px;flex-wrap:wrap}
 #mats[hidden]{display:none}
 #info span{white-space:nowrap}
+#clue{position:absolute;left:22px;top:200px;max-width:300px;background:rgba(58,38,10,.78);border:2px solid rgba(255,210,63,.7);border-radius:12px;padding:9px 12px;font:800 14px/1.35 'Nunito',system-ui,sans-serif;color:#fff3c8}
+#clue[hidden]{display:none}
 @media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
 </style>
 </head>
@@ -255,6 +257,7 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
   <div id="prompt"></div>
   <div id="feed"></div>
   <div id="board" hidden></div>
+  <div id="clue" hidden></div>
   <div id="mapbox"><canvas id="map" width="512" height="512"></canvas><div id="info"><span id="alive"></span><span id="kills"></span></div><div id="stormTxt"></div></div>
   <div id="vitals"></div>
   <div id="slots"></div>

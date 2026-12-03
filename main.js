@@ -143,6 +143,7 @@ let state = 'menu', paused = false, time = 0, worldUsed = false, matchOver = fal
 let mode = 'br', builtKind = '', escRole = 'auto', raceTrack = 'isla';
 let yaw = 0, pitch = -0.2, camDist = 4.2, ecoE = 0, storm = null, blimp = null, bigMap = false, menuAng = 0;
 let stats = null, hudT = 0, landedAnnounced = false, aliveAnnounced = {};
+let terrainHoles = [], underRects = [];
 let hideSpots = [], bushSpots = [], lobby = null, lavaY = -99, race = null, hs = null, lava = null, tesoro = null;
 const keys = {};
 let mouseDown = false, mouseEdge = false, locked = false, fallbackLook = false;
@@ -234,8 +235,8 @@ function rampSurface(s, x, z) {
   return s.baseY + 4 * t;
 }
 function groundHeight(x, z, fy) {
-  const th = terrainH(x, z);
-  let g = th < WATER_Y - SWIM_DEPTH ? SWIM_Y : th;
+  const th = terrainH(x, z), noT = underground(x, z, fy, th);
+  let g = noT ? -80 : th < WATER_Y - SWIM_DEPTH ? SWIM_Y : th;
   for (const s of nearSolids(x, z)) {
     if (s.kind === 'box') {
       if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && fy >= s.maxY - 0.75 && s.maxY > g) g = s.maxY;
@@ -348,7 +349,7 @@ function buildWorld(kind = 'isla') {
   builtKind = kind;
   world = new THREE.Group(); GX.scene.add(world);
   solids = []; rayMeshes = []; camMeshes = []; pieces = new Map(); chests = []; loot = []; foots = []; REG = []; regGrid = new Map(); secretSpots = [];
-  hideSpots = []; bushSpots = []; bushGrid = new Map(); noGrass = []; yards = []; lobby = null;
+  hideSpots = []; bushSpots = []; bushGrid = new Map(); noGrass = []; yards = []; lobby = null; terrainHoles = []; underRects = [];
   B = newBatches();
   grid = new Map();
   makeFields();
@@ -359,8 +360,29 @@ function buildWorld(kind = 'isla') {
   GX.setNoAO([...B.leaves.meshes, ...B.glass.meshes]);
   GX.setGrassHouses([...foots, ...noGrass, ...solids.filter((s) => s.res === 'metal')]);
   GX.setLava(false);
+  GX.setTerrainHoles(terrainHoles);
   drawMapBase();
   worldUsed = false;
+}
+
+/* ---------- sótano: en las escaleras abiertas y bajo tierra no cuenta el terreno ---------- */
+function underground(x, z, fy, th = terrainH(x, z)) {
+  for (const r of terrainHoles) if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return true;
+  if (fy < th - 0.6) for (const r of underRects) if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return true;
+  return false;
+}
+function mansionGrounds(cx, y, cz) {
+  const R = GX.addMansionGrounds(B, cx, y, cz);
+  addKitSolids(R.solids); for (const r of R.regions) regAdd(r);
+  terrainHoles.push(...R.holes); underRects.push(...R.unders);
+  for (const h of R.holes) noGrass.push({ minX: h.minX - 0.6, maxX: h.maxX + 0.6, minZ: h.minZ - 0.6, maxZ: h.maxZ + 0.6 });
+  noGrass.push({ minX: cx - 30, maxX: cx - 18, minZ: cz - 14.5, maxZ: cz - 3.5 }, { minX: cx + 17.6, maxX: cx + 29.9, minZ: cz - 15.9, maxZ: cz - 1.1 }, { minX: cx + 3.5, maxX: cx + 6, minZ: cz - 11.7, maxZ: cz - 10 });
+  for (const P of R.pools) { const m = new THREE.Mesh(new THREE.PlaneGeometry(P.maxX - P.minX, P.maxZ - P.minZ), GX.M.pool); m.rotation.x = -Math.PI / 2; m.position.set((P.minX + P.maxX) / 2, P.level, (P.minZ + P.maxZ) / 2); m.renderOrder = 2; m.receiveShadow = true; world.add(m); }
+  const sp = R.spots.slice();
+  if (sp[0]) { addChest(sp[0].x, sp[0].z, 'chest', rand(0, 6.28), 3, sp[0].y); sp.shift(); }
+  if (sp[1]) { addChest(sp[1].x, sp[1].z, 'chest', rand(0, 6.28), 2, sp[1].y); sp.splice(1, 1); }
+  for (const q of sp) hideSpots.push({ ...q, kind: 'mansión' });
+  secretSpots.push({ x: cx - 9, y: y - 3.4, z: cz - 6.3, rot: Math.PI / 2, name: 'el pasadizo secreto', fixed: true });
 }
 
 /* ---------- patios traseros: cerco de madera con puerta, parrilla, pileta y tendedero ---------- */
@@ -776,7 +798,7 @@ function buildMansion(p, compact = false) {
   const cx = p.x, cz = compact ? p.z - 3 : p.z - 6;
   let ymax = -1e9;
   for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) ymax = Math.max(ymax, terrainH(cx + fx * 29, cz + fz * 21));
-  const R = GX.addMansion(B, cx, ymax, cz, 0);
+  const R = GX.addMansion(B, cx, ymax, cz, 0, { basement: !compact });
   addKitSolids(R.solids); for (const r of R.regions) regAdd(r); foots.push(R.foot);
   const T = { lib: 3, liv: 2, din: 2, kit: 1, bed: 2, game: 3, suite: 3, study: 4, hall: 2, hallU: 2 };
   for (const [k, t] of Object.entries(T)) {
@@ -846,6 +868,7 @@ function buildMansion(p, compact = false) {
   addCar(cx - 12, cz + 15); addCar(cx + 12.5, cz + 14);
   for (const [x, z, t] of [[p.x - 20, fz, 2], [p.x + 20, fz + 4, 2], [cx, Z0 + 3, 3]]) addChest(x, z, 'chest', rand(0, 6.28), t);
   for (let i = 0; i < 4; i++) spawnLoot(randLootItem('floor'), p.x + rand(-28, 28), p.z + rand(16, 30));
+  mansionGrounds(cx, ymax, cz);
   lobby = { x: p.x + 0.7, y: yAt(p.x + 0.7, fz + 8), z: fz + 8, off: 2.3 };
 }
 function addPoplar(x, z) {
@@ -1088,14 +1111,15 @@ function raySphere(o, d, cx, cy, cz, r) {
   const t = -b - Math.sqrt(disc);
   return t >= 0 ? t : -b + Math.sqrt(disc) >= 0 ? 0 : -1;
 }
+const effT = (x, z, y) => { const th = terrainH(x, z); return underground(x, z, y, th) ? -80 : th; };
 function terrainHit(o, d, maxT) {
   if (o.y > 40 && d.y >= 0) return Infinity;
   let prev = 0;
   for (let t = 1.5; ; t += 1.5) {
     const tt = Math.min(t, maxT);
-    if (o.y + d.y * tt < terrainH(o.x + d.x * tt, o.z + d.z * tt)) {
+    if (o.y + d.y * tt < effT(o.x + d.x * tt, o.z + d.z * tt, o.y + d.y * tt)) {
       let a = prev, b = tt;
-      for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (o.y + d.y * m < terrainH(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; }
+      for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (o.y + d.y * m < effT(o.x + d.x * m, o.z + d.z * m, o.y + d.y * m)) b = m; else a = m; }
       return b;
     }
     prev = tt; if (tt >= maxT) return Infinity;
@@ -1733,6 +1757,7 @@ function onKey(code) {
   if (!p.alive) { if (code === 'Space' || code === 'KeyE') spectateNext(); return; }
   if (code.startsWith('Digit')) { const n = +code.slice(5); if (n >= 1 && n <= 5 && p.inv[n - 1]) selectSlot(p, n - 1); }
   else if (code === 'KeyF') selectSlot(p, -1);
+  else if (code === 'KeyE' && mode === 'tesoro' && tesoro && tesoro.X && !tesoro.dug && p.clue >= 3 && Math.hypot(tesoro.X.x - p.pos.x, tesoro.X.z - p.pos.z) < 2.8) digTreasure(p);
   else if (code === 'KeyE') { const f = findInteract(p); if (f) { if (f.ch) openChest(f.ch, p); else playerTake(f.L); } }
   else if (code === 'KeyQ' && MODES[mode].build && p.state === 'ground' && !p.swimming) placeBuild(p, 'wall');
   else if (code === 'KeyC' && MODES[mode].build && p.state === 'ground' && !p.swimming) placeBuild(p, 'ramp');
@@ -1971,6 +1996,12 @@ function thinkRace(b) {
 function thinkTreasure(b) {
   const ai = b.ai, T = tesoro;
   grabNear(b);
+  if (T.clues && !T.dug && T.hunters.has(b) && time > 45) {
+    const q = b.clue < 3 ? T.clues[b.clue] : T.X;
+    goalTo(ai, q.x, q.z, q.y, 'pista', q, 15); ai.sprint = true;
+    if (b.clue >= 3 && Math.hypot(q.x - b.pos.x, q.z - b.pos.z) < 2.2) digTreasure(b);
+    return;
+  }
   const gr = T.gran;
   if (gr && gr.alive && Math.hypot(gr.x - b.pos.x, gr.z - b.pos.z) < 280 * b.pers.greed) {
     goalTo(ai, gr.x, gr.z, gr.y, 'gran', gr, 10); ai.sprint = true;
@@ -2108,6 +2139,13 @@ function animChar(c, dt) {
     H.root.scale.setScalar(Math.max(0.01, 1 - dead)); if (dead >= 1) H.root.visible = false;
   }
   const camD = camera.position.distanceTo(c.pos), near = H.root.visible && camD < 75;
+  if (H.blob) {
+    let dh = 0;
+    if (!c.onGround && c.alive && camD < 70) dh = Math.max(0, c.pos.y - groundHeight(c.pos.x, c.pos.z, c.pos.y));
+    const k = clamp(1 - dh / 7, 0, 1);
+    H.blob.position.y = 0.035 - dh; H.blob.scale.setScalar(0.45 + 0.55 * k);
+    H.blob.visible = k > 0.05 && camD < 70 && !c.swimming && !c.disg && c.capaT <= 0 && c.state !== 'blimp' && !(c.isClone && !c.decoy);
+  }
   if (c.fly && ground && !c.onGround) { /* volando: piernas quietas */ }
   GX.poseHumanoid(H, {
     dt, near, dist: camD, swim: !!c.swimming, phase: c.phase, speed: c.onGround ? sp : c.fly ? 0 : 0, t: time + c.id, idle: sp < 0.5, state: c.state, dead: 0,
@@ -2158,7 +2196,7 @@ function updateCamera(dt) {
     const h = ray.intersectObjects(rayList(anchor, dir, len, true), false);
     if (h.length) { const t = Math.max(0.4, h[0].distance - 0.3); cx = anchor.x + dir.x * t; cy = anchor.y + dir.y * t; cz = anchor.z + dir.z * t; }
   }
-  const gh = Math.max(terrainH(cx, cz), lavaY) + 0.4; if (cy < gh) cy = gh;
+  const gh = underground(cx, cz, cy) ? -80 : Math.max(terrainH(cx, cz), lavaY) + 0.4; if (cy < gh) cy = gh;
   camPos.set(cx, cy, cz);
   camera.position.copy(camPos);
   camera.lookAt(camPos.x + camFwd.x, camPos.y + camFwd.y, camPos.z + camFwd.z);
@@ -2169,7 +2207,7 @@ function updateCamera(dt) {
 
 /* ---------- HUD ---------- */
 const slotsEl = $('slots'), feedEl = $('feed'), promptEl = $('prompt'), bannerEl = $('banner');
-let feedItems = [], bannerTimer = 0, hurtFlash = 0, lastPrompt = '', lastVitals = '', lastBoard = '';
+let feedItems = [], bannerTimer = 0, hurtFlash = 0, lastPrompt = '', lastVitals = '', lastBoard = '', lastClue = '';
 function banner(txt, sec = 2.5, cls = '', small = '') {
   bannerEl.className = 'show ' + cls;
   bannerEl.innerHTML = esc(txt) + (small ? `<small>${esc(small)}</small>` : '');
@@ -2262,7 +2300,8 @@ function updateHUD(dt) {
     if (p.state === 'blimp') pr = '<kbd>Espacio</kbd> Saltar del dirigible';
     else if (p.state === 'ground') {
       const f = findInteract(p), t = MODES[mode].tag ? tagTarget(p) : null;
-      if (t && p.sel === -1) pr = mode === 'esc' ? `<kbd>Clic</kbd> Atrapar a ${esc(t.name)}` : `<kbd>Clic</kbd> Robarle luz a ${esc(t.name)}`;
+      if (mode === 'tesoro' && tesoro && tesoro.X && !tesoro.dug && p.clue >= 3 && Math.hypot(tesoro.X.x - p.pos.x, tesoro.X.z - p.pos.z) < 2.8) pr = '<kbd>E</kbd> Cavar en la X';
+      else if (t && p.sel === -1) pr = mode === 'esc' ? `<kbd>Clic</kbd> Atrapar a ${esc(t.name)}` : `<kbd>Clic</kbd> Robarle luz a ${esc(t.name)}`;
       else if (f && f.ch) pr = f.ch.kind === 'supply' ? '<kbd>E</kbd> Abrir suministro' : `<kbd>E</kbd> Abrir cofre <span style="color:${CHEST_T[f.ch.tier].c}">${CHEST_T[f.ch.tier].n}</span>`;
       else if (f && f.L) {
         const it = f.L.item, r = RAR[it.rar], full = !p.inv.includes(null) && !p.inv.some((x) => x && x.type === it.type);
@@ -2271,6 +2310,8 @@ function updateHUD(dt) {
     }
   } else if (state === 'playing') pr = '<kbd>Espacio</kbd> Mirar a otro jugador';
   if (pr !== lastPrompt) { promptEl.innerHTML = pr; lastPrompt = pr; }
+  const clueTxt = mode === 'tesoro' && tesoro && tesoro.texts ? (tesoro.dug ? (tesoro.digger === p ? '¡El tesoro del mapa es tuyo!' : `El tesoro del mapa lo desenterró ${tesoro.digger.name}`) : tesoro.texts[Math.min(3, p.clue || 0)]) : '';
+  if (clueTxt !== lastClue) { lastClue = clueTxt; $('clue').textContent = clueTxt; $('clue').hidden = !clueTxt; }
   /* objetos activos */
   const act = [];
   if (p.turboT > 0) act.push(['Turbo', p.turboT]); if (p.capaT > 0) act.push(['Capa', p.capaT]); if (p.escT > 0) act.push(['Burbuja', p.escT]);
@@ -2367,6 +2408,7 @@ function drawMap() {
     dot(x, race.rings[race.rings.length - 1].x, race.rings[race.rings.length - 1].z, 6, '#fff', '#1b2440');
     if (race.ghost) dot(x, race.ghost.H.root.position.x, race.ghost.H.root.position.z, 4.5, '#7ffcf0', '#0a2a28');
   }
+  if (mode === 'tesoro' && tesoro && tesoro.hints && !tesoro.dug && player) { const h = tesoro.hints[Math.min(3, player.clue || 0)]; x.setLineDash([6, 5]); x.beginPath(); x.arc(w2m(h.x), w2m(h.z), Math.max(6, h.r * MW / WORLD), 0, Math.PI * 2); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.stroke(); x.setLineDash([]); }
   if (mode === 'tesoro' && tesoro && tesoro.gran && tesoro.gran.alive) { const r = 9 + Math.sin(time * 6) * 2; dot(x, tesoro.gran.x, tesoro.gran.z, r, '#ffd23f', '#fff'); }
   x.fillStyle = '#3aa0ff'; x.strokeStyle = '#fff'; x.lineWidth = 2;
   for (const ch of chests) if (ch.kind === 'supply' && !ch.open) { x.fillRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); x.strokeRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); }
@@ -2565,6 +2607,77 @@ function updateRace(dt) {
 
 /* --- caza del tesoro --- */
 let granPillar = null;
+const DIRS = ['norte', 'noreste', 'este', 'sudeste', 'sur', 'sudoeste', 'oeste', 'noroeste'];
+const dirName = (dx, dz) => DIRS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
+const roundM = (d) => Math.max(10, Math.round(d / 10) * 10);
+function openLand(x, z, r0, r1) {
+  for (let i = 0; i < 60; i++) {
+    const a = rand(0, 6.28), r = rand(r0, r1), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, th = terrainH(px, pz);
+    if (th < 1.5 || Math.abs(px) > WORLD / 2 - 60 || Math.abs(pz) > WORLD / 2 - 60) continue;
+    if (groundHeight(px, pz, th + 6) > th + 0.3 || foots.some((o) => px > o.minX - 3 && px < o.maxX + 3 && pz > o.minZ - 3 && pz < o.maxZ + 3)) continue;
+    if (nearSolids(px, pz).some((s) => s.kind === 'circle' && Math.hypot(s.x - px, s.z - pz) < s.r + 1.2)) continue;
+    return { x: px, y: th, z: pz };
+  }
+  return null;
+}
+const SCROLL_G = (() => { const g = new THREE.CylinderGeometry(0.11, 0.11, 0.62, 14); g.rotateZ(Math.PI / 2); return g; })();
+const SCROLL_M = new THREE.MeshStandardMaterial({ color: 0xe8d6a8, roughness: 0.8 }), RIBBON_M = new THREE.MeshStandardMaterial({ color: 0xb8322a, roughness: 0.6 });
+function makeClueMesh(q) {
+  const g = new THREE.Group(); g.position.set(q.x, q.y, q.z);
+  const sc = new THREE.Mesh(SCROLL_G, SCROLL_M); sc.position.y = 1.0; sc.castShadow = true; g.add(sc);
+  const rb = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 6, 16), RIBBON_M); rb.rotation.y = Math.PI / 2; rb.position.y = 1.0; g.add(rb);
+  const pil = new THREE.Mesh(PILLAR, PILLAR_GOLD); pil.scale.set(0.35, 14, 0.35); pil.renderOrder = 2; g.add(pil);
+  world.add(g); return g;
+}
+function setupMapHunt() {
+  const T = tesoro;
+  let X = null, c3 = null, c2 = null, c1 = null, P1 = null;
+  for (let k = 0; k < 30 && !c1; k++) {
+    X = openLand(rand(-380, 380), rand(-380, 380), 0, 30); if (!X) continue;
+    c3 = openLand(X.x, X.z, 35, 60); if (!c3) continue;
+    c2 = openLand(c3.x, c3.z, 70, 120); if (!c2) continue;
+    P1 = POIS.filter((q) => !q.island && !q.mansion).sort((a, b) => Math.hypot(a.x - c2.x, a.z - c2.z) - Math.hypot(b.x - c2.x, b.z - c2.z))[Math.floor(rand(1, 4))];
+    c1 = P1 && openLand(P1.x, P1.z, 4, Math.max(8, P1.r * 0.6));
+  }
+  if (!c1) return;
+  const near = (q) => { const P = POIS.filter((p) => !p.island).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]; return P && Math.hypot(P.x - q.x, P.z - q.z) < 160 ? `, cerca de ${P.n}` : ''; };
+  const step = (a, b) => `${roundM(Math.hypot(b.x - a.x, b.z - a.z))} metros hacia el ${dirName(b.x - a.x, b.z - a.z)}`;
+  T.clues = [c1, c2, c3].map((q) => ({ ...q, mesh: makeClueMesh(q) }));
+  T.X = X; T.dug = false;
+  T.texts = [`Pista 1 de 3: el mapa marca ${P1.n}. Buscá el pergamino con la luz dorada.`, `Pista 2 de 3: caminá unos ${step(c1, c2)}${near(c2)}.`, `Pista 3 de 3: ahora ${step(c2, c3)}.`, `¡La X está a ${step(c3, X)}! Cuando la veas, cavá con E.`];
+  T.hints = [c1, c2, c3, X].map((q, i) => { const R = [38, 28, 20, 9][i], a = rand(0, 6.28), o = rand(0, R * 0.55); return { x: q.x + Math.cos(a) * o, z: q.z + Math.sin(a) * o, r: R }; });
+  const xg = new THREE.Group(); xg.position.set(X.x, X.y, X.z);
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 1 })); mound.scale.y = 0.25; mound.receiveShadow = true; xg.add(mound);
+  for (const r of [0.78, -0.78]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.22), RIBBON_M); bar.position.y = 0.3; bar.rotation.y = r; xg.add(bar); }
+  xg.visible = false; world.add(xg); T.xMesh = xg;
+  for (const c of everyone) c.clue = 0;
+  T.hunters = new Set(bots.slice().sort((a, b) => b.pers.greed - a.pers.greed).slice(0, 6));
+}
+function digTreasure(c) {
+  const T = tesoro; if (!T || T.dug) return;
+  T.dug = true; T.digger = c;
+  const X = T.X;
+  GX.fx.puff(V3(X.x, X.y + 0.6, X.z), 0x6a5238, 3.2, 1.4, 1.2, 0.8); GX.fx.sparks(V3(X.x, X.y + 1, X.z), 60, 0xffd23f, 9, 0.2, 5, 1.2);
+  if (T.xMesh) T.xMesh.visible = false;
+  const ch = addChest(X.x, X.z, 'chest', rand(0, 6.28), 4, X.y);
+  burst(coinF, X.x, X.y, X.z, 26, 1, 2.6); coinF.add(X.x + 1.2, X.y, X.z, 40, { big: 2 });
+  openChest(ch, c);
+  if (volAt(c.pos) > 0.1 || c.isPlayer) sfxMythic();
+  if (c.isPlayer) { stats.bonus += 100; banner('¡Desenterraste el tesoro!', 3, 'rqb', '+100 monedas y un cofre legendario'); }
+  else { banner(`${c.name} desenterró el tesoro`, 2.6, '', 'Llegó antes que vos a la X'); feed(`${esc(c.name)} desenterró el tesoro del mapa`, false, true); }
+}
+function updateMapHunt() {
+  const T = tesoro; if (!T || !T.clues || T.dug) return;
+  for (const c of everyone) {
+    if (!c.alive || !real(c) || c.clue >= 3 || (!c.isPlayer && !T.hunters.has(c))) continue;
+    const q = T.clues[c.clue];
+    if (Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 2.4 && Math.abs(q.y - c.pos.y) < 3) {
+      c.clue++;
+      if (c.isPlayer) { sfxRing(); ecoGain(10); banner(c.clue < 3 ? `¡Pista ${c.clue} de 3!` : '¡Última pista!', 2.2, '', T.texts[c.clue]); feed(T.texts[c.clue], true); if (c.clue >= 3) T.xMesh.visible = true; }
+    }
+  }
+  for (const q of T.clues) q.mesh.children[0].rotation.y += 0.02;
+}
 function setupTreasure() {
   tesoro = { t: 300, next: 40, gran: null, n: 0 };
   coinF.resp = 45;
@@ -2573,10 +2686,12 @@ function setupTreasure() {
   for (const q of hideSpots) if (Math.random() < 0.6) coinF.add(q.x, q.y, q.z, 1);
   placeSpecials();
   for (const c of everyone) { const P = pick(POIS.filter((q) => !q.island)); const q = randomLand(P.x, P.z, P.r + 20); placeOnGround(c, q.x, q.z); c.yaw = rand(0, 6.28); }
+  setupMapHunt();
   yaw = player.yaw; pitch = -0.15; camDist = 4.2;
   bigMap = false; $('mapbox').classList.remove('big');
   banner('Caza del Tesoro', 4, '', 'Juntá todas las monedas que puedas en 5 minutos');
   feed('Cada tanto aparece el Gran Tesoro: vale 50 monedas', true);
+  if (tesoro.texts) feed('Tenés un mapa del tesoro: seguí las pistas hasta la X', true);
 }
 function spawnGran() {
   const P = pick(POIS.filter((q) => !q.mansion && !q.island));
@@ -2596,6 +2711,7 @@ function granTaken(it, owner) {
 }
 function updateTreasure(dt) {
   tesoro.t -= dt;
+  updateMapHunt();
   if (!tesoro.gran) { tesoro.next -= dt; if (tesoro.next <= 0 && tesoro.t > 25) spawnGran(); }
   if (granPillar) granPillar.scale.x = granPillar.scale.z = 2.2 + Math.sin(time * 3) * 0.4;
   if (tesoro.t <= 0 && !matchOver) { matchOver = true; endTimer = 1.5; result = { place: placeOf(player) }; banner('¡Tiempo!', 2); }
@@ -2661,7 +2777,7 @@ function startMatch(m = mode) {
   state = 'playing'; paused = false;
   $('menu').hidden = true; $('shop').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   $('hud').dataset.mode = m;
-  lastVitals = ''; lastPrompt = ''; lastEcoShown = -1; lastBoard = '';
+  lastVitals = ''; lastPrompt = ''; lastEcoShown = -1; lastBoard = ''; lastClue = '-'; $('clue').hidden = true;
   renderSlots(); renderMats();
   SHOP.countGame();
 }
