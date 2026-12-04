@@ -17,7 +17,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 - [x] Día 2 · Agua: espuma en la orilla y reflejos más suaves; lava con olas de calor (distorsión) y chispas.
 - [x] Día 2 · Terreno: más variedad de pasto (flores, matas secas) y caminos con huellas.
 - [x] Día 3 · Personajes: sombras de contacto bajo los pies y parpadeo de luz en los avatares metálicos.
-- [ ] Día 4 · Postproceso: viñeta suave, corrección de color por modo (cálida en lava, fría en escondite).
+- [x] Día 4 · Postproceso: viñeta suave, corrección de color por modo (cálida en lava, fría en escondite).
 - [ ] Día 5 · Nivel de detalle: impostores para árboles lejanos para poder subir la distancia de dibujo.
 
 ## Casas y mansión
@@ -25,7 +25,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 - [x] Día 1 · Casas con garage y auto adentro; algunas de dos pisos con escalera interior.
 - [x] Día 2 · Patios traseros: parrilla, pileta de lona, ropa colgada, cerco de madera con puerta.
 - [x] Día 3 · Mansión: pileta y quincho en el jardín trasero (isla), sótano con bodega y pasadizo secreto.
-- [ ] Día 4 · Mansión: escalera doble en el hall, araña de luz, galería de cuadros, terraza en el techo.
+- [x] Día 4 · Mansión: escalera doble en el hall, araña de luz, galería de cuadros, terraza en el techo.
 - [ ] Día 5 · Interiores: más muebles por ambiente (baño, cuarto de chicos, estudio) y luces encendidas de noche.
 
 ## Juego
@@ -33,7 +33,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 - [x] Día 1 · Escondite: botón para "silbar" (los buscadores te oyen, pero ganás monedas extra).
 - [x] Día 2 · Carrera: segunda pista (vuelta a la ciudad) y repetición del mejor tiempo como fantasma.
 - [x] Día 3 · Tesoro: mapa del tesoro con pistas que llevan a un cofre enterrado.
-- [ ] Día 4 · Lava: plataformas que flotan sobre la lava y objetos que caen del cielo.
+- [x] Día 4 · Lava: plataformas que flotan sobre la lava y objetos que caen del cielo.
 - [ ] Día 5 · Lobby: fila de amigos Eco que bailan, emotes en la tienda (se compran con monedas).
 - [ ] Día 6 · Controles táctiles para jugar desde el celular.
 - [ ] Día 7 · Balance general: revisar premios en monedas, dificultad de los Ecos y textos.
@@ -44,3 +44,4 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 - Día 1 · Veredas de baldosas con cordón y cuneta, rejillas, tapas de alcantarilla, 162 semáforos y carteles con el nombre de las 20 calles. Hora del día en el lobby (mañana, mediodía, atardecer). Casas con garage y auto, y casas de dos pisos con escalera y dormitorio arriba (los Ecos suben a esconderse). Escondite: tecla H para silbar (+15 monedas, los buscadores te oyen y el silbido aparece en el mapa).
 - Día 2 · Olas de espuma que llegan a la orilla y reflejos más suaves. Lava con aire que tiembla por el calor, brasas que suben y humo. Flores silvestres en manchones y matas secas en el pasto; huellas de ruedas en los caminos de tierra. Patios traseros con cerco de madera y puerta, parrilla de ladrillo, pileta de lona o tendedero con ropa (90 en la isla). Carrera: segunda pista, Vuelta a la Ciudad (46 aros), y fantasma con tu mejor tiempo en cada pista.
 - Día 3 · Sombra de contacto bajo cada personaje (se achica al saltar o volar) y reflejo que recorre los avatares de metal y oro. Jardín trasero de la mansión con pileta de verdad, reposeras y sombrilla, y quincho con parrilla, mesa y guirnalda de luces. Sótano con bodega (barricas, botellas, cofre) y pasadizo secreto detrás de un estante de vinos que sale al quincho; se baja por una escalera exterior y los Ecos se esconden ahí. Tesoro: mapa con 3 pistas (pergaminos con luz dorada), círculo de búsqueda en el minimapa y una X para cavar con E: cofre legendario, +100 monedas. Seis Ecos también lo buscan.
+- Día 4 · Color por modo con viñeta suave (frío en Escondite, cálido en Lava, dorado en Tesoro, vivo en Carrera) que cambia de a poco. Mansión: escalera imperial (un tramo al descanso y dos que vuelven), galería de doble altura con baranda, araña de cristal con velas, 16 cuadros originales con luz propia y terraza en el techo (pérgola con sillones y guirnalda, mesa con sombrilla, reposeras, macetones, catalejo y balaustrada) con escalera desde el hall alto. Lava: 34 balsas de roca que flotan, te llevan con la corriente y se hunden con el tiempo; del cielo bajan balsas con globos y cajas con paracaídas (burbuja, jetpack, resorte, garfio o alas), con aviso en el piso y en el minimapa.

@@ -144,6 +144,7 @@ let mode = 'br', builtKind = '', escRole = 'auto', raceTrack = 'isla';
 let yaw = 0, pitch = -0.2, camDist = 4.2, ecoE = 0, storm = null, blimp = null, bigMap = false, menuAng = 0;
 let stats = null, hudT = 0, landedAnnounced = false, aliveAnnounced = {};
 let terrainHoles = [], underRects = [];
+let rafts = [], drops = [], raftHit = null;
 let hideSpots = [], bushSpots = [], lobby = null, lavaY = -99, race = null, hs = null, lava = null, tesoro = null;
 const keys = {};
 let mouseDown = false, mouseEdge = false, locked = false, fallbackLook = false;
@@ -248,6 +249,8 @@ function groundHeight(x, z, fy) {
       if (dx * dx + dz * dz < (s.r * 0.75) ** 2 && fy >= s.top - 0.6 && s.top > g) g = s.top;
     }
   }
+  raftHit = null;
+  for (const R of rafts) { if (R.fall) continue; const dx = x - R.x, dz = z - R.z; if (dx * dx + dz * dz < R.r2 && fy >= R.top - 0.75 && R.top > g) { g = R.top; raftHit = R; } }
   return g;
 }
 function collide(c) {
@@ -337,7 +340,7 @@ function newBatches() {
     paintFlat: new GX.Batch(GX.M.paintFlat, { far: 270 }), wood: new GX.Batch(GX.M.wood, { uv: 0.6, far: 420 }), plastic: new GX.Batch(GX.M.plastic, { far: 210 }),
     carPaint: new GX.Batch(GX.M.carPaint, { far: 520 }), rubber: new GX.Batch(GX.M.rubber, { far: 260 }), chrome: new GX.Batch(GX.M.chrome, { far: 260 }),
     bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
-    tiles: new GX.Batch(GX.M.tiles), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
+    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
 let bushGrid = new Map(), noGrass = [], yards = [];
@@ -800,7 +803,7 @@ function buildMansion(p, compact = false) {
   for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) ymax = Math.max(ymax, terrainH(cx + fx * 29, cz + fz * 21));
   const R = GX.addMansion(B, cx, ymax, cz, 0, { basement: !compact });
   addKitSolids(R.solids); for (const r of R.regions) regAdd(r); foots.push(R.foot);
-  const T = { lib: 3, liv: 2, din: 2, kit: 1, bed: 2, game: 3, suite: 3, study: 4, hall: 2, hallU: 2 };
+  const T = { lib: 3, liv: 2, din: 2, kit: 1, bed: 2, game: 3, suite: 3, study: 4, hall: 2, hallU: 2, roof: 3 };
   for (const [k, t] of Object.entries(T)) {
     const q = takeSpot(R.spots[k]); if (q) addChest(q.x, q.z, 'chest', rand(0, 6.28), k === 'study' ? 4 : Math.max(t, randTier(1.5)), q.y);
     const q2 = takeSpot(R.spots[k]); if (q2) spawnLoot(randLootItem('chest', Math.min(4, t + 1)), q2.x, q2.z, q2.y);
@@ -1652,11 +1655,12 @@ function physics(c, dt) {
   const RB = WORLD / 2 - 14; if (r > RB) { c.pos.x *= RB / r; c.pos.z *= RB / r; }
   if (c.pos.y > 260) { c.pos.y = 260; c.vel.y = Math.min(0, c.vel.y); }
   collide(c);
-  const g = groundHeight(c.pos.x, c.pos.z, c.pos.y);
+  const g = groundHeight(c.pos.x, c.pos.z, c.pos.y), rH = raftHit;
   if (c.pos.y <= g || (wasGround && c.vel.y <= 0 && c.pos.y - g < 0.6 && !c.fly)) {
     c.pos.y = g; if (c.vel.y < 0) c.vel.y = 0; c.onGround = true; c.glideAuto = false;
+    c.raft = rH; if (rH) { c.pos.x += rH.vx * dt; c.pos.z += rH.vz * dt; }
     if (c.state !== 'ground') { if (c.isPlayer) camShake = 0.35; c.state = 'ground'; c.h.glider.visible = false; if (g > SWIM_Y + 0.01) GX.fx.puff(V3(c.pos.x, c.pos.y + 0.25, c.pos.z), 0xc8b89a, 2.4, 1.1, 0.4, 0.45); if (c.isPlayer && !landedAnnounced && mode === 'br') { landedAnnounced = true; banner('Juntá luz, abrí cofres y no te apagues', 2.8); } }
-  } else c.onGround = false;
+  } else { c.onGround = false; c.raft = null; }
   if (c.state === 'ground' && c.glideAuto && !c.onGround && !c.fly && !c.grap && c.vel.y < -4 && c.pos.y - g > 5) { c.state = 'glide'; c.h.glider.visible = true; c.glideAuto = false; }
   if (c.state === 'fall' && c.pos.y - terrainH(c.pos.x, c.pos.z) < 46) { c.state = 'glide'; c.h.glider.visible = true; }
   const th = terrainH(c.pos.x, c.pos.z);
@@ -2028,6 +2032,15 @@ function thinkLava(b) {
   const ai = b.ai, L = lava;
   grabNear(b);
   const margin = b.pos.y - lavaY;
+  if (L.on && rafts.length && !b.fly) {
+    const R = b.raft;
+    if (R && R.float && R.life > 6 && b.escT <= 0) { ai.hold = true; ai.goal = null; ai.building = false; ai.climb = null; return; }
+    if (margin < 4 || (R && R.life <= 6)) {
+      let best = null, bd = 2.4;
+      for (const Q of rafts) { if (Q === R || Q.fall || Q.life < 14 || Q.top < lavaY + 0.2 || Q.top > b.pos.y + 0.7) continue; const d = Math.hypot(Q.x - b.pos.x, Q.z - b.pos.z) - Q.r; if (d < bd) { bd = d; best = Q; } }
+      if (best) { goalTo(ai, best.x, best.z, best.top, 'raft', best, 3); ai.hold = false; ai.sprint = true; b.wantJump = bd > 0.4; return; }
+    }
+  }
   if (L.on && margin < 1.6 && !b.fly && b.escT <= 0) { botUse(b, 'escudo') || botUse(b, 'jetpack') || botUse(b, 'alas') || botUse(b, 'impulso'); }
   if (b.fly) ai.flyUp = margin < 10;
   if (b.escT > 0 && margin < 2 && ai.spot) { ai.hold = false; goalTo(ai, ai.spot.x, ai.spot.z, ai.spot.y, 'high', ai.spot, 20); ai.sprint = true; }
@@ -2392,6 +2405,7 @@ function drawMap() {
   x.drawImage(mapBase, 0, 0);
   const sc = MW / WORLD;
   if (mode === 'lava' && lavaY > 0.3) { x.fillStyle = 'rgba(255,90,20,.18)'; x.fillRect(0, 0, MW, MW); }
+  if (mode === 'lava') { for (const R of rafts) if (!R.fall && R.float) { x.fillStyle = R.life < 10 ? '#ff7a2a' : '#4a3a34'; x.fillRect(w2m(R.x) - 1.5, w2m(R.z) - 1.5, 3, 3); } for (const D of drops) if (!D.state || D.float) { x.beginPath(); x.arc(w2m(D.x), w2m(D.z), 4, 0, Math.PI * 2); x.fillStyle = D.kind === 'raft' ? '#ffa040' : '#ffe060'; x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1; x.stroke(); } }
   if (mode === 'br' && storm) {
     x.beginPath(); x.rect(0, 0, MW, MW); x.arc(w2m(storm.cx), w2m(storm.cz), Math.max(0, storm.r * sc), 0, Math.PI * 2, true);
     x.fillStyle = 'rgba(130,45,210,.42)'; x.fill('evenodd');
@@ -2605,6 +2619,130 @@ function updateRace(dt) {
   R.rings.forEach((r, i) => { if (i === 0) return; r.mesh.visible = i >= nx && i < nx + 5; if (i < R.rings.length - 1) r.mesh.material = i === nx ? RING_M.next : RING_M.soon; });
 }
 
+/* --- lava: balsas de roca que flotan y cosas que caen del cielo --- */
+const RAFT_M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
+const RAFT_RING = (() => { const g = new THREE.RingGeometry(0.88, 1.22, 30); g.rotateX(-Math.PI / 2); return g; })();
+const MARK_G = (() => { const g = new THREE.RingGeometry(1.6, 2.1, 32); g.rotateX(-Math.PI / 2); return g; })();
+const BALLOON_C = [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xc84ab8, 0xff8a3a];
+function raftGeo(r) {
+  const g = new THREE.CylinderGeometry(r, r * 0.8, 0.7, 11, 1), p = g.attributes.position, sd = rand(0, 100);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 3 + sd) * 0.09 + Math.sin(a * 5 + sd * 2) * 0.05; p.setX(i, x * k); p.setZ(i, z * k); if (p.getY(i) > 0) p.setY(i, 0.35 + (x * z ? Math.sin(a * 4 + sd) * 0.03 : 0)); }
+  const col = new Float32Array(p.count * 3), cA = new THREE.Color(0x6a625b), cB = new THREE.Color(0x2e2624), tmp = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { tmp.copy(p.getY(i) > 0 ? cA : cB).multiplyScalar(0.85 + Math.random() * 0.3); col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals(); return g;
+}
+function makeRaft(x, z, r, opt = {}) {
+  const R = { x, z, r, r2: (r * 0.9) ** 2, vx: 0, vz: 0, base: -50, top: -50, float: false, life: opt.life ?? rand(75, 140), sink: 0, ph: rand(0, 6.28), cur: rand(0, 6.28), fall: opt.fall || 0, warned: false };
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(raftGeo(r), RAFT_M); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
+  R.glow = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
+  for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(BOXG, R.glow); const a = rand(0, 6.28), o = rand(0, r * 0.4); c.scale.set(0.07, 0.02, rand(r * 0.5, r * 1.1)); c.position.set(Math.cos(a) * o, 0.37, Math.sin(a) * o); c.rotation.y = rand(0, 6.28); g.add(c); }
+  R.ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  R.ring = new THREE.Mesh(RAFT_RING, R.ringM); R.ring.scale.setScalar(r); R.ring.renderOrder = 3; g.add(R.ring);
+  R.mesh = g; world.add(g); rafts.push(R); return R;
+}
+function rimMax(x, z, r) { let m = terrainH(x, z); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m = Math.max(m, terrainH(x + Math.cos(a) * r * 0.85, z + Math.sin(a) * r * 0.85)); } return m; }
+function raftBlocked(x, z, r) { if (Math.hypot(x, z) > WORLD / 2 - 30) return true; for (const f of foots) if (x > f.minX - r && x < f.maxX + r && z > f.minZ - r && z < f.maxZ + r) return true; return false; }
+function seedRafts(n) {
+  for (let k = 0, tries = 0; k < n && tries < n * 40; tries++) {
+    const x = rand(-WORLD / 2 + 60, WORLD / 2 - 60), z = rand(-WORLD / 2 + 60, WORLD / 2 - 60), th = terrainH(x, z), r = rand(2.3, 3.4);
+    if (th < 0.4 || th > 10 || raftBlocked(x, z, r + 2) || rafts.some((q) => Math.hypot(q.x - x, q.z - z) < 30)) continue;
+    makeRaft(x, z, r); k++;
+  }
+}
+function removeRaft(R) { const i = rafts.indexOf(R); if (i >= 0) rafts.splice(i, 1); if (R.mesh.parent) R.mesh.parent.remove(R.mesh); R.glow.dispose(); R.ringM.dispose(); R.mesh.children[0].geometry.dispose(); }
+function clearLavaExtras() { for (const R of rafts.slice()) removeRaft(R); for (const D of drops) { if (D.mesh && D.mesh.parent) D.mesh.parent.remove(D.mesh); if (D.mark && D.mark.parent) D.mark.parent.remove(D.mark); } rafts = []; drops = []; raftHit = null; }
+function updateRafts(dt) {
+  for (let i = rafts.length - 1; i >= 0; i--) {
+    const R = rafts[i];
+    if (R.fall) continue;
+    const ground = rimMax(R.x, R.z, R.r) - 0.1, lv = lavaY - 0.32 + Math.sin(time * 1.3 + R.ph) * 0.05;
+    R.float = lava.on && lv > ground;
+    let base = Math.max(ground, lv);
+    if (R.float) {
+      R.life -= dt;
+      const ang = Math.sin(R.x * 0.006 + time * 0.03) * 2 + Math.cos(R.z * 0.007 - time * 0.025) * 2 + R.cur;
+      R.vx += (Math.cos(ang) * 1.1 - R.vx) * Math.min(1, dt * 0.4); R.vz += (Math.sin(ang) * 1.1 - R.vz) * Math.min(1, dt * 0.4);
+      const nx = R.x + R.vx * dt, nz = R.z + R.vz * dt;
+      if (rimMax(nx, nz, R.r) - 0.1 < lv && !raftBlocked(nx, nz, R.r)) { R.x = nx; R.z = nz; } else { R.vx *= -0.4; R.vz *= -0.4; R.cur += 1.9; }
+      if (R.life <= 0) { R.sink += dt * 0.3; base -= R.sink; }
+    } else { R.vx = 0; R.vz = 0; }
+    R.base = base; R.top = base + 0.7;
+    const m = R.mesh; m.position.set(R.x, base + 0.35, R.z);
+    if (R.float) { m.rotation.x = Math.sin(time * 1.1 + R.ph) * 0.025; m.rotation.z = Math.cos(time * 0.9 + R.ph) * 0.025; m.rotation.y += dt * 0.04; }
+    const warn = R.float && R.life < 10;
+    R.ring.visible = R.float; R.ring.position.y = lavaY + 0.06 - (base + 0.35);
+    R.glow.opacity = warn ? 0.55 + Math.sin(time * 9) * 0.4 : R.float ? 0.5 : 0.25;
+    R.ringM.opacity = warn ? 0.9 : 0.5;
+    if (warn && Math.random() < dt * 6) GX.fx.sparks(V3(R.x + rand(-R.r, R.r) * 0.7, lavaY + 0.2, R.z + rand(-R.r, R.r) * 0.7), 3, 0xff7a20, 1.4, 0.1, -2, 0.8);
+    if (warn && !R.warned && player && player.raft === R) { R.warned = true; banner('¡Tu balsa se hunde!', 2.2, 'rsb', 'Saltá a otra balsa o a tierra firme'); }
+    if (R.top < lavaY - 0.8) removeRaft(R);
+  }
+}
+const CRATE_LOOT = [['escudo', 0.25], ['jetpack', 0.25], ['impulso', 0.22], ['garfio', 0.16], ['alas', 0.12]];
+function crateType() { let r = Math.random(); for (const [k, w] of CRATE_LOOT) { if ((r -= w) <= 0) return k; } return 'impulso'; }
+function skyDrop() {
+  const alive = everyone.filter((c) => c.alive && real(c));
+  if (!alive.length) return;
+  const who = player && player.alive && Math.random() < 0.45 ? player : pick(alive), raft = Math.random() < 0.55 && rafts.length < 46;
+  let x = who.pos.x, z = who.pos.z;
+  for (let k = 0; k < 10; k++) {
+    const a = rand(0, 6.28), d = rand(8, 30), px = who.pos.x + Math.cos(a) * d, pz = who.pos.z + Math.sin(a) * d;
+    if (Math.hypot(px, pz) > WORLD / 2 - 40 || raftBlocked(px, pz, 3)) continue;
+    x = px; z = pz; if (!raft || terrainH(px, pz) < lavaY + 1.5) break;
+  }
+  const D = { kind: raft ? 'raft' : 'caja', x, z, y: 75 + rand(0, 20), vy: raft ? -6 : -4.5, t: 0, type: raft ? null : crateType() };
+  const mk = new THREE.Mesh(MARK_G, new THREE.MeshBasicMaterial({ color: raft ? 0xffa040 : 0xffe060, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false })); mk.renderOrder = 3; world.add(mk); D.mark = mk;
+  const g = new THREE.Group(); g.position.set(x, D.y, z);
+  if (raft) {
+    D.raft = makeRaft(x, z, rand(2.4, 3.1), { fall: 1, life: rand(90, 130) }); D.raft.mesh.position.set(x, D.y, z);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, rr = D.raft.r * 0.55, bl = new THREE.Mesh(SPH, new THREE.MeshStandardMaterial({ color: BALLOON_C[i % 6], roughness: 0.35 })); bl.scale.set(0.75, 0.9, 0.75); bl.position.set(Math.cos(a) * rr * 0.6, 4.4 + Math.sin(i * 2.1) * 0.4, Math.sin(a) * rr * 0.6); g.add(bl);
+      const st = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(Math.cos(a) * rr, 0.4, Math.sin(a) * rr), V3(bl.position.x, bl.position.y - 0.85, bl.position.z)]), new THREE.LineBasicMaterial({ color: 0xeeeeee })); g.add(st); }
+  } else {
+    const cr = new THREE.Mesh(GX.itemGeo({ kind: 'caja' }), GX.M.weapon); cr.scale.setScalar(1.25); cr.castShadow = true; g.add(cr); D.crate = cr;
+    const ca = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: pick(BALLOON_C), roughness: 0.6, side: THREE.DoubleSide })); ca.scale.y = 0.6; ca.position.y = 3.4; g.add(ca); D.canopy = ca;
+    const pts = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pts.push(V3(Math.cos(a) * 1.65, 3.42, Math.sin(a) * 1.65), V3(0, 0.6, 0)); }
+    const ln = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xeeeeee })); g.add(ln); D.lines = ln;
+  }
+  world.add(g); D.mesh = g; drops.push(D);
+  if (player && player.alive && Math.hypot(x - player.pos.x, z - player.pos.z) < 60) feed(raft ? 'Baja una balsa con globos cerca tuyo' : 'Cae una caja con paracaídas cerca tuyo', true);
+}
+function updateDrops(dt) {
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const D = drops[i]; D.t += dt;
+    const lv = lavaY - 0.32, ground = D.kind === 'raft' ? rimMax(D.x, D.z, D.raft.r) - 0.1 : groundHeight(D.x, D.z, D.y + 0.5), floor = Math.max(ground, D.kind === 'raft' ? lv : lavaY + 0.15);
+    D.mark.position.set(D.x, Math.max(terrainH(D.x, D.z), lavaY) + 0.12, D.z); D.mark.material.opacity = D.state ? 0 : 0.35 + Math.sin(D.t * 6) * 0.25; D.mark.visible = !D.state;
+    if (!D.state) {
+      D.y = Math.max(floor, D.y + D.vy * dt); D.mesh.position.set(D.x, D.y, D.z); D.mesh.rotation.y += dt * 0.4;
+      if (D.kind === 'raft') D.raft.mesh.position.set(D.x, D.y + 0.35, D.z);
+      if (D.y <= floor + 0.01) {
+        D.state = 'landed'; D.t = 0;
+        const onLava = floor > ground + 0.05, P = V3(D.x, floor + 0.3, D.z), loud = player && Math.hypot(D.x - player.pos.x, D.z - player.pos.z) < 45;
+        if (onLava) { GX.fx.sparks(P, 26, 0xff8a2a, 7, 0.16, 6, 1.0); GX.fx.puff(P, 0x3a2e28, 2.6, 2.4, 1, 0.5); } else GX.fx.puff(P, 0xc8b89a, 3, 1.6, 0.6, 0.5);
+        if (loud) sTone(onLava ? 160 : 220, 0.18, 0.08, 'triangle');
+        if (D.kind === 'raft') { D.raft.fall = 0; D.raft.base = floor; D.raft.mesh.position.y = floor + 0.35; }
+        else if (!onLava) { D.state = 'done'; D.mesh.remove(D.canopy); D.mesh.remove(D.lines); spawnLoot(makeGadget(D.type), D.x, D.z, ground); D.mesh.visible = false; }
+        else { D.mesh.remove(D.canopy); D.mesh.remove(D.lines); D.float = true; }
+      }
+    } else if (D.kind === 'raft') {
+      for (const o of D.mesh.children) o.position.y += dt * 3.2;
+      D.mesh.position.set(D.raft.x, D.raft.base + 0.35, D.raft.z);
+      if (D.t > 4) D.state = 'done';
+    } else if (D.float) {
+      D.y = lavaY + 0.15 + Math.sin(time * 2 + i) * 0.05; D.mesh.position.set(D.x, D.y, D.z); D.mesh.rotation.y += dt * 0.3;
+      for (const c of everyone) {
+        if (!c.alive || !real(c) || Math.hypot(c.pos.x - D.x, c.pos.z - D.z) > 2.3 || Math.abs(c.pos.y - D.y) > 2.6) continue;
+        const it = makeGadget(D.type), left = giveItem(c, it); c.mats.wood += 40;
+        if (c.isPlayer) { sfxRing(); banner(left ? 'Mochila llena' : `¡${GADGETS[D.type].n}!`, 1.8, '', left ? 'Igual sumaste 40 de madera' : 'Venía en la caja del cielo · +40 madera'); }
+        D.state = 'done'; break;
+      }
+      if (D.t > 25) D.state = 'done';
+    }
+    if (D.state === 'done') { if (D.mesh.parent) D.mesh.parent.remove(D.mesh); if (D.mark.parent) D.mark.parent.remove(D.mark); D.mark.material.dispose(); drops.splice(i, 1); }
+  }
+}
+
 /* --- caza del tesoro --- */
 let granPillar = null;
 const DIRS = ['norte', 'noreste', 'este', 'sudeste', 'sur', 'sudoeste', 'oeste', 'noroeste'];
@@ -2732,6 +2870,7 @@ function setupLava() {
   lava = { phase: 'count', t: 25, on: false, dur: 360, t0: 0, highs: lavaHighs() };
   lavaY = -1.2; GX.setLava(true, lavaY);
   placeSpecials();
+  lava.dropT = 14; seedRafts(34);
   for (const c of everyone) { const q = vegPoint(); placeOnGround(c, q.x, q.z); c.yaw = rand(0, 6.28); c.mats.wood = c.isPlayer ? 150 : c.pers.build > 0.8 ? 220 : 130; c.mats.stone = 60; }
   scatterOrbsCoins(0, 160);
   yaw = player.yaw; pitch = -0.15; camDist = 4.2;
@@ -2743,9 +2882,13 @@ function updateLava(dt) {
   lava.t -= dt;
   if (lava.phase === 'count') {
     if (lava.t < 5.5 && Math.floor(lava.t) !== Math.floor(lava.t + dt)) sTone(440, 0.15, 0.06, 'sawtooth');
-    if (lava.t <= 0) { lava.phase = 'rise'; lava.on = true; lava.t = lava.dur; lava.t0 = time; banner('¡La lava sube!', 2.6, 'rsb', 'Si la tocás, quedás afuera'); sfxRumble(); }
+    if (lava.t <= 0) { lava.phase = 'rise'; lava.on = true; lava.t = lava.dur; lava.t0 = time; banner('¡La lava sube!', 2.6, 'rsb', 'Si la tocás, quedás afuera'); sfxRumble(); feed('Las balsas de roca flotan sobre la lava, pero con el tiempo se hunden', true); feed('Mirá el cielo: bajan balsas con globos y cajas con paracaídas', true); }
+    updateRafts(dt); updateDrops(dt);
     return;
   }
+  updateRafts(dt); updateDrops(dt);
+  lava.dropT -= dt;
+  if (lava.dropT <= 0 && !matchOver) { lava.dropT = rand(6.5, 11); skyDrop(); }
   const e = time - lava.t0; lavaY = -1.2 + 0.05 * e + 0.00012 * e * e; GX.setLava(true, lavaY);
   /* calor que deforma el aire, brasas que suben y humo */
   GX.setHeat(player.alive ? clamp(1 - (player.pos.y - lavaY) / 16, 0, 1) * 0.85 : 0.35);
@@ -2769,11 +2912,13 @@ function startMatch(m = mode) {
   time = 0; feedItems = []; renderFeed();
   stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [] };
   ecoE = 0; endTimer = -1; result = null; matchOver = false; landedAnnounced = false; aliveAnnounced = {}; spectating = null;
+  clearLavaExtras();
   storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
   blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0);
   player = makeChar({ name: 'Vos', isPlayer: true, avatar: SHOP.equipped() });
   for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
   ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava })[m]();
+  GX.setGrade(m);
   state = 'playing'; paused = false;
   $('menu').hidden = true; $('shop').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   $('hud').dataset.mode = m;
@@ -2846,7 +2991,7 @@ function updateLobby(dt) {
 }
 function goLobby() {
   state = 'menu'; paused = false;
-  clearChars(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); lavaY = -99; storm = null;
+  clearChars(); clearLavaExtras(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); GX.setGrade('lobby'); lavaY = -99; storm = null;
   $('hud').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('menu').hidden = false; $('shop').hidden = true;
   showLobbyAvatar(SHOP.wallet().eq); renderMenu();
 }
@@ -3087,7 +3232,7 @@ requestAnimationFrame(frame);
 window.__eco = {
   get state() { return state; }, get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
   get chests() { return chests; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
-  get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get tesoro() { return tesoro; },
+  get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get rafts() { return rafts; }, get drops() { return drops; }, skyDrop, get tesoro() { return tesoro; },
   get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
   start: (m) => { startMatch(m || mode); fallbackLook = true; },
   setRole: (r) => { escRole = r; }, setTrack: (t) => { raceTrack = t; }, ghostOf: (t) => loadGhost(t),
