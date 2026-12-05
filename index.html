@@ -239,6 +239,8 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #info span{white-space:nowrap}
 #clue{position:absolute;left:22px;top:200px;max-width:300px;background:rgba(58,38,10,.78);border:2px solid rgba(255,210,63,.7);border-radius:12px;padding:9px 12px;font:800 14px/1.35 'Nunito',system-ui,sans-serif;color:#fff3c8}
 #clue[hidden]{display:none}
+#rarF[hidden]{display:none}
+.av .emo{font-size:46px;line-height:1;display:block;margin:8px 0 6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 @media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
 </style>
 </head>
@@ -279,8 +281,8 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
       <button class="ghost gold" id="openShop">Tienda</button>
       <button class="ghost" id="openLocker">Vestuario <small id="owned"></small></button>
     </div>
-    <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>H</kbd> silbar (escondite) · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
-    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option></select></label><span class="note" id="qnote"></span></div>
+    <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>H</kbd> silbar (escondite) · <kbd>B</kbd> emote · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
+    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
   </div>
   <div class="avtag"><b id="avName"></b><span id="avRar"></span></div>
 </div>
@@ -288,7 +290,7 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 <div id="shop" class="screen" hidden>
   <div class="topbar"><div class="coins"><i class="coin"></i><span id="shopCoins">0</span></div></div>
   <div class="shopbox">
-    <div class="shophead"><h2>Avatares</h2><div class="tabs" id="shopTabs"><button data-t="tienda">Tienda</button><button data-t="vestuario">Vestuario</button></div><button class="ghost" id="closeShop">Volver</button></div>
+    <div class="shophead"><h2 id="shopHead">Avatares</h2><div class="tabs" id="shopTabs"><button data-t="tienda">Tienda</button><button data-t="vestuario">Vestuario</button><button data-t="emotes">Emotes</button></div><button class="ghost" id="closeShop">Volver</button></div>
     <div class="rarf" id="rarF"><button data-r="-1">Todas</button><button data-r="0">Común</button><button data-r="1">Poco común</button><button data-r="2">Raro</button><button data-r="3">Épico</button><button data-r="4">Legendario</button><button data-r="5">Ultra</button><button data-r="6">SECRETO</button><button data-r="7">???</button></div>
     <p id="shopMsg">Las monedas se ganan jugando. Los avatares SECRETO y ??? solo salen de sus cofres.</p>
     <div id="grid"></div>

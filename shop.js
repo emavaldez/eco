@@ -51,6 +51,16 @@ export const EXCLUSIVE = [
 ];
 AVATARS.push(...EXCLUSIVE);
 export const byId = (id) => AVATARS.find((a) => a.id === id) || AVATARS[0];
+/* emotes: bailes y gestos que se compran con monedas (tecla B en la partida) */
+export const EMOTES = [
+  { id: 'saludo', name: 'Saludo', icon: '👋', rar: 0, price: 0, dur: 2.6 }, { id: 'aplauso', name: 'Aplauso', icon: '👏', rar: 0, price: 200, dur: 3 },
+  { id: 'saltos', name: 'Saltitos', icon: '🦘', rar: 0, price: 300, dur: 3.2 }, { id: 'festejo', name: 'Festejo', icon: '🙌', rar: 1, price: 350, dur: 3 },
+  { id: 'musculos', name: 'Músculos', icon: '💪', rar: 1, price: 450, dur: 3 }, { id: 'baile', name: 'Baile', icon: '💃', rar: 1, price: 500, dur: 5 },
+  { id: 'pasito', name: 'Pasito', icon: '🕺', rar: 2, price: 650, dur: 5 }, { id: 'ola', name: 'La ola', icon: '🌊', rar: 2, price: 700, dur: 4 },
+  { id: 'helicoptero', name: 'Helicóptero', icon: '🚁', rar: 2, price: 750, dur: 4 }, { id: 'robot', name: 'Robot', icon: '🤖', rar: 3, price: 1000, dur: 5 },
+  { id: 'giro', name: 'Trompo', icon: '🌀', rar: 3, price: 1100, dur: 3.5 }, { id: 'meditar', name: 'Meditar', icon: '🧘', rar: 4, price: 1500, dur: 6 },
+];
+export const emoteById = (id) => EMOTES.find((e) => e.id === id) || EMOTES[0];
 export const SHOP_COUNT = AVATARS.filter((a) => a.price > 0).length;
 
 /* ---------- monedero ---------- */
@@ -61,6 +71,8 @@ function load() {
   try { W = JSON.parse(localStorage.getItem(KEY)); } catch (e) { W = null; }
   if (!W || typeof W.coins !== 'number') W = { coins: 500, owned: ['base'], eq: 'base', games: 0 };
   if (!W.owned.includes('base')) W.owned.push('base');
+  if (!Array.isArray(W.emotes)) W.emotes = ['saludo'];
+  if (!W.emote || !W.emotes.includes(W.emote)) W.emote = 'saludo';
   return W;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ } }
@@ -76,6 +88,8 @@ export function buy(id) {
 }
 export function grant(id) { load(); if (!W.owned.includes(id)) { W.owned.push(id); save(); return true; } return false; }
 export function equip(id) { load(); if (!W.owned.includes(id)) return false; W.eq = id; save(); return true; }
+export function buyEmote(id) { const e = emoteById(id); load(); if (W.emotes.includes(id) || W.coins < e.price) return false; W.coins -= e.price; W.emotes.push(id); W.emote = id; save(); return true; }
+export function equipEmote(id) { load(); if (!W.emotes.includes(id)) return false; W.emote = id; save(); return true; }
 export function countGame() { load().games = (W.games || 0) + 1; save(); }
 /* un avatar al azar para los Ecos rivales (los comunes son más frecuentes) */
 export function randomAvatar() {

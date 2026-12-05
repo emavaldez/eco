@@ -339,8 +339,9 @@ function newBatches() {
     plaster: new GX.Batch(GX.M.plaster, { uv: 0.5 }), concrete: new GX.Batch(GX.M.concrete, { uv: 0.5 }), glass: new GX.Batch(GX.M.glass, { cast: false, far: 650 }),
     paintFlat: new GX.Batch(GX.M.paintFlat, { far: 270 }), wood: new GX.Batch(GX.M.wood, { uv: 0.6, far: 420 }), plastic: new GX.Batch(GX.M.plastic, { far: 210 }),
     carPaint: new GX.Batch(GX.M.carPaint, { far: 520 }), rubber: new GX.Batch(GX.M.rubber, { far: 260 }), chrome: new GX.Batch(GX.M.chrome, { far: 260 }),
-    bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
-    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
+    bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves),
+    tbark: new GX.Batch(GX.M.bark, { uv: 0.8, chunk: GX.TREE_CELL, lod: 'near' }), tleaves: new GX.Batch(GX.M.leaves, { chunk: GX.TREE_CELL, lod: 'near' }), timp: new GX.Batch(GX.M.timp, { cast: false, fc: false }), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
+    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), winGlow: new GX.Batch(GX.M.winGlow, { cast: false, recv: false, far: 900 }), lpool: new GX.Batch(GX.M.lpool, { cast: false, recv: false, far: 260 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
 let bushGrid = new Map(), noGrass = [], yards = [];
@@ -360,7 +361,7 @@ function buildWorld(kind = 'isla') {
   buildYards();
   if (kind !== 'ciudad') addPathTracks();
   for (const b of Object.values(B)) b.build(world);
-  GX.setNoAO([...B.leaves.meshes, ...B.glass.meshes]);
+  GX.setNoAO([...B.leaves.meshes, ...B.tleaves.meshes, ...B.timp.meshes, ...B.glass.meshes]);
   GX.setGrassHouses([...foots, ...noGrass, ...solids.filter((s) => s.res === 'metal')]);
   GX.setLava(false);
   GX.setTerrainHoles(terrainHoles);
@@ -1296,6 +1297,7 @@ function doTag(c, t) {
     GX.fx.sparks(p, 30, 0xff7a6a, 5, 0.1, 1, 0.7); GX.fx.ring(V3(t.pos.x, t.pos.y + 0.1, t.pos.z), 3.5, 0xff7a6a, 0.6, true);
     if (t.ai) { t.ai = newAI(t.pers || PERS.equilibrado); }
     feed(`${esc(dispName(by))} encontró a ${esc(dispName(t))}`, by.isPlayer || t.isPlayer, true);
+    if (Math.random() < 0.35) botEmote(by, ['festejo', 'aplauso', 'saludo']);
     if (by.isPlayer) { stats.tags++; ecoGain(25); banner('¡Lo encontraste!', 1.6, '', `${esc(t.name)} ahora busca con vos`); }
     if (t.isPlayer) { banner('¡Te encontraron!', 3, 'rsb', 'Ahora buscás vos: atrapá a los que quedan'); hs.playerFound = time; }
     const left = everyone.filter((q) => q.alive && real(q) && q.role === 'hider').length;
@@ -1303,6 +1305,13 @@ function doTag(c, t) {
   }
 }
 /* silbar en el escondite: da monedas, pero los buscadores cercanos te oyen */
+function startEmote(c, id) {
+  if (!c || !c.alive || !c.onGround || c.swimming || c.disg || c.state !== 'ground') return false;
+  const e = SHOP.emoteById(id); c.emote = { id: e.id, age: 0, dur: e.dur };
+  if (c.isPlayer) initAudio();
+  return true;
+}
+function botEmote(b, ids) { if (b && !b.isPlayer && Math.random() < 0.8) startEmote(b, pick(ids)); }
 function whistle(c) {
   if (mode !== 'esc' || !hs || hs.phase !== 'seek' || c.role !== 'hider' || !c.alive || c.whistleCd > 0) return false;
   c.whistleCd = 15;
@@ -1655,6 +1664,7 @@ function physics(c, dt) {
   const RB = WORLD / 2 - 14; if (r > RB) { c.pos.x *= RB / r; c.pos.z *= RB / r; }
   if (c.pos.y > 260) { c.pos.y = 260; c.vel.y = Math.min(0, c.vel.y); }
   collide(c);
+  if (c.emote) { c.emote.age += dt; if (c.emote.age > c.emote.dur || !c.onGround || Math.hypot(c.vel.x, c.vel.z) > 1.4 || !c.alive) c.emote = null; }
   const g = groundHeight(c.pos.x, c.pos.z, c.pos.y), rH = raftHit;
   if (c.pos.y <= g || (wasGround && c.vel.y <= 0 && c.pos.y - g < 0.6 && !c.fly)) {
     c.pos.y = g; if (c.vel.y < 0) c.vel.y = 0; c.onGround = true; c.glideAuto = false;
@@ -1767,6 +1777,7 @@ function onKey(code) {
   else if (code === 'KeyC' && MODES[mode].build && p.state === 'ground' && !p.swimming) placeBuild(p, 'ramp');
   else if (code === 'KeyV' && MODES[mode].build) { p.buildMat = (p.buildMat + 1) % 3; renderMats(); }
   else if (code === 'KeyG') deployEco();
+  else if (code === 'KeyB') startEmote(p, SHOP.wallet().emote);
   else if (code === 'KeyH') { if (!whistle(p) && mode === 'esc' && p.role === 'hider' && p.whistleCd > 0) banner(`Podés volver a silbar en ${Math.ceil(p.whistleCd)} s`, 1.2); }
 }
 let spectating = null;
@@ -2163,7 +2174,7 @@ function animChar(c, dt) {
   GX.poseHumanoid(H, {
     dt, near, dist: camD, swim: !!c.swimming, phase: c.phase, speed: c.onGround ? sp : c.fly ? 0 : 0, t: time + c.id, idle: sp < 0.5, state: c.state, dead: 0,
     armed: false, aim: c.isPlayer ? pitch * 0.3 : 0, reload: 0, recoil: 0, using: false, tool: true,
-    swing: c.swingT > 0 ? Math.sin((1 - c.swingT / (c.swingDur || 0.42)) * Math.PI) : 0,
+    swing: c.swingT > 0 ? Math.sin((1 - c.swingT / (c.swingDur || 0.42)) * Math.PI) : 0, emote: c.emote,
   });
 }
 
@@ -2603,7 +2614,7 @@ function updateRace(dt) {
         c.ring++;
         if (c.isPlayer) { sfxRing(); ecoGain(5); GX.fx.ring(V3(r.x, r.y, r.z), 6, 0xffd23f, 0.5, false); }
         if (c.ring >= R.rings.length) {
-          c.finishT = time - R.t0; R.finished++; c.place = R.finished;
+          c.finishT = time - R.t0; R.finished++; c.place = R.finished; botEmote(c, ['festejo', 'baile', 'saltos', 'giro']);
           if (c.isPlayer) {
             const best = loadGhost(R.track); R.newRecord = !best || c.finishT < best.t;
             if (R.newRecord) { try { localStorage.setItem(ghostKey(R.track), JSON.stringify({ t: c.finishT, s: R.rec })); } catch (e) { /* sin espacio */ } }
@@ -2793,7 +2804,7 @@ function setupMapHunt() {
 }
 function digTreasure(c) {
   const T = tesoro; if (!T || T.dug) return;
-  T.dug = true; T.digger = c;
+  T.dug = true; T.digger = c; botEmote(c, ['festejo', 'musculos', 'baile']);
   const X = T.X;
   GX.fx.puff(V3(X.x, X.y + 0.6, X.z), 0x6a5238, 3.2, 1.4, 1.2, 0.8); GX.fx.sparks(V3(X.x, X.y + 1, X.z), 60, 0xffd23f, 9, 0.2, 5, 1.2);
   if (T.xMesh) T.xMesh.visible = false;
@@ -2970,7 +2981,8 @@ function checkEnd(dt) {
 }
 
 /* ---------- lobby, tienda y vestuario ---------- */
-let lobbyAv = null, lobbyId = '', previewId = '';
+let lobbyAv = null, lobbyId = '', previewId = '', lobbyEmote = null, lobbyFriends = [];
+const FRIEND_DANCES = ['baile', 'pasito', 'robot', 'festejo', 'ola'];
 function removeLobbyAvatar() { if (lobbyAv && lobbyAv.root.parent) lobbyAv.root.parent.remove(lobbyAv.root); lobbyAv = null; lobbyId = ''; }
 function showLobbyAvatar(id) {
   if (!lobby || !GX.humansReady()) return;
@@ -2982,12 +2994,27 @@ function showLobbyAvatar(id) {
   lobbyAv.root.position.set(lobby.x, lobby.y, lobby.z); lobbyAv.root.rotation.y = 0.25; lobbyAv.glider.visible = false;
   world.add(lobbyAv.root);
   GX.fx.sparks(V3(lobby.x, lobby.y + 1, lobby.z), 24, 0x46f2e2, 3, 0.08, 1, 0.5);
+  makeLobbyFriends();
+}
+/* amigos Eco que bailan detrás tuyo en el lobby */
+function makeLobbyFriends() {
+  if (lobbyFriends.length && lobbyFriends[0].H.root.parent === world) return;
+  lobbyFriends = [];
+  const cx = lobby.x - lobby.off, cz = lobby.z + 4.6;
+  [[-1.9, -1.8], [1.7, -1.4], [3.2, -2.6], [4.7, -1.5]].forEach(([dx, dz], i) => {
+    const x = lobby.x + dx, z = lobby.z + dz, y = groundHeight(x, z, lobby.y + 2.5), av = SHOP.randomAvatar(), H = GX.makeHumanoid(av.pal, false);
+    if (av.pal.rainbow) rainbowize(H);
+    H.root.position.set(x, y, z); H.root.rotation.y = Math.atan2(cx - x, cz - z); H.glider.visible = false; world.add(H.root);
+    lobbyFriends.push({ H, dance: FRIEND_DANCES[i % FRIEND_DANCES.length], ph: i * 1.7 });
+  });
 }
 function updateLobby(dt) {
   if (!lobbyAv) return;
   lobbyAv.root.rotation.y += dt * 0.25;
   GX.setHeld(lobbyAv, null, false);
-  GX.poseHumanoid(lobbyAv, { dt, near: true, dist: 5, swim: false, phase: 0, speed: 0, t: renderTime, idle: true, state: 'ground', dead: 0, armed: false, aim: 0, reload: 0, recoil: 0, using: false, tool: false, swing: 0 });
+  if (lobbyEmote) { lobbyEmote.age += dt; if (lobbyEmote.age > lobbyEmote.dur) lobbyEmote = null; }
+  GX.poseHumanoid(lobbyAv, { dt, near: true, dist: 5, swim: false, phase: 0, speed: 0, t: renderTime, idle: true, state: 'ground', dead: 0, armed: false, aim: 0, reload: 0, recoil: 0, using: false, tool: false, swing: 0, emote: lobbyEmote });
+  for (const f of lobbyFriends) { GX.setHeld(f.H, null, false); GX.poseHumanoid(f.H, { dt, near: true, dist: 7, swim: false, phase: 0, speed: 0, t: renderTime + f.ph, idle: true, state: 'ground', dead: 0, tool: false, swing: 0, emote: { id: f.dance, age: renderTime + f.ph } }); }
 }
 function goLobby() {
   state = 'menu'; paused = false;
@@ -3036,9 +3063,20 @@ function pumpThumbs() {
   } catch (e) { console.warn('ECO: miniatura', e); }
   setTimeout(pumpThumbs, 30);
 }
+function renderEmotes(W) {
+  $('rarF').hidden = true; $('shopHead').textContent = 'Emotes';
+  $('grid').innerHTML = SHOP.EMOTES.map((e) => {
+    const R = SHOP.RARS[e.rar], own = W.emotes.includes(e.id), eq = W.emote === e.id;
+    const act = own ? (eq ? '<span class="eq">En uso</span>' : '<button class="use" data-a="eqe">Usar</button>') : `<button class="buy" data-a="buye" ${W.coins < e.price ? 'disabled' : ''}><i class="coin"></i>${e.price}</button>`;
+    return `<div class="av r${e.rar} ${previewId === 'e:' + e.id ? 'pv' : ''}" data-id="e:${e.id}" style="--rc:${R.c}"><span class="emo">${e.icon}</span><b>${esc(e.name)}</b><span style="color:${R.c}">${esc(R.n)}</span>${act}</div>`;
+  }).join('');
+}
 function renderShop() {
   const W = SHOP.wallet();
   $('shopCoins').textContent = W.coins;
+  $('shopTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === shopTab));
+  if (shopTab === 'emotes') { renderEmotes(W); return; }
+  $('rarF').hidden = false; $('shopHead').textContent = 'Avatares';
   let list = SHOP.AVATARS.filter((a) => (shopTab === 'tienda' ? a.price > 0 && !W.owned.includes(a.id) : W.owned.includes(a.id)));
   if (shopRar >= 0) list = list.filter((a) => a.rar === shopRar);
   if (shopTab === 'tienda') list.sort((a, b) => a.price - b.price);
@@ -3061,6 +3099,12 @@ $('rarF').addEventListener('click', (e) => { const b = e.target.closest('button'
 $('grid').addEventListener('click', (e) => {
   const card = e.target.closest('.av'); if (!card) return;
   const id = card.dataset.id, act = e.target.closest('button');
+  if (id.startsWith('e:')) {
+    const eid = id.slice(2), em = SHOP.emoteById(eid);
+    if (act && act.dataset.a === 'buye') { if (SHOP.buyEmote(eid)) { sfxChest(em.rar); initAudio(); $('shopMsg').textContent = `¡Compraste el emote ${em.name}! Usalo con la tecla B.`; } }
+    else if (act && act.dataset.a === 'eqe') { SHOP.equipEmote(eid); $('shopMsg').textContent = `Ahora tu emote es ${em.name} (tecla B).`; }
+    previewId = id; lobbyEmote = { id: eid, age: 0, dur: em.dur + 1 }; renderShop(); return;
+  }
   if (act && act.dataset.a === 'buy') { if (SHOP.buy(id)) { sfxChest(SHOP.byId(id).rar); initAudio(); $('shopMsg').textContent = `¡Compraste ${SHOP.byId(id).name}! Ya lo tenés puesto.`; } }
   else if (act && act.dataset.a === 'eq') { SHOP.equip(id); $('shopMsg').textContent = `Ahora usás ${SHOP.byId(id).name}.`; }
   previewId = id; showLobbyAvatar(id); renderShop();
@@ -3230,7 +3274,8 @@ requestAnimationFrame(frame);
 
 /* gancho para pruebas automáticas */
 window.__eco = {
-  get state() { return state; }, get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
+  measure() { const I = GX.renderer.info; I.autoReset = false; I.reset(); window.__eco.frame(1 / 60); const r = { calls: I.render.calls, tris: I.render.triangles }; I.autoReset = true; return r; }, setLod: (v) => { GX.Q.lod = v; },
+  get state() { return state; }, get lobbyFriends() { return lobbyFriends; }, emote: (id) => startEmote(player, id), get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
   get chests() { return chests; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
   get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get rafts() { return rafts; }, get drops() { return drops; }, skyDrop, get tesoro() { return tesoro; },
   get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
