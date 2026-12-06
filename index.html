@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>ECO — juegos en una isla gigante</title>
 <meta name="description" content="ECO: Battle Royale de luz, Escondite en la ciudad, Carrera, Caza del Tesoro y El Piso es Lava. 100 jugadores, sin armas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -240,6 +241,35 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #clue{position:absolute;left:22px;top:200px;max-width:300px;background:rgba(58,38,10,.78);border:2px solid rgba(255,210,63,.7);border-radius:12px;padding:9px 12px;font:800 14px/1.35 'Nunito',system-ui,sans-serif;color:#fff3c8}
 #clue[hidden]{display:none}
 #rarF[hidden]{display:none}
+#touch{position:fixed;inset:0;z-index:6;touch-action:none;user-select:none;-webkit-user-select:none}
+#touch[hidden],#tStick[hidden]{display:none}
+#tStick{position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.12),rgba(255,255,255,.04));border:2px solid rgba(255,255,255,.35);pointer-events:none}
+#tKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.tb{position:absolute;border:2px solid rgba(255,255,255,.45);background:rgba(10,18,34,.5);color:#fff;font:800 13px/1.05 'Nunito',system-ui,sans-serif;border-radius:50%;width:64px;height:64px;display:grid;place-items:center;text-align:center;padding:0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:none}
+.tb.on{background:rgba(70,242,226,.45);border-color:#46f2e2;transform:scale(.94)}
+.tcluster{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:262px;height:220px}
+.tjump{right:0;bottom:0;width:84px;height:84px;font-size:15px;background:rgba(70,242,226,.28)}
+.tuse{right:94px;bottom:6px;width:76px;height:76px;font-size:15px;background:rgba(255,122,42,.3)}
+.te{right:10px;bottom:98px}
+.tg{right:84px;bottom:100px;width:54px;height:54px;font-size:12px}
+.temo{right:146px;bottom:96px;width:52px;height:52px;font-size:20px}
+.th{right:146px;bottom:154px;width:56px;height:56px;font-size:12px;display:none}
+.tq{right:204px;bottom:96px;width:56px;height:56px;font-size:12px;display:none}
+.tc{right:204px;bottom:158px;width:56px;height:56px;font-size:12px;display:none}
+body[data-mode=esc] .th{display:grid}
+body[data-mode=lava] .tq,body[data-mode=lava] .tc{display:grid}
+.tpause{right:calc(14px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;font-size:14px;border-radius:12px}
+.tmap{right:calc(66px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;font-size:18px;border-radius:12px}
+body.touch #mats{pointer-events:auto;right:auto;left:calc(14px + env(safe-area-inset-left));bottom:96px}
+body.touch #mats #keys{display:none}
+body.touch #slots{pointer-events:auto}
+body.touch #slots .slot{touch-action:none}
+body.touch .help{display:none}
+body.touch .touchhelp{display:block}
+.touchhelp{display:none}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid;position:fixed;inset:0;z-index:50;place-items:center;background:#0b1326;color:#fff;text-align:center;font:800 18px 'Nunito',system-ui,sans-serif}#rotate span{display:block;font-weight:600;font-size:14px;opacity:.8;margin-top:6px}}
+@media (max-height:520px){#menu{padding:8px 12px}.lobby{gap:5px;width:min(500px,100%);max-height:calc(100vh - 16px);overflow-y:auto;align-self:start}.lobby h1.logo img{width:min(140px,34%)}.modes{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}.modes .mode{padding:5px 6px!important}.modes .mode b{font-size:12px!important}.modes .mode span{display:none}.mdesc{font-size:11.5px!important;line-height:1.3!important;padding:6px 8px!important}#play{padding:6px 26px!important;font-size:22px!important}.shopbox{height:calc(100vh - 16px)}#grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#mapbox{zoom:.62}#slots{transform:translateX(-50%) scale(.64);transform-origin:50% 100%;bottom:8px}#board{zoom:.68}#banner{zoom:.6}#feed{zoom:.72}#clue{zoom:.74;top:150px}#vitals{zoom:.72}#prompt{zoom:.8}#mats{zoom:.7}.tcluster{bottom:calc(12px + env(safe-area-inset-bottom));zoom:.92}.topbar{zoom:.75}}
 .av .emo{font-size:46px;line-height:1;display:block;margin:8px 0 6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 @media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
 </style>
@@ -267,6 +297,22 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
   <div id="blind" hidden><div><b id="blindT">45</b><span>Estás contando con los ojos tapados…<br>Cuando llegue a cero, salí a buscar.</span></div></div>
 </div>
 
+<div id="touch" hidden>
+  <div id="tStick" hidden><i id="tKnob"></i></div>
+  <button class="tb tpause" data-k="pause" aria-label="Pausa">❚❚</button>
+  <button class="tb tmap" data-k="KeyM" aria-label="Mapa">🗺</button>
+  <div class="tcluster">
+    <button class="tb tjump" data-k="Space">Saltar</button>
+    <button class="tb tuse" data-k="use">Usar</button>
+    <button class="tb te" data-k="KeyE">Abrir<br>tomar</button>
+    <button class="tb tg" data-k="KeyG">Eco</button>
+    <button class="tb temo" data-k="KeyB">🙌</button>
+    <button class="tb th" data-k="KeyH">Silbar</button>
+    <button class="tb tq" data-k="KeyQ">Pared</button>
+    <button class="tb tc" data-k="KeyC">Rampa</button>
+  </div>
+</div>
+<div id="rotate"><div><b>Girá el celular</b><span>ECO se juega con la pantalla acostada</span></div></div>
 <div id="menu" class="screen">
   <div class="topbar"><div class="coins"><i class="coin"></i><span id="coinN">0</span></div></div>
   <div class="lobby">
@@ -281,6 +327,7 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
       <button class="ghost gold" id="openShop">Tienda</button>
       <button class="ghost" id="openLocker">Vestuario <small id="owned"></small></button>
     </div>
+    <p class="help touchhelp">Joystick a la izquierda para moverte (empujalo hasta el borde para correr) · deslizá a la derecha para mirar · tocá los objetos de abajo para elegirlos</p>
     <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>H</kbd> silbar (escondite) · <kbd>B</kbd> emote · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
     <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
   </div>

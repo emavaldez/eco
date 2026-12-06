@@ -341,7 +341,7 @@ function newBatches() {
     carPaint: new GX.Batch(GX.M.carPaint, { far: 520 }), rubber: new GX.Batch(GX.M.rubber, { far: 260 }), chrome: new GX.Batch(GX.M.chrome, { far: 260 }),
     bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves),
     tbark: new GX.Batch(GX.M.bark, { uv: 0.8, chunk: GX.TREE_CELL, lod: 'near' }), tleaves: new GX.Batch(GX.M.leaves, { chunk: GX.TREE_CELL, lod: 'near' }), timp: new GX.Batch(GX.M.timp, { cast: false, fc: false }), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
-    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), winGlow: new GX.Batch(GX.M.winGlow, { cast: false, recv: false, far: 900 }), lpool: new GX.Batch(GX.M.lpool, { cast: false, recv: false, far: 260 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
+    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), asphalt: new GX.Batch(GX.M.asphalt), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), winGlow: new GX.Batch(GX.M.winGlow, { cast: false, recv: false, far: 900 }), lpool: new GX.Batch(GX.M.lpool, { cast: false, recv: false, far: 260 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
 let bushGrid = new Map(), noGrass = [], yards = [];
@@ -1732,7 +1732,9 @@ function speedOf(c, sprint) {
 function updatePlayer(dt) {
   const p = player; if (!p.alive || p.state === 'blimp') return;
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
-  const mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const tm = touchMove.on ? Math.hypot(touchMove.x, touchMove.y) : 0;
+  if (tm > 0.18) { mx = touchMove.x; mz = touchMove.y; }
   let wx = fx * mz + rx * mx, wz = fz * mz + rz * mx; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
   if (p.state === 'fall' || p.state === 'glide') {
     const sp = p.state === 'fall' ? 22 : 12; p.vel.x = wx * sp; p.vel.z = wz * sp;
@@ -1742,7 +1744,7 @@ function updatePlayer(dt) {
   p.yaw = yaw;
   if (p.frozenT > 0 || seekerBlind(p) || (race && race.phase === 'count') || (mode === 'lava' && lava && lava.phase === 'count' && false)) { p.vel.x = 0; p.vel.z = 0; mouseEdge = false; return; }
   if (p.grap) { mouseEdge = false; return; }
-  const shift = keys.ShiftLeft || keys.ShiftRight;
+  const shift = keys.ShiftLeft || keys.ShiftRight || tm > 0.93;
   if (p.fly) {
     p.flyUp = !!keys.Space;
     const sp = p.fly.kind === 'alas' ? (shift ? 24 : 15) : 11;
@@ -2929,7 +2931,8 @@ function startMatch(m = mode) {
   player = makeChar({ name: 'Vos', isPlayer: true, avatar: SHOP.equipped() });
   for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
   ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava })[m]();
-  GX.setGrade(m);
+  GX.setGrade(m); document.body.dataset.mode = m;
+  if (TOUCH) { touchReset(); $('touch').hidden = false; }
   state = 'playing'; paused = false;
   $('menu').hidden = true; $('shop').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   $('hud').dataset.mode = m;
@@ -2954,7 +2957,7 @@ function reward() {
   return { base, coins: stats.coins, bonus: stats.bonus, total, why };
 }
 function showEnd() {
-  state = 'over';
+  state = 'over'; $('touch').hidden = true; if (TOUCH) touchReset();
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* nada */ }
   const p = player, r = result || {};
   let title = '', sub = '';
@@ -3018,7 +3021,7 @@ function updateLobby(dt) {
 }
 function goLobby() {
   state = 'menu'; paused = false;
-  clearChars(); clearLavaExtras(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); GX.setGrade('lobby'); lavaY = -99; storm = null;
+  clearChars(); clearLavaExtras(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); GX.setGrade('lobby'); $('touch').hidden = true; delete document.body.dataset.mode; lavaY = -99; storm = null;
   $('hud').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('menu').hidden = false; $('shop').hidden = true;
   showLobbyAvatar(SHOP.wallet().eq); renderMenu();
 }
@@ -3230,9 +3233,50 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('pointerlockerror', () => { fallbackLook = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') pause(); });
-function pause() { paused = true; for (const k in keys) keys[k] = false; mouseDown = false; $('pause').hidden = false; }
-function resume() { paused = false; $('pause').hidden = true; last = performance.now(); requestLock(); canvas.focus(); }
-function play() { if (!ready) return; initAudio(); startMatch(mode); requestLock(); canvas.focus(); }
+/* ---------- controles táctiles (celular y tablet) ---------- */
+const TOUCH = /[?&]tactil=1/.test(location.search) || ((matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1) && !matchMedia('(hover: hover) and (pointer: fine)').matches);
+const touchMove = { on: false, x: 0, y: 0, id: null, ox: 0, oy: 0 };
+let touchLook = null;
+function touchReset() { touchMove.on = false; touchMove.x = touchMove.y = 0; touchLook = null; $('tStick').hidden = true; $('touch').querySelectorAll('.tb.on').forEach((b) => b.classList.remove('on')); }
+function goFullscreen() { try { const d = document.documentElement, r = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen && d.webkitRequestFullscreen(); if (r && r.then) r.then(() => { try { const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } catch (e) { /* sin bloqueo de orientación */ } }).catch(() => {}); } catch (e) { /* sin pantalla completa */ } }
+if (TOUCH) {
+  document.body.classList.add('touch'); fallbackLook = true;
+  const T = $('touch'), stick = $('tStick'), knob = $('tKnob'), R = 56;
+  T.addEventListener('pointerdown', (e) => {
+    if (state !== 'playing' || paused || e.target.closest('[data-k]')) return;
+    e.preventDefault();
+    if (e.clientX < innerWidth * 0.42 && !touchMove.on) { touchMove.on = true; touchMove.id = e.pointerId; touchMove.ox = e.clientX; touchMove.oy = e.clientY; stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; knob.style.transform = ''; stick.hidden = false; }
+    else if (!touchLook) touchLook = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  T.addEventListener('pointermove', (e) => {
+    if (touchMove.on && e.pointerId === touchMove.id) { let dx = e.clientX - touchMove.ox, dy = e.clientY - touchMove.oy; const L = Math.hypot(dx, dy); if (L > R) { dx *= R / L; dy *= R / L; } touchMove.x = dx / R; touchMove.y = -dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+    else if (touchLook && e.pointerId === touchLook.id) { yaw -= (e.clientX - touchLook.x) * 0.0062; pitch = clamp(pitch - (e.clientY - touchLook.y) * 0.0062, -1.25, 1.2); touchLook.x = e.clientX; touchLook.y = e.clientY; }
+  });
+  const tEnd = (e) => { if (touchMove.on && e.pointerId === touchMove.id) { touchMove.on = false; touchMove.x = touchMove.y = 0; stick.hidden = true; } if (touchLook && e.pointerId === touchLook.id) touchLook = null; };
+  T.addEventListener('pointerup', tEnd); T.addEventListener('pointercancel', tEnd);
+  T.querySelectorAll('[data-k]').forEach((b) => {
+    const k = b.dataset.k;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); if (state !== 'playing') return;
+      if (k === 'pause') { paused ? resume() : pause(); return; }
+      if (paused) return;
+      b.classList.add('on');
+      if (k === 'use') { mouseDown = true; mouseEdge = true; } else if (!keys[k]) { keys[k] = true; onKey(k); }
+    });
+    const up = () => { b.classList.remove('on'); if (k === 'use') mouseDown = false; else if (k !== 'pause') keys[k] = false; };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  });
+  $('mats').addEventListener('pointerdown', (e) => { if (state === 'playing' && !paused) { e.preventDefault(); onKey('KeyV'); } });
+  $('slots').addEventListener('pointerdown', (e) => {
+    if (state !== 'playing' || paused || !player || !player.alive) return;
+    const s = e.target.closest('.slot'); if (!s) return; e.preventDefault();
+    const i = [...$('slots').children].indexOf(s);
+    if (i === 0) selectSlot(player, -1); else if (i <= 5) { if (player.inv[i - 1]) selectSlot(player, i - 1); } else onKey('KeyG');
+  });
+}
+function pause() { paused = true; for (const k in keys) keys[k] = false; mouseDown = false; if (TOUCH) touchReset(); $('pause').hidden = false; }
+function resume() { paused = false; $('pause').hidden = true; last = performance.now(); if (!TOUCH) requestLock(); canvas.focus(); }
+function play() { if (!ready) return; initAudio(); if (TOUCH) goFullscreen(); startMatch(mode); if (!TOUCH) requestLock(); canvas.focus(); }
 $('play').addEventListener('click', play);
 $('again').addEventListener('click', play);
 $('toLobby').addEventListener('click', goLobby);
@@ -3275,7 +3319,7 @@ requestAnimationFrame(frame);
 /* gancho para pruebas automáticas */
 window.__eco = {
   measure() { const I = GX.renderer.info; I.autoReset = false; I.reset(); window.__eco.frame(1 / 60); const r = { calls: I.render.calls, tris: I.render.triangles }; I.autoReset = true; return r; }, setLod: (v) => { GX.Q.lod = v; },
-  get state() { return state; }, get lobbyFriends() { return lobbyFriends; }, emote: (id) => startEmote(player, id), get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
+  get state() { return state; }, get touch() { return TOUCH; }, get touchMove() { return touchMove; }, get lobbyFriends() { return lobbyFriends; }, emote: (id) => startEmote(player, id), get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
   get chests() { return chests; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
   get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get rafts() { return rafts; }, get drops() { return drops; }, skyDrop, get tesoro() { return tesoro; },
   get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },

@@ -268,6 +268,7 @@ const TEX_STEPS = [
     const WV = [[3, 1, 0.5, 0.3], [2, -3, 0.35, 1.7], [5, 2, 0.22, 2.9], [-4, 6, 0.14, 0.8], [7, -5, 0.09, 4.1], [-9, -4, 0.06, 2.2]];
     return genTex(512, (u, v, o) => { let h = 0; for (const [a, b, amp, ph] of WV) h += Math.sin((u * a + v * b) * Math.PI * 2 + ph) * amp; h += fbm(u * 16, v * 16, 16, 16, 3) * 0.3; o.r = o.g = o.b = 1; o.h = h; }, 7);
   }],
+  ['waterLo', () => genTex(512, (u, v, o) => { o.r = o.g = o.b = 1; o.h = fbm(u * 6, v * 6, 6, 6, 5) + fbm(u * 13 + 3.7, v * 13 + 1.3, 13, 13, 3) * 0.35; }, 5)],
   ['leaves', () => {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const x = cv.getContext('2d');
     for (let i = 0; i < 230; i++) {
@@ -314,6 +315,7 @@ function makeMaterials() {
   const rep = (t, s) => t; // las UV de los lotes ya están en metros
   M.plaster = S({ map: T.plaster.map, normalMap: T.plaster.nmap, vertexColors: true, roughness: 0.92 });
   M.concrete = S({ map: T.concrete.map, normalMap: T.concrete.nmap, vertexColors: true, roughness: 0.9 });
+  { const A = asphaltTex(); M.asphalt = S({ map: A.map, normalMap: A.nmap, normalScale: new THREE.Vector2(0.7, 0.7), vertexColors: true, roughness: 0.97, envMapIntensity: 0.22 }); }
   M.glass = S({ color: 0x1c2d38, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6 });
   M.glassT = S({ color: 0xa9c4cf, roughness: 0.03, metalness: 0, envMapIntensity: 1.5, transparent: true, opacity: 0.24, depthWrite: false });
   M.paintFlat = S({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
@@ -436,14 +438,15 @@ function makeSky() {
 let waterMesh = null, waterU = null;
 function makeWater() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0, transparent: true, envMapIntensity: 1.0 });
-  const U = { uTime: shaderTime, tWN: { value: T.water.nmap }, tH: { value: null }, uWorld: { value: WORLD } }; waterU = U;
+  const U = { uTime: shaderTime, tWN: { value: T.water.nmap }, tWL: { value: T.waterLo.nmap }, tH: { value: null }, uWorld: { value: WORLD } }; waterU = U;
   m.onBeforeCompile = (sh) => {
     U.tH.value = grass.U ? grass.U.tHeight.value : null;
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uTime, uWorld; uniform sampler2D tWN, tH; varying vec3 vWP;
+uniform float uTime, uWorld; uniform sampler2D tWN, tWL, tH; varying vec3 vWP;
+float hBilin(vec2 uv) { vec2 ts = vec2(textureSize(tH, 0)), p = uv * ts - 0.5, f = fract(p), b = (floor(p) + 0.5) / ts, o = 1.0 / ts; return mix(mix(texture2D(tH, b).r, texture2D(tH, b + vec2(o.x, 0.0)).r, f.x), mix(texture2D(tH, b + vec2(0.0, o.y)).r, texture2D(tH, b + o).r, f.x), f.y); }
 vec3 perturbW(vec3 eye, vec3 N, vec3 mapN, vec2 uv) {
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv);
   vec3 q1p = cross(q1, N), q0p = cross(N, q0);
@@ -452,9 +455,11 @@ vec3 perturbW(vec3 eye, vec3 N, vec3 mapN, vec2 uv) {
   return normalize(Tg * (mapN.x * sc) + Bg * (mapN.y * sc) + N * mapN.z);
 }`).replace('#include <map_fragment>', `
 vec2 huv = clamp((vWP.xz + uWorld * 0.5) / uWorld, 0.001, 0.999);
-float wDepth = 0.25 - texture2D(tH, huv).r;
+float wDepth = 0.25 - hBilin(huv);
 float dk = smoothstep(0.0, 7.0, wDepth);
 diffuseColor.rgb = mix(vec3(0.09, 0.36, 0.36), vec3(0.004, 0.045, 0.075), dk);
+float mac = texture2D(tWL, vWP.xz * 0.0007 + vec2(0.31, 0.72)).r;
+diffuseColor.rgb *= 0.86 + 0.26 * mac;
 diffuseColor.a = mix(0.3, 0.96, smoothstep(0.0, 2.4, wDepth));
 float shoreF = 1.0 - smoothstep(0.02, 0.4, wDepth);
 float fn = texture2D(tWN, vWP.xz * 0.09 + vec2(uTime * 0.03, uTime * 0.01)).g;
@@ -467,11 +472,14 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.88, 0.88), foamW * 0.85);
 diffuseColor.a = max(diffuseColor.a, foamW * 0.75);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.6, foamW);')
       .replace('#include <normal_fragment_maps>', `
-vec2 w1 = vWP.xz * 0.045 + vec2(uTime * 0.018, uTime * 0.011);
-vec2 w2 = vWP.xz * 0.12 + vec2(-uTime * 0.026, uTime * 0.017);
-vec2 w3 = vWP.xz * 0.009 + vec2(uTime * 0.005, -uTime * 0.004);
-vec3 n1 = texture2D(tWN, w1).xyz * 2.0 - 1.0, n2 = texture2D(tWN, w2).xyz * 2.0 - 1.0, n3 = texture2D(tWN, w3).xyz * 2.0 - 1.0;
-vec3 wn = normalize(vec3(n1.xy * 0.4 + n2.xy * 0.2 + n3.xy * 0.5, 1.0));
+float wd = length(vViewPosition), f2 = 1.0 - smoothstep(25.0, 120.0, wd), f1 = 1.0 - 0.85 * smoothstep(55.0, 380.0, wd);
+mat2 r1 = mat2(0.825, 0.565, -0.565, 0.825), r2 = mat2(0.454, -0.891, 0.891, 0.454);
+vec2 w1 = (r1 * vWP.xz) * 0.045 + vec2(uTime * 0.018, uTime * 0.011);
+vec2 w2 = (r2 * vWP.xz) * 0.12 + vec2(-uTime * 0.026, uTime * 0.017);
+vec2 w3 = (r1 * vWP.xz) * 0.009 + vec2(uTime * 0.005, -uTime * 0.004), w3b = (r2 * vWP.xz) * 0.0123 + vec2(-uTime * 0.004, uTime * 0.003) + 0.37;
+vec2 w4 = (r2 * vWP.xz) * 0.0021 + vec2(uTime * 0.0021, uTime * 0.0013);
+vec3 n1 = mix(texture2D(tWL, w1 * 0.7).xyz, texture2D(tWN, w1).xyz, f2) * 2.0 - 1.0, n2 = texture2D(tWN, w2).xyz * 2.0 - 1.0, n3 = (texture2D(tWL, w3).xyz + texture2D(tWL, w3b).xyz) - 1.0, n4 = texture2D(tWL, w4).xyz * 2.0 - 1.0;
+vec3 wn = normalize(vec3(n1.xy * 0.4 * f1 + n2.xy * 0.2 * f2 + n3.xy * (0.42 - 0.12 * (1.0 - f1)) + n4.xy * 0.1 * (1.0 - f2), 1.0));
 normal = perturbW(-vViewPosition, normal, wn, vWP.xz * 0.045);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 reflectedLight.directSpecular *= 0.28 * (1.0 - foamW);`);
@@ -741,6 +749,28 @@ function artAtlas() {
   ];
   paint.forEach((f, i) => { x.save(); x.translate((i % 4) * S, Math.floor(i / 4) * S); x.beginPath(); x.rect(0, 0, S, S); x.clip(); f(); x.globalAlpha = 0.07; for (let k = 0; k < 500; k++) { x.fillStyle = R() < 0.5 ? '#000' : '#fff'; x.fillRect(R() * S, R() * S, 2 + R() * 7, 1.2); } x.globalAlpha = 1; x.restore(); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/* asfalto: grano fino, parches de arreglos, grietas y manchas de aceite (se repite cada 9 m sin costuras) */
+function asphaltTex() {
+  const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d', { willReadFrequently: true });
+  let sd = 4242; const R = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.save(); x.translate(ox, oy); fn(); x.restore(); } };
+  x.fillStyle = '#a6a4a0'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 46; i++) { const cx = R() * S, cy = R() * S, r = 60 + R() * 220, l = R() < 0.5; const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, l ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0)'); wrap(() => { x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }); }
+  for (let i = 0; i < 5; i++) { const px = R() * S, py = R() * S, w = 90 + R() * 260, h = 60 + R() * 160, c = R() < 0.5 ? 'rgba(20,20,22,0.16)' : 'rgba(255,255,255,0.05)'; wrap(() => { x.fillStyle = c; x.fillRect(px, py, w, h); x.strokeStyle = 'rgba(10,10,12,0.25)'; x.lineWidth = 2; x.strokeRect(px, py, w, h); }); }
+  for (let i = 0; i < 12; i++) { const cx = R() * S, cy = R() * S, r = 18 + R() * 50; wrap(() => { x.save(); x.translate(cx, cy); x.scale(1, 0.55 + R() * 0.4); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(10,10,14,0.22)'); g.addColorStop(1, 'rgba(10,10,14,0)'); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); x.restore(); }); }
+  const img = x.getImageData(0, 0, S, S), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 46 + (R() < 0.04 ? 40 : 0) - (R() < 0.04 ? 34 : 0); d[i] += n; d[i + 1] += n; d[i + 2] += n * 1.02; }
+  x.putImageData(img, 0, 0);
+  for (let i = 0; i < 26; i++) { let px = R() * S, py = R() * S, a = R() * 6.28; const pts = [[px, py]]; for (let k = 0, n = 8 + R() * 30; k < n; k++) { a += (R() - 0.5) * 1.1; px += Math.cos(a) * 7; py += Math.sin(a) * 7; pts.push([px, py]); }
+    const lw = 0.8 + R() * 1.6; wrap(() => { x.strokeStyle = 'rgba(28,28,30,0.75)'; x.lineWidth = lw; x.beginPath(); pts.forEach(([u, v], k) => (k ? x.lineTo(u, v) : x.moveTo(u, v))); x.stroke(); }); }
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const hd = x.getImageData(0, 0, S, S).data, nc = document.createElement('canvas'); nc.width = nc.height = S; const nx = nc.getContext('2d'), ni = nx.createImageData(S, S), nd = ni.data;
+  const L = (u, v) => hd[(((v + S) % S) * S + ((u + S) % S)) * 4];
+  for (let v = 0; v < S; v++) for (let u = 0; u < S; u++) { const dx = (L(u - 1, v) - L(u + 1, v)) / 255 * 2.2, dy = (L(u, v - 1) - L(u, v + 1)) / 255 * 2.2, il = 1 / Math.hypot(dx, dy, 1), o = (v * S + u) * 4; nd[o] = (dx * il * 0.5 + 0.5) * 255; nd[o + 1] = (dy * il * 0.5 + 0.5) * 255; nd[o + 2] = (il * 0.5 + 0.5) * 255; nd[o + 3] = 255; }
+  nx.putImageData(ni, 0, 0);
+  const nmap = new THREE.CanvasTexture(nc); nmap.wrapS = nmap.wrapT = THREE.RepeatWrapping; nmap.anisotropy = 8;
+  return { map, nmap };
 }
 const ART_G = new Map();
 function artGeo(i, w, h) {
@@ -2130,7 +2160,7 @@ totalEmissiveRadiance = mix(vec3(0.05, 0.006, 0.0), vec3(2.7, 0.52, 0.035), hot 
 }
 
 /* ---------- ciudad (modo escondite) ---------- */
-export function addRoadRect(B, x0, x1, z0, z1, y, col = 0x34373b) { B.concrete.add(BOXG, mtx((x0 + x1) / 2, y - 0.25, (z0 + z1) / 2, 0, 0, 0, x1 - x0, 0.56, z1 - z0), col, 0.5); }
+export function addRoadRect(B, x0, x1, z0, z1, y, col = 0x34373b) { const A = B.asphalt; (A || B.concrete).add(BOXG, mtx((x0 + x1) / 2, y - 0.25, (z0 + z1) / 2, 0, 0, 0, x1 - x0, 0.56, z1 - z0), A ? new THREE.Color(col).multiplyScalar(1.45).lerp(new THREE.Color(0x56544f), 0.55) : col, A ? 0.11 : 0.5); }
 export function addLaneMarks(B, x0, x1, z0, z1, y, alongX) {
   const L = alongX ? x1 - x0 : z1 - z0, n = Math.floor(L / 6);
   for (let i = 0; i < n; i++) { const a = (alongX ? x0 : z0) + (i + 0.5) * L / n; alongX ? B.paintFlat.add(BOXG, mtx(a, y + 0.035, (z0 + z1) / 2, 0, 0, 0, 2.6, 0.01, 0.16), 0xf2e8c8) : B.paintFlat.add(BOXG, mtx((x0 + x1) / 2, y + 0.035, a, 0, 0, 0, 0.16, 0.01, 2.6), 0xf2e8c8); }
