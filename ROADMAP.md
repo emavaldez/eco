@@ -5,10 +5,10 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 ## Reglas para cada sesión
 
 1. Leer `README.md` y este archivo antes de tocar código.
-2. Probar en el navegador con un servidor local (`python3 -m http.server`). Revisar la consola: cero errores.
-3. Probar los 5 modos al menos 60 s cada uno. Usar el gancho de pruebas `window.__eco`: `start('br'|'esc'|'carrera'|'tesoro'|'lava')`, `step(seg)`, `player`, `bots`.
-4. No romper el rendimiento. Con calidad "media", un cuadro tiene que tardar lo mismo o menos que antes.
-5. Al terminar, tildar la tarea y anotar en "Registro" qué cambió (una línea por día).
+2. `npm test` (también en CI) arranca los 5 modos, corre 60 s de cada uno y falla con cualquier error en la consola.
+   Para mirar a mano: `python3 -m http.server` y el gancho `window.__eco` (`start(modo)`, `step(seg)`, `player`, `bots`).
+3. No romper el rendimiento. Con calidad "media", un cuadro tiene que tardar lo mismo o menos que antes.
+4. Al terminar, tildar la tarea y anotar en "Registro" qué cambió (una línea por día).
 
 ## Gráficos más realistas (se itera todos los días)
 
