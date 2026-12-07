@@ -7,3 +7,5 @@ models/*.glb
 node_modules/
 .vercel/
 .DS_Store
+test-results/
+playwright-report/
