@@ -1780,6 +1780,7 @@ function onKey(code) {
   else if (code === 'KeyV' && MODES[mode].build) { p.buildMat = (p.buildMat + 1) % 3; renderMats(); }
   else if (code === 'KeyG') deployEco();
   else if (code === 'KeyB') startEmote(p, SHOP.wallet().emote);
+  else if (code === 'KeyR' && mode === 'carrera' && p.alive && !p.finishT) backToTrack(p);
   else if (code === 'KeyH') { if (!whistle(p) && mode === 'esc' && p.role === 'hider' && p.whistleCd > 0) banner(`Podés volver a silbar en ${Math.ceil(p.whistleCd)} s`, 1.2); }
 }
 let spectating = null;
@@ -2002,6 +2003,7 @@ function thinkRace(b) {
   const ai = b.ai;
   if (b.finishT) { if (!ai.goal || ai.arrived) { const q = randomLand(race.rings[0].x, race.rings[0].z, 25); goalTo(ai, q.x, q.z, undefined, 'move', null, 20); } ai.sprint = false; return; }
   const ring = race.rings[b.ring]; if (!ring) return;
+  if (race.phase !== 'count' && time - Math.max(b.ringT || 0, race.t0 || 0) > 16) { backToTrack(b); return; }
   goalTo(ai, ring.x, ring.z, ring.y - 2.5, 'ring', ring, 40); ai.sprint = true;
   if (b.turboT <= 0 && hasG(b, 'turbo') && Math.random() < 0.18) botUse(b, 'turbo');
   if (!b.fly && Math.random() < 0.04) botUse(b, 'alas') || botUse(b, 'jetpack');
@@ -2049,9 +2051,9 @@ function thinkLava(b) {
     const R = b.raft;
     if (R && R.float && R.life > 6 && b.escT <= 0) { ai.hold = true; ai.goal = null; ai.building = false; ai.climb = null; return; }
     if (margin < 4 || (R && R.life <= 6)) {
-      let best = null, bd = 2.4;
+      let best = null, bd = 4.5;
       for (const Q of rafts) { if (Q === R || Q.fall || Q.life < 14 || Q.top < lavaY + 0.2 || Q.top > b.pos.y + 0.7) continue; const d = Math.hypot(Q.x - b.pos.x, Q.z - b.pos.z) - Q.r; if (d < bd) { bd = d; best = Q; } }
-      if (best) { goalTo(ai, best.x, best.z, best.top, 'raft', best, 3); ai.hold = false; ai.sprint = true; b.wantJump = bd > 0.4; return; }
+      if (best) { goalTo(ai, best.x, best.z, best.top, 'raft', best, 3); ai.hold = false; ai.sprint = true; b.wantJump = bd > 0.3 && bd < 3.2; return; }
     }
   }
   if (L.on && margin < 1.6 && !b.fly && b.escT <= 0) { botUse(b, 'escudo') || botUse(b, 'jetpack') || botUse(b, 'alas') || botUse(b, 'impulso'); }
@@ -2136,7 +2138,7 @@ function botUpdate(b, dt) {
   ai.stuckT += dt;
   if (ai.stuckT > 0.8) {
     const moved = Math.hypot(b.pos.x - ai.lx, b.pos.z - ai.lz);
-    if (moved < 1 && Math.hypot(wx, wz) > 0.4 && !ai.climb) { b.wantJump = true; ai.dodge = 0.8; ai.dodgeDir = Math.random() < 0.5 ? 1 : -1; ai.stuckCount++; if (ai.stuckCount > 5) { ai.goalExp = 0; ai.stuckCount = 0; if (ai.spot && ai.goalType !== 'high') { if (ai.spot.taker === b) ai.spot.taker = null; ai.spot = null; } } }
+    if (moved < 1 && Math.hypot(wx, wz) > 0.4 && !ai.climb) { b.wantJump = true; ai.stuckCount++; ai.dodge = Math.min(2.6, 0.8 + 0.45 * (ai.stuckCount - 1)); if (ai.stuckCount < 2 || !ai.dodgeDir) ai.dodgeDir = Math.random() < 0.5 ? 1 : -1; else if (ai.stuckCount === 4) ai.dodgeDir = -ai.dodgeDir; if (ai.stuckCount > 5) { ai.goalExp = 0; ai.stuckCount = 0; if (ai.spot && ai.goalType !== 'high') { if (ai.spot.taker === b) ai.spot.taker = null; ai.spot = null; } } }
     else ai.stuckCount = 0;
     ai.lx = b.pos.x; ai.lz = b.pos.z; ai.stuckT = 0;
   }
@@ -2531,7 +2533,7 @@ function buildRace(track = 'isla') {
       for (let k = i === 0 ? 0 : 1; k <= n; k++) pts.push({ x: lerp(A.x, Bq.x, k / n), z: lerp(A.z, Bq.z, k / n) });
     }
   }
-  const names = track === 'ciudad' ? [] : ['La Mansión', 'La Feria', 'Barrio Ñandú', 'Villa Mate', 'Pampa Rota', 'Fábrica Vieja', 'Mina Cóndor', 'Estancia Vieja', 'Villa Pehuén', 'Cantera Gris', 'La Mansión'];
+  const names = track === 'ciudad' ? [] : ['La Mansión', 'La Feria', 'Barrio Ñandú', 'Villa Mate', 'Pampa Rota', 'Mina Cóndor', 'Villa Pehuén', 'Cantera Gris', 'La Mansión'];
   const P = names.map((n) => POIS.find((q) => q.n === n));
   for (let i = 0; i < P.length - 1; i++) {
     let A = { x: P[i].x, z: P[i].z }, Bq = { x: P[i + 1].x, z: P[i + 1].z };
@@ -2559,7 +2561,17 @@ function buildRace(track = 'isla') {
     }
     if (i > 0 && i % 4 === 2) for (const o of [-3, 0, 3]) { const x = r.x + Math.cos(r.dir) * o, z = r.z - Math.sin(r.dir) * o; boxF.add(x, groundHeight(x, z, terrainH(x, z) + 20), z, 1); }
   });
-  return { rings, pads, track, phase: 'count', t: 5, t0: 0, limit: track === 'ciudad' ? 360 : 420, finished: 0, endAt: 0, rec: [], recT: 0, ghost: null, newRecord: false };
+  return { rings, pads, track, phase: 'count', t: 5, t0: 0, limit: track === 'ciudad' ? 360 : 390, finished: 0, endAt: 0, rec: [], recT: 0, ghost: null, newRecord: false };
+}
+/* volver a la pista: al último aro pasado, mirando al próximo */
+function backToTrack(c) {
+  const R = race; if (!R || c.finishT) return;
+  const a = R.rings[Math.max(0, c.ring - 1)], n = R.rings[c.ring] || a, d = Math.hypot(n.x - a.x, n.z - a.z) || 1;
+  GX.fx.puff(V3(c.pos.x, c.pos.y + 1, c.pos.z), 0x46f2e2, 1.4, 1.2, 0.6, 0.4);
+  placeOnGround(c, a.x + (n.x - a.x) / d * 3 + rand(-1.5, 1.5), a.z + (n.z - a.z) / d * 3 + rand(-1.5, 1.5));
+  c.yaw = Math.atan2(n.x - a.x, n.z - a.z); c.vel.set(0, 0, 0); c.ringT = time;
+  if (c.ai) { c.ai.stuckCount = 0; c.ai.goalExp = 0; }
+  if (c.isPlayer) { yaw = c.yaw; banner('De vuelta en la pista', 1.4); }
 }
 const ringDist = (c) => { const r = race && race.rings[c.ring]; return r ? Math.hypot(r.x - c.pos.x, r.z - c.pos.z) : 0; };
 /* fantasma: la copia de tu mejor vuelta en cada pista */
@@ -2589,7 +2601,7 @@ function setupRace() {
   everyone.forEach((c, i) => {
     const row = Math.floor(i / 10), col = (i % 10) - 4.5, jitter = c.isPlayer ? 0 : rand(-0.3, 0.3);
     const x = s.x - fx * (3 + row * 2.2) + rx * col * 1.6 + jitter, z = s.z - fz * (3 + row * 2.2) + rz * col * 1.6;
-    placeOnGround(c, x, z); c.yaw = s.dir; c.ring = 1;
+    placeOnGround(c, x, z); c.yaw = s.dir; c.ring = 1; c.ringT = 0;
   });
   /* el jugador larga en la tercera fila, como cualquiera */
   const slot = everyone[24]; if (slot && slot !== player) { const t = player.pos.clone(); player.pos.copy(slot.pos); slot.pos.copy(t); }
@@ -2611,9 +2623,9 @@ function updateRace(dt) {
       if (!real(c) || !c.alive || c.finishT) continue;
       for (const pd of R.pads) if (Math.abs(pd.x - c.pos.x) < 2.2 && Math.abs(pd.z - c.pos.z) < 2.2 && Math.abs(pd.y - c.pos.y) < 1.5) { if (c.turboT < 2.5) { c.turboT = 2.5; if (c.isPlayer) sTone(500, 0.25, 0.06, 'sawtooth', 1400); } }
       const r = R.rings[c.ring]; if (!r) continue;
-      const d = Math.hypot(r.x - c.pos.x, r.y - (c.pos.y + 1), r.z - c.pos.z);
-      if (d < r.R + 0.8) {
-        c.ring++;
+      const dh = Math.hypot(r.x - c.pos.x, r.z - c.pos.z), dv = Math.abs(r.y - (c.pos.y + 1));
+      if (dh < r.R + 0.8 && dv < r.R + 2.2) {
+        c.ring++; c.ringT = time;
         if (c.isPlayer) { sfxRing(); ecoGain(5); GX.fx.ring(V3(r.x, r.y, r.z), 6, 0xffd23f, 0.5, false); }
         if (c.ring >= R.rings.length) {
           c.finishT = time - R.t0; R.finished++; c.place = R.finished; botEmote(c, ['festejo', 'baile', 'saltos', 'giro']);
@@ -2881,6 +2893,7 @@ function lavaHighs() {
 }
 function setupLava() {
   lava = { phase: 'count', t: 25, on: false, dur: 360, t0: 0, highs: lavaHighs() };
+  { const tops = lava.highs.map((h) => h.y).sort((a, b) => b - a); lava.cap = tops.length ? tops[0] - 0.6 : 28; }
   lavaY = -1.2; GX.setLava(true, lavaY);
   placeSpecials();
   lava.dropT = 14; seedRafts(34);
@@ -2902,7 +2915,8 @@ function updateLava(dt) {
   updateRafts(dt); updateDrops(dt);
   lava.dropT -= dt;
   if (lava.dropT <= 0 && !matchOver) { lava.dropT = rand(6.5, 11); skyDrop(); }
-  const e = time - lava.t0; lavaY = -1.2 + 0.05 * e + 0.00012 * e * e; GX.setLava(true, lavaY);
+  const e = time - lava.t0; lavaY = Math.min(-1.2 + 0.05 * e + 0.00012 * e * e, lava.cap); GX.setLava(true, lavaY);
+  if (!lava.warnTop && lavaY > lava.cap - 3) { lava.warnTop = true; banner('¡La lava llega a lo más alto!', 2.6, 'rsb', 'Solo se salvan la cima, las torres y las balsas'); }
   /* calor que deforma el aire, brasas que suben y humo */
   GX.setHeat(player.alive ? clamp(1 - (player.pos.y - lavaY) / 16, 0, 1) * 0.85 : 0.35);
   for (let k = 0; k < 3; k++) if (Math.random() < dt * 14) { const x = camPos.x + rand(-28, 28), z = camPos.z + rand(-28, 28); if (terrainH(x, z) < lavaY - 0.3) GX.fx.sparks(V3(x, lavaY + 0.15, z), 2, pick([0xff7a20, 0xffb040, 0xff4a10]), 1.0, 0.09, -2.2, rand(1.3, 2.4)); }
@@ -3029,8 +3043,8 @@ const MODE_INFO = {
   br: ['Battle Royale', 'Último en brillar', 'Saltá del dirigible con 99 Ecos. Tu luz se gasta de a poco: juntá orbes, abrí cofres y robale luz a los demás con un toque. Si te quedás sin luz, quedás afuera. Afuera de la zona, la tormenta te apaga más rápido.'],
   esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
   carrera: ['Carrera de Ecos', 'Dos pistas: isla o ciudad', 'Una carrera de 100 jugadores, por los caminos de la isla o por las calles de la ciudad. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas. Tu mejor tiempo queda guardado como un fantasma que corre con vos.'],
-  tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
-  lava: ['El Piso es Lava', 'Subí o te quemás los pies', 'La lava sube desde el mar. Buscá los cerros, construí escaleras con rampas y usá jetpacks o burbujas. Ganás si seguís arriba cuando termina.'],
+  tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Seguí el mapa: tres pistas llevan a una X donde se cava un cofre legendario. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
+  lava: ['El Piso es Lava', 'Subí o te quemás los pies', 'La lava sube desde el mar. Buscá los cerros, construí rampas, subite a las balsas de roca que flotan y agarrá lo que cae del cielo: jetpacks, burbujas, alas. Ganás si seguís arriba cuando termina.'],
 };
 function renderMenu() {
   $('coinN').textContent = SHOP.coins();
