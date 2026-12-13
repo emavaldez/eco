@@ -2225,6 +2225,8 @@ function openSpecial(ch, c) {
     const luck = Math.random() < SHOP.DROP[mq ? 7 : 6];
     if (pool.length && luck) { const av = pick(pool); SHOP.grant(av.id); stats.unlocked.push(av.id); prize = `¡¡Avatar exclusivo: ${av.name}!!`; }
     else prize = `Esta vez no salió avatar (${Math.round(SHOP.DROP[mq ? 7 : 6] * 100)}%)`;
+    const pp = SHOP.PICKS.filter((k) => (mq ? k.rar === 7 : k.rar === 6) && !SHOP.wallet().picks.includes(k.id));
+    if (pp.length && Math.random() < SHOP.DROP[mq ? 7 : 6]) { const k = pick(pp); SHOP.grantPick(k.id); prize += ` · ¡¡Pico exclusivo: ${k.name}!!`; }
     const bonus = mq ? 900 : 350;
     stats.bonus += bonus; prize += (prize ? ' · ' : '') + `+${bonus} monedas`;
   }
@@ -3952,13 +3954,16 @@ function pumpPicks() {
   setTimeout(pumpPicks, 30);
 }
 function renderPicks(W) {
-  $('rarF').hidden = true; $('shopHead').textContent = 'Picos';
-  const list = SHOP.PICKS.slice().sort((a, b) => (W.picks.includes(b.id) - W.picks.includes(a.id)) || a.price - b.price);
+  $('rarF').hidden = false; $('shopHead').textContent = 'Picos';
+  $('rarF').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.r === shopRar));
+  let list = SHOP.PICKS.slice();
+  if (shopRar >= 0) list = list.filter((pk) => pk.rar === shopRar);
+  list.sort((a, b) => (W.picks.includes(b.id) - W.picks.includes(a.id)) || (a.only ? 1e9 + a.rar : a.price) - (b.only ? 1e9 + b.rar : b.price));
   $('grid').innerHTML = list.map((pk) => {
     const R = SHOP.RARS[pk.rar], own = W.picks.includes(pk.id), eq = W.pick === pk.id, src = ICONS['pk:' + pk.id];
-    const act = own ? (eq ? '<span class="eq">En uso</span>' : '<button class="use" data-a="eqk">Usar</button>') : `<button class="buy" data-a="buyk" ${W.coins < pk.price ? 'disabled' : ''}><i class="coin"></i>${pk.price}</button>`;
+    const act = own ? (eq ? '<span class="eq">En uso</span>' : '<button class="use" data-a="eqk">Usar</button>') : pk.only ? `<span class="only">Solo sale en el cofre ${pk.only}<br>Probabilidad: ${Math.round(SHOP.DROP[pk.rar] * 100)}% por cofre</span>` : `<button class="buy" data-a="buyk" ${W.coins < pk.price ? 'disabled' : ''}><i class="coin"></i>${pk.price}</button>`;
     return `<div class="av r${pk.rar}" data-id="k:${pk.id}" style="--rc:${R.c}"><img ${src ? `src="${src}" class="ok"` : ''} alt=""><b>${esc(pk.name)}</b><span style="color:${R.c}">${esc(R.n)}</span>${act}</div>`;
-  }).join('');
+  }).join('') || '<p class="empty">No hay picos de esta rareza.</p>';
   pickQ = list.filter((pk) => !ICONS['pk:' + pk.id]);
   if (!pickBusy) setTimeout(pumpPicks, 0);
 }

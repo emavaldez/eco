@@ -2982,7 +2982,7 @@ export function itemGeo(item) {
 /* picos de la tienda: forma + colores */
 const PICK0 = { shape: 'pico', h: 0x6a4426, m: 0x55595e, a: 0x46f2e2 };
 function pickGeo(pk, P) {
-  const glw = (c, k = 1.4) => (pk.glow ? GLW(c, k) : c), h = pk.h, m = pk.m, a = glw(pk.a);
+  const glw = (c, k = 1.4) => (pk.glow ? GLW(c, k) : c), h = pk.h, a = glw(pk.a), m = pk.glowHead ? GLW(pk.m, 0.9) : pk.m;
   const Bx = (x, y, z, sx, sy, sz, c, rz = 0) => P.push([BOXG, mtx(x, y, z, 0, 0, rz, sx, sy, sz), c]);
   const Co = (x, y, z, r, l, c, rz) => P.push([new THREE.ConeGeometry(r, l, 8), mtx(x, y, z, 0, 0, rz), c]);
   const Sp = (x, y, z, r, c, sx = 1, sy = 1, sz = 1) => P.push([new THREE.SphereGeometry(r, 12, 10), mtx(x, y, z, 0, 0, 0, sx, sy, sz), c]);
@@ -3003,6 +3003,16 @@ function pickGeo(pk, P) {
   else if (s === 'paleta') { handle(0.72, 0.012); P.push([new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20), mtx(0, 0.5, 0, Math.PI / 2), m]); P.push([new THREE.TorusGeometry(0.1, 0.02, 6, 20), mtx(0, 0.5, 0.022), a]); P.push([new THREE.TorusGeometry(0.05, 0.015, 6, 16), mtx(0, 0.5, 0.022), h]); }
   else if (s === 'escoba') { handle(0.9, 0.018); P.push([new THREE.CylinderGeometry(0.03, 0.12, 0.26, 10), mtx(0, -0.55, 0), m]); Bx(0, -0.43, 0, 0.09, 0.03, 0.09, a); }
   else if (s === 'sarten') { handle(0.5, 0.022); P.push([new THREE.CylinderGeometry(0.17, 0.15, 0.05, 20), mtx(0, 0.42, 0, Math.PI / 2), m]); P.push([new THREE.CylinderGeometry(0.15, 0.15, 0.01, 20), mtx(0, 0.42, 0.03, Math.PI / 2), a]); }
+  else if (s === 'cuchara') { handle(0.8, 0.02); Sp(0, 0.5, 0.02, 0.11, m, 0.9, 1.25, 0.35); Sp(0, 0.5, 0.045, 0.08, a, 0.85, 1.15, 0.12); }
+  else if (s === 'guitarra') { handle(0.6, 0.02); Sp(0, 0.42, 0, 0.12, m, 1, 1, 0.35); Sp(0, 0.6, 0, 0.09, m, 1, 1, 0.35); P.push([new THREE.CylinderGeometry(0.035, 0.035, 0.02, 14), mtx(0, 0.47, 0.045, Math.PI / 2), 0x111111]); Bx(0, 0.4, 0.04, 0.1, 0.02, 0.01, a); Bx(0, 0.15, 0.03, 0.04, 0.22, 0.01, a); }
+  else if (s === 'antorcha') { handle(0.7, 0.025); P.push([new THREE.CylinderGeometry(0.06, 0.04, 0.1, 10), mtx(0, 0.39, 0), m]); P.push([new THREE.ConeGeometry(0.06, 0.18, 10), mtx(0, 0.52, 0), GLW(pk.a, 2.2)]); Sp(0, 0.47, 0, 0.05, GLW(0xffd23f, 2.4)); }
+  else if (s === 'pincel') { handle(0.75, 0.018); Bx(0, 0.4, 0, 0.06, 0.06, 0.035, 0xc9ced4); P.push([new THREE.ConeGeometry(0.04, 0.16, 10), mtx(0, 0.51, 0, Math.PI), m]); P.push([new THREE.ConeGeometry(0.025, 0.06, 8), mtx(0, 0.6, 0, Math.PI), a]); }
+  else if (s === 'raqueta') { handle(0.5, 0.02); P.push([new THREE.TorusGeometry(0.13, 0.02, 6, 24), mtx(0, 0.42, 0, 0, 0, 0, 0.85, 1.15, 1), m]); for (let i = -2; i <= 2; i++) { Bx(i * 0.04, 0.42, 0, 0.005, 0.26, 0.005, a); Bx(0, 0.42 + i * 0.05, 0, 0.2, 0.005, 0.005, a); } }
+  else if (s === 'helado') { handle(0.5, 0.018); P.push([new THREE.ConeGeometry(0.07, 0.2, 12), mtx(0, 0.35, 0, Math.PI), 0xd8a05a]); Sp(0, 0.47, 0, 0.075, m); Sp(0, 0.56, 0, 0.065, a); Sp(0.02, 0.62, 0.03, 0.015, 0xff3a3a); }
+  else if (s === 'corazon') { handle(0.75, 0.016); for (const sx of [-1, 1]) Sp(sx * 0.045, 0.52, 0, 0.055, m, 1, 1, 0.5); P.push([new THREE.ConeGeometry(0.098, 0.12, 4), mtx(0, 0.45, 0, Math.PI, Math.PI / 4, 0, 1, 1, 0.5), m]); Sp(0, 0.5, 0.02, 0.025, a); }
+  else if (s === 'rayo') { handle(0.6, 0.02); P.push([new THREE.BoxGeometry(0.06, 0.16, 0.03), mtx(0.02, 0.38, 0, 0, 0, -0.5), m]); P.push([new THREE.BoxGeometry(0.06, 0.16, 0.03), mtx(-0.01, 0.5, 0, 0, 0, -0.5), m]); P.push([new THREE.ConeGeometry(0.04, 0.14, 4), mtx(0.04, 0.62, 0, 0, 0, -0.5), a]); }
+  else if (s === 'zanahoria') { P.push([new THREE.ConeGeometry(0.05, 0.75, 12), mtx(0, -0.02, 0, Math.PI), m]); for (let i = -1; i <= 1; i++) P.push([new THREE.ConeGeometry(0.02, 0.14, 6), mtx(i * 0.025, 0.42, 0, 0, 0, i * 0.35), a]); for (let i = 0; i < 4; i++) Bx(0, 0.25 - i * 0.12, 0.03, 0.04 - i * 0.006, 0.006, 0.01, h); }
+  else if (s === 'bandera') { handle(0.95, 0.014); Bx(0.13, 0.36, 0, 0.24, 0.16, 0.008, m); Bx(0.13, 0.36, 0.005, 0.24, 0.05, 0.004, a); Sp(0, 0.48, 0, 0.022, a); }
   else { handle(); Bx(0, 0.38, 0, 0.42, 0.06, 0.06, m); }
 }
 /* gadgets (sin violencia), monedas y orbes */

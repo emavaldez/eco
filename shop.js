@@ -190,21 +190,37 @@ export const EMOTES = [
 ];
 export const emoteById = (id) => EMOTES.find((e) => e.id === id) || EMOTES[0];
 /* picos (la herramienta de la mano): 15 formas × paletas = 60 */
-const PICK_SHAPES = [['pico', 'Pico'], ['doble', 'Pico Doble'], ['martillo', 'Martillo'], ['pala', 'Pala'], ['hacha', 'Hachita'], ['llave', 'Llave Inglesa'], ['rastrillo', 'Rastrillo'], ['cristal', 'Pico de Cristal'], ['baston', 'Bastón Dulce'], ['remo', 'Remo'], ['estrella', 'Varita Estrella'], ['pescado', 'Pescado'], ['paleta', 'Chupetín'], ['escoba', 'Escoba'], ['sarten', 'Sartén']];
+const PICK_SHAPES = [['pico', 'Pico'], ['doble', 'Pico Doble'], ['martillo', 'Martillo'], ['pala', 'Pala'], ['hacha', 'Hachita'], ['llave', 'Llave Inglesa'], ['rastrillo', 'Rastrillo'], ['cristal', 'Pico de Cristal'], ['baston', 'Bastón Dulce'], ['remo', 'Remo'], ['estrella', 'Varita Estrella'], ['pescado', 'Pescado'], ['paleta', 'Chupetín'], ['escoba', 'Escoba'], ['sarten', 'Sartén'],
+  ['cuchara', 'Cucharón'], ['guitarra', 'Guitarrita'], ['antorcha', 'Antorcha'], ['pincel', 'Pincel'], ['raqueta', 'Raqueta'], ['helado', 'Helado'], ['corazon', 'Varita Corazón'], ['rayo', 'Rayo'], ['zanahoria', 'Zanahoria'], ['bandera', 'Banderín']];
 const PICK_PALS = [['Clásico', 0x6a4426, 0x55595e, 0x46f2e2], ['Bosque', 0x4a3a22, 0x3f6b3a, 0xd8e8a0], ['Coral', 0xf4f0e8, 0xff7f6a, 0x2a5a6a], ['Neón', 0x111214, 0x2aff9a, 0xff4fd8], ['Hielo', 0xd8e8f0, 0x9ad8ff, 0xffffff],
-  ['Lava', 0x2a1a14, 0xff5a10, 0xffd23f], ['Dorado', 0x3a2a14, 0xe0b040, 0xffffff], ['Galaxia', 0x1a1030, 0x6a3ab8, 0x8fe3ff], ['Caramelo', 0xffffff, 0xff5a7a, 0xffd0e0], ['Sombra', 0x0a0a10, 0x2a2440, 0xff2b4e], ['Menta', 0xf4fff8, 0x8ee0c0, 0x2f6a5a], ['Arcoíris', 0xffffff, 0xff5cf0, 0x34c6ff]];
+  ['Lava', 0x2a1a14, 0xff5a10, 0xffd23f], ['Dorado', 0x3a2a14, 0xe0b040, 0xffffff], ['Galaxia', 0x1a1030, 0x6a3ab8, 0x8fe3ff], ['Caramelo', 0xffffff, 0xff5a7a, 0xffd0e0], ['Sombra', 0x0a0a10, 0x2a2440, 0xff2b4e], ['Menta', 0xf4fff8, 0x8ee0c0, 0x2f6a5a], ['Arcoíris', 0xffffff, 0xff5cf0, 0x34c6ff],
+  ['Cobalto', 0xe8eef8, 0x1a4ad8, 0xffd23f], ['Jade', 0x0f3a2a, 0x2a9a6a, 0xd8ffe8], ['Ámbar', 0x5a3a0a, 0xf0a020, 0xfff0c0], ['Ciruela', 0x2a0a20, 0x6a2a5a, 0xffc8f0]];
+/* rarezas repartidas: en cada tanda de 20 hay 6 comunes, 5 poco comunes, 4 raros, 2 épicos, 2 legendarios y 1 ultra */
+const PICK_RAR = [0, 1, 0, 2, 1, 0, 3, 1, 2, 0, 4, 1, 2, 3, 0, 5, 1, 2, 0, 4];
 export const PICKS = [];
 { let i = 0;
   PICK_SHAPES.forEach(([shape, sn], si) => { for (let k = 0; k < 4; k++) {
-    const P = PICK_PALS[(si * 5 + k * 3) % PICK_PALS.length], h = (i * 29 + 7) % 100;
-    const rar = i === 0 ? 0 : h < 30 ? 0 : h < 55 ? 1 : h < 75 ? 2 : h < 88 ? 3 : h < 96 ? 4 : 5;
+    const P = PICK_PALS[(si * 5 + k * 4 + Math.floor(si / 4)) % PICK_PALS.length];
+    const rar = i === 0 ? 0 : PICK_RAR[i % PICK_RAR.length];
     const id = (shape + '-' + P[0]).toLowerCase().normalize('NFD').replace(/[^a-z0-9-]/g, '');
-    if (!PICKS.some((q) => q.id === id)) PICKS.push({ id, name: `${sn} ${P[0]}`, shape, rar, price: i === 0 ? 0 : Math.round(RARS[rar].price * 0.4 / 50) * 50, h: P[1], m: P[2], a: P[3], glow: rar >= 4, rainbow: P[0] === 'Arcoíris' });
-    i++;
+    if (!PICKS.some((q) => q.id === id)) { PICKS.push({ id, name: `${sn} ${P[0]}`, shape, rar, price: i === 0 ? 0 : Math.round(RARS[rar].price * 0.4 / 50) * 50, h: P[1], m: P[2], a: P[3], glow: rar >= 3, glowHead: rar >= 5, rainbow: P[0] === 'Arcoíris' }); i++; }
   } });
 }
+/* picos exclusivos: 10 SECRETO y 5 ??? (solo salen de sus cofres) */
+const XP = (id, name, shape, rar, h, m, a) => ({ id, name, shape, rar, price: 0, only: rar === 7 ? '???' : 'SECRETO', h, m, a, glow: true, glowHead: true, rainbow: rar === 7 });
+PICKS.push(
+  XP('x-carmesi', 'Pico Carmesí', 'cristal', 6, 0x1a0408, 0xff2b4e, 0xff2b4e), XP('x-eclipse', 'Martillo Eclipse', 'martillo', 6, 0x0a0a10, 0x2a2440, 0xff2b4e),
+  XP('x-abismo', 'Remo del Abismo', 'remo', 6, 0x000814, 0x0a1a3a, 0x46f2e2), XP('x-nebula', 'Varita Nébula', 'estrella', 6, 0x1a0a3a, 0x6a3ab8, 0xff8af0),
+  XP('x-vortice', 'Rayo Vórtice', 'rayo', 6, 0x1a1a1a, 0xff2b4e, 0xffffff), XP('x-obsidiana', 'Hacha Obsidiana', 'hacha', 6, 0x14141a, 0x3a0a4a, 0xc040ff),
+  XP('x-cometa', 'Antorcha Cometa', 'antorcha', 6, 0x1a1a2a, 0x3a8ae8, 0xffd23f), XP('x-brasa', 'Pala Brasa', 'pala', 6, 0x3a1008, 0xff5a10, 0xffd23f),
+  XP('x-relampago', 'Guitarra Relámpago', 'guitarra', 6, 0x1a1a2a, 0xf2e04a, 0xffffff), XP('x-faraon', 'Pico del Faraón', 'doble', 6, 0x1a3a8a, 0xe0b040, 0x46f2e2),
+  XP('x-prisma', 'Pico Prisma', 'cristal', 7, 0xffffff, 0xff5cf0, 0x34c6ff), XP('x-arcoiris', 'Varita Arcoíris', 'corazon', 7, 0xffffff, 0xff5c5c, 0x5cff9a),
+  XP('x-holograma', 'Martillo Holograma', 'martillo', 7, 0x5cf0ff, 0xff5cf0, 0xffffff), XP('x-infinito', 'Rayo Infinito', 'rayo', 7, 0x8a5cff, 0xffd23f, 0xffffff),
+  XP('x-caleidoscopio', 'Estrella Caleidoscopio', 'estrella', 7, 0x5cff5c, 0xff9a2a, 0x5cd8ff),
+);
 export const pickById = (id) => PICKS.find((p) => p.id === id) || PICKS[0];
-export const randomPick = () => PICKS[(Math.random() * PICKS.length) | 0];
+export const randomPick = () => { const L = PICKS.filter((p) => !p.only); return L[(Math.random() * L.length) | 0]; };
+export function grantPick(id) { load(); if (!W.picks.includes(id)) { W.picks.push(id); save(); return true; } return false; }
 export const SHOP_COUNT = AVATARS.filter((a) => a.price > 0).length;
 
 /* ---------- monedero ---------- */

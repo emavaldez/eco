@@ -26,7 +26,7 @@ La **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma disti
 
 ## Tienda de avatares
 
-Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 60 **picos** para la mano. Las monedas y los avatares se guardan en el navegador (`localStorage`).
+Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 115 **picos** para la mano, de todas las rarezas (10 SECRETO y 5 ??? que solo salen de sus cofres). Las monedas y los avatares se guardan en el navegador (`localStorage`).
 
 ## Controles
 
