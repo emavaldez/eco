@@ -2977,6 +2977,7 @@ export function itemGeo(item) {
     else if (t === 'medkit') { B(0, 0, 0, 0.36, 0.22, 0.26, 0xf4f4f2); B(0, 0.112, 0, 0.16, 0.01, 0.05, 0xd1202a); B(0, 0.112, 0, 0.05, 0.01, 0.16, 0xd1202a); B(0, 0.13, 0, 0.12, 0.03, 0.03, 0x333333); }
     else { const big = t === 'bigshield'; P.push([new THREE.CylinderGeometry(big ? 0.11 : 0.07, big ? 0.12 : 0.08, big ? 0.3 : 0.2, 16), mtx(0, 0, 0), big ? 0x2a7bff : 0x6cc8ff]); P.push([new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12), mtx(0, big ? 0.17 : 0.12, 0), 0xffffff]); }
   } else pickGeo(item.pick || PICK0, P);
+  if (item.kind === 'p' && item.pick && item.pick.size > 1) for (const it of P) it[1] = it[1].clone().premultiply(new THREE.Matrix4().makeScale(item.pick.size, item.pick.size, item.pick.size));
   const g = mergeColored(P); g.computeBoundingSphere(); geoCache.set(key, g); return g;
 }
 /* picos de la tienda: forma + colores */
@@ -3014,6 +3015,13 @@ function pickGeo(pk, P) {
   else if (s === 'zanahoria') { P.push([new THREE.ConeGeometry(0.05, 0.75, 12), mtx(0, -0.02, 0, Math.PI), m]); for (let i = -1; i <= 1; i++) P.push([new THREE.ConeGeometry(0.02, 0.14, 6), mtx(i * 0.025, 0.42, 0, 0, 0, i * 0.35), a]); for (let i = 0; i < 4; i++) Bx(0, 0.25 - i * 0.12, 0.03, 0.04 - i * 0.006, 0.006, 0.01, h); }
   else if (s === 'bandera') { handle(0.95, 0.014); Bx(0.13, 0.36, 0, 0.24, 0.16, 0.008, m); Bx(0.13, 0.36, 0.005, 0.24, 0.05, 0.004, a); Sp(0, 0.48, 0, 0.022, a); }
   else { handle(); Bx(0, 0.38, 0, 0.42, 0.06, 0.06, m); }
+  /* los de más rareza vienen con adornos que brillan */
+  const r = pk.rar || 0;
+  if (r >= 3) { P.push([new THREE.TorusGeometry(0.2, 0.012, 6, 28), mtx(0, 0.42, 0, Math.PI / 2), GLW(pk.a, 1.6)]); }
+  if (r >= 4) { for (let i = 0; i < 3; i++) { const t = i / 3 * Math.PI * 2; P.push([new THREE.OctahedronGeometry(0.03, 0), mtx(Math.cos(t) * 0.24, 0.44 + Math.sin(t * 2) * 0.03, Math.sin(t) * 0.24, 0, t, 0, 1, 1.8, 1), GLW(pk.a, 2.2)]); } P.push([new THREE.SphereGeometry(0.035, 10, 8), mtx(0, -0.43, 0), GLW(pk.m, 1.8)]); }
+  if (r >= 5) { P.push([new THREE.TorusGeometry(0.26, 0.014, 6, 28), mtx(0, 0.42, 0, 0.6, 0.4, 0), GLW(pk.m, 1.8)]); for (let i = 0; i < 4; i++) P.push([new THREE.ConeGeometry(0.018, 0.09, 6), mtx(0, -0.1 + i * 0.12, 0.03, -Math.PI / 2), GLW(pk.a, 1.6)]); }
+  if (r >= 6) { P.push([new THREE.TorusGeometry(0.31, 0.016, 6, 32), mtx(0, 0.42, 0, -0.6, -0.4, 0), GLW(pk.a, 2.4)]); for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2; P.push([new THREE.ConeGeometry(0.025, 0.12, 6), mtx(Math.cos(t) * 0.12, 0.42 + Math.sin(t) * 0.12, 0, 0, 0, t - Math.PI / 2), GLW(pk.m, 2)]); } }
+  if (r >= 7) { const cols = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff]; cols.forEach((c, i) => { const t = i / 6 * Math.PI * 2; P.push([new THREE.SphereGeometry(0.03, 8, 6), mtx(Math.cos(t) * 0.36, 0.42, Math.sin(t) * 0.36), GLW(c, 2.6)]); }); }
 }
 /* gadgets (sin violencia), monedas y orbes */
 function gadgetGeo(t, P, B, C) {
@@ -3054,6 +3062,20 @@ function gadgetGeo(t, P, B, C) {
   else if (t === 'bateria') { Cy(0, 0, 0, 0.055, 0.2, 0x2a2d31); Cy(0, 0.11, 0, 0.025, 0.025, chrome); Cy(0, 0.0, 0, 0.057, 0.05, GLW(0x6ff7ff, 1.8)); }
   else if (t === 'gelatina') { B(0, 0, 0, 0.18, 0.15, 0.12, 0x5ce08a); B(0, 0.08, 0, 0.19, 0.012, 0.13, 0x9af0b0); }
   else if (t === 'reloj') { P.push([new THREE.ConeGeometry(0.06, 0.1, 14), mtx(0, 0.05, 0, Math.PI), GLW(0xffc860, 0.7)]); P.push([new THREE.ConeGeometry(0.06, 0.1, 14), mtx(0, -0.05, 0), GLW(0xffc860, 0.7)]); for (const y of [-0.11, 0.11]) Cy(0, y, 0, 0.075, 0.02, 0x8a5a2a); for (const a of [0, 2.1, 4.2]) Cy(Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07, 0.006, 0.22, 0x8a5a2a, 6); }
+  else if (t === 'jabon') { Cy(0, -0.02, 0, 0.07, 0.2, 0x7ad8ff); Cy(0, 0.1, 0, 0.03, 0.05, 0xffffff); B(0, 0.13, 0.03, 0.02, 0.02, 0.07, 0xffffff); S(0.08, 0.12, 0, 0.035, 0xd8f4ff); S(-0.07, 0.16, 0.02, 0.025, 0xd8f4ff); }
+  else if (t === 'cohete') { Cy(0, 0, 0, 0.055, 0.26, 0xf4f4f0); P.push([new THREE.ConeGeometry(0.055, 0.1, 14), mtx(0, 0.18, 0), 0xe8463c]); for (let i = 0; i < 3; i++) { const a = i * 2.094; B(Math.cos(a) * 0.06, -0.1, Math.sin(a) * 0.06, 0.012, 0.08, 0.05, 0xe8463c); } P.push([new THREE.ConeGeometry(0.035, 0.08, 10), mtx(0, -0.17, 0, Math.PI), GLW(0xff9a2a, 2)]); S(0, 0.04, 0.05, 0.02, 0x3a8ae8); }
+  else if (t === 'aspiradora') { B(0, 0, 0, 0.14, 0.12, 0.2, 0x8a5cff); Cy(0, 0.02, 0.16, 0.04, 0.14, 0x2a2d31); Cy(0, 0.02, 0.25, 0.06, 0.03, 0xc9ced4); B(0, 0.1, -0.02, 0.03, 0.08, 0.1, 0x2a2d31); S(0, 0.07, 0.06, 0.02, GLW(0x6ff7ff, 1.6)); }
+  else if (t === 'camaleon') { Cy(0, -0.04, 0, 0.07, 0.14, 0xc9ced4); Cy(0, 0.04, 0, 0.072, 0.02, 0x2a2d31); for (const [x, c2] of [[-0.03, 0x5ce08a], [0.0, 0xffd23f], [0.03, 0x5cd8ff]]) S(x, 0.07, 0, 0.03, c2); Cy(0.08, 0.05, 0, 0.008, 0.18, 0x6a4426, 6); }
+  else if (t === 'burbujas') { B(0, -0.04, 0, 0.16, 0.12, 0.12, 0x5cd8ff); Cy(0, 0.04, 0.08, 0.03, 0.08, 0xffb8f0); for (let i = 0; i < 4; i++) S(-0.08 + i * 0.06, 0.12 + (i % 2) * 0.05, 0.04, 0.03 + (i % 2) * 0.012, 0xd8f4ff); }
+  else if (t === 'pogo') { Cy(0, 0, 0, 0.018, 0.4, 0xc9ced4, 8); B(0, 0.08, 0, 0.2, 0.025, 0.06, 0xe8463c); for (let i = 0; i < 5; i++) Tz(0, -0.12 - i * 0.02, 0, 0.03, 0.006, 0x2a2d31, Math.PI / 2); Cy(0, -0.21, 0, 0.03, 0.03, 0x2a2d31); B(0, 0.2, 0, 0.16, 0.02, 0.02, 0x2a2d31); }
+  else if (t === 'linterna') { Cy(0, -0.04, 0, 0.035, 0.18, 0x2a2d31); P.push([new THREE.CylinderGeometry(0.06, 0.035, 0.07, 14), mtx(0, 0.08, 0), 0xc9ced4]); Cy(0, 0.115, 0, 0.058, 0.01, GLW(0xfff2a6, 2.4)); B(0.03, -0.02, 0, 0.01, 0.03, 0.02, 0xffd23f); }
+  else if (t === 'silbato') { Cy(0, 0, 0, 0.05, 0.08, 0xffd23f, 16); P.push([new THREE.CylinderGeometry(0.05, 0.05, 0.08, 16), mtx(0, 0, 0, Math.PI / 2), 0xffd23f]); B(0.08, 0.02, 0, 0.1, 0.03, 0.035, 0xffd23f); Tz(-0.06, 0.02, 0, 0.02, 0.005, 0x2a2d31); }
+  else if (t === 'sorpresa') { B(0, 0, 0, 0.2, 0.2, 0.2, 0xe8463c); B(0, 0, 0, 0.21, 0.21, 0.04, 0xffd23f); B(0, 0, 0, 0.04, 0.21, 0.21, 0xffd23f); for (const sx of [-1, 1]) Tz(sx * 0.04, 0.13, 0, 0.035, 0.012, 0xffd23f, 0.3); }
+  else if (t === 'puente') { const cs = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff]; cs.forEach((c2, i) => P.push([new THREE.TorusGeometry(0.16 - i * 0.018, 0.012, 6, 20, Math.PI), mtx(0, -0.04, 0), GLW(c2, 0.8)])); B(0, -0.06, 0, 0.36, 0.02, 0.08, 0xc9ced4); }
+  else if (t === 'rebobinar') { Cy(0, 0, 0, 0.1, 0.035, 0xb48aff, 22); Cy(0, 0.02, 0, 0.085, 0.006, 0xf4f0e2, 22); B(0, 0.025, 0.03, 0.01, 0.004, 0.06, 0x2a2d31); B(0.02, 0.025, 0, 0.04, 0.004, 0.01, 0x2a2d31); Tz(0, 0, 0, 0.12, 0.012, GLW(0xb48aff, 1.4), Math.PI / 2); P.push([new THREE.ConeGeometry(0.03, 0.05, 3), mtx(0.12, 0, 0.03, Math.PI / 2, 0, 0), GLW(0xb48aff, 1.4)]); }
+  else if (t === 'pelota') { S(0, 0, 0, 0.13, 0xff5c5c); Tz(0, 0, 0, 0.131, 0.012, 0xffffff, Math.PI / 2); Tz(0, 0, 0, 0.131, 0.012, 0xfff35c); }
+  else if (t === 'remolino') { const cs = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff, 0xff5cf0]; for (let i = 0; i < 14; i++) { const a = i * 0.9, r = 0.04 + i * 0.012; B(Math.cos(a) * r, -0.1 + i * 0.016, Math.sin(a) * r, 0.03, 0.006, 0.03, GLW(cs[i % 7], 1.6)); } S(0, -0.13, 0, 0.03, GLW(0xff2b4e, 2)); }
+  else if (t === 'gigante') { Cy(0, -0.06, 0, 0.05, 0.12, 0xf4efe4); P.push([new THREE.SphereGeometry(0.14, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mtx(0, 0.0, 0), GLW(0xff5cf0, 1.2)]); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; S(Math.cos(a) * 0.09, 0.08, Math.sin(a) * 0.09, 0.022, GLW(0xfff35c, 2)); } }
   else if (t === 'vallas') { B(0, 0, 0.02, 0.1, 0.12, 0.26, 0xff7a2a); B(0, 0.075, 0.0, 0.08, 0.03, 0.2, 0xf4f4f0); Cy(0, 0.0, 0.17, 0.045, 0.06, 0xf4f4f0); P.push([new THREE.CylinderGeometry(0.035, 0.035, 0.012, 14), mtx(0, 0, 0.2, Math.PI / 2), GLW(0xffd23f, 2)]); B(0, -0.1, -0.04, 0.07, 0.14, 0.06, 0x2a2d31); for (let i = 0; i < 3; i++) B(0.052, 0.0, -0.06 + i * 0.07, 0.004, 0.1, 0.03, i % 2 ? 0xffffff : 0xff3a2a); }
   else if (t === 'tornado') { for (let i = 0; i < 5; i++) Tz(0, -0.12 + i * 0.065, 0, 0.04 + i * 0.03, 0.012, GLW(0xbfe0ff, 0.5 + i * 0.2), Math.PI / 2); S(0, -0.16, 0, 0.03, GLW(0xff2b4e, 1.6)); }
   else if (t === 'ventisca') { for (let i = 0; i < 3; i++) P.push([BOXG, mtx(0, 0, 0, 0, 0, i * Math.PI / 3, 0.32, 0.03, 0.03), GLW(0x9fe8ff, 1.6)]); S(0, 0, 0, 0.06, GLW(0xffffff, 2)); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; S(Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0, 0.022, GLW(0xff2b4e, 1.4)); } }

@@ -20,13 +20,17 @@ Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias
 
 Zapatillas Turbo · Resorte · Lanzagarfio · Radar · Señuelo · Capa de Invisibilidad · Disfraz de Objeto · Burbuja · Jetpack · Alas de Eco · Rayo de Hielo (congela 5 s) · Trampolín · Portales · Nube · Imán · Globos · Bomba de Humo · Miel · Cáscara de Banana · Soplador · Paraguas · Hongo Chiquito · Botas Saltarinas · Teletransporte · Escalera Plegable · Brújula · Patineta Flotante · Batería · Pared de Gelatina · Reloj de Arena · Lanzavallas (deja una valla que hay que saltar).
 
-Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad) y **???** (Estrella Prisma).
+Más: Charco de Jabón · Cohete de Bolsillo · Aspiradora · Pintura Camaleón · Máquina de Burbujas · Saltarín Pogo · Linterna Mágica · Silbato Mareador · Caja Sorpresa · Puente Arcoíris · Rebobinador · Pelota Saltarina.
+
+Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad, Remolino de Confeti) y **???** (Estrella Prisma, Hongo Gigante).
+
+**Misiones del día**: cada día hay 3 misiones nuevas (abrir cofres, usar objetos, jugar un modo…) que dan monedas.
 
 La **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma distinta en cada modo.
 
 ## Tienda de avatares
 
-Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 115 **picos** para la mano, de todas las rarezas (10 SECRETO y 5 ??? que solo salen de sus cofres). Las monedas y los avatares se guardan en el navegador (`localStorage`).
+Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 115 **picos** para la mano, de todas las rarezas (10 SECRETO y 5 ??? que solo salen de sus cofres). Cuanto más raro el pico, más grande es y más rápido rompe árboles, piedras y paredes (hasta ×3) y más materiales da. Las monedas y los avatares se guardan en el navegador (`localStorage`).
 
 ## Controles
 

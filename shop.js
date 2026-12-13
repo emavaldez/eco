@@ -197,6 +197,10 @@ const PICK_PALS = [['Clásico', 0x6a4426, 0x55595e, 0x46f2e2], ['Bosque', 0x4a3a
   ['Cobalto', 0xe8eef8, 0x1a4ad8, 0xffd23f], ['Jade', 0x0f3a2a, 0x2a9a6a, 0xd8ffe8], ['Ámbar', 0x5a3a0a, 0xf0a020, 0xfff0c0], ['Ciruela', 0x2a0a20, 0x6a2a5a, 0xffc8f0]];
 /* rarezas repartidas: en cada tanda de 20 hay 6 comunes, 5 poco comunes, 4 raros, 2 épicos, 2 legendarios y 1 ultra */
 const PICK_RAR = [0, 1, 0, 2, 1, 0, 3, 1, 2, 0, 4, 1, 2, 3, 0, 5, 1, 2, 0, 4];
+/* más rareza = pico más grande y más fuerte (rompe árboles, piedras y paredes más rápido) */
+export const PICK_POWER = [1, 1.15, 1.3, 1.5, 1.75, 2, 2.4, 3];
+export const PICK_SIZE = [1, 1.07, 1.15, 1.26, 1.4, 1.56, 1.75, 2];
+export const PICK_SIZE_N = ['normal', 'un poco más grande', 'grande', 'grande', 'muy grande', 'enorme', 'gigante', 'colosal'];
 export const PICKS = [];
 { let i = 0;
   PICK_SHAPES.forEach(([shape, sn], si) => { for (let k = 0; k < 4; k++) {
@@ -218,6 +222,7 @@ PICKS.push(
   XP('x-holograma', 'Martillo Holograma', 'martillo', 7, 0x5cf0ff, 0xff5cf0, 0xffffff), XP('x-infinito', 'Rayo Infinito', 'rayo', 7, 0x8a5cff, 0xffd23f, 0xffffff),
   XP('x-caleidoscopio', 'Estrella Caleidoscopio', 'estrella', 7, 0x5cff5c, 0xff9a2a, 0x5cd8ff),
 );
+for (const pk of PICKS) { pk.pow = PICK_POWER[pk.rar]; pk.size = PICK_SIZE[pk.rar]; }
 export const pickById = (id) => PICKS.find((p) => p.id === id) || PICKS[0];
 export const randomPick = () => { const L = PICKS.filter((p) => !p.only); return L[(Math.random() * L.length) | 0]; };
 export function grantPick(id) { load(); if (!W.picks.includes(id)) { W.picks.push(id); save(); return true; } return false; }
@@ -255,6 +260,43 @@ export function equipEmote(id) { load(); if (!W.emotes.includes(id)) return fals
 export function buyPick(id) { const p = pickById(id); load(); if (W.picks.includes(id) || W.coins < p.price) return false; W.coins -= p.price; W.picks.push(id); W.pick = id; save(); return true; }
 export function equipPick(id) { load(); if (!W.picks.includes(id)) return false; W.pick = id; save(); return true; }
 export const equippedPick = () => pickById(load().pick);
+/* ---------- misiones del día: 3 por día, dan monedas ---------- */
+const MISSION_POOL = [
+  { id: 'cofres', t: 'Abrí 6 cofres', k: 'chests', n: 6, r: 250 }, { id: 'objetos', t: 'Usá 10 objetos', k: 'gadgets', n: 10, r: 250 },
+  { id: 'partidas', t: 'Jugá 3 partidas', k: 'games', n: 3, r: 300 }, { id: 'top10', t: 'Terminá entre los 10 primeros', k: 'top10', n: 1, r: 350 },
+  { id: 'monedas', t: 'Juntá 60 monedas en partidas', k: 'coins', n: 60, r: 250 }, { id: 'corona', t: 'Jugá una partida de La Corona', k: 'm_corona', n: 1, r: 200 },
+  { id: 'congelados', t: 'Jugá una partida de Mancha Congelada', k: 'm_congelados', n: 1, r: 200 }, { id: 'esc', t: 'Jugá al Escondite', k: 'm_esc', n: 1, r: 200 },
+  { id: 'lava', t: 'Jugá a El Piso es Lava', k: 'm_lava', n: 1, r: 200 }, { id: 'ganar', t: 'Ganá una partida', k: 'win', n: 1, r: 500 },
+  { id: 'tocar', t: 'Tocá, congelá o empujá a 8 jugadores', k: 'tags', n: 8, r: 300 }, { id: 'construir', t: 'Construí 10 piezas', k: 'builds', n: 10, r: 250 },
+];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+export function missions() {
+  load();
+  if (!W.mis || W.mis.day !== today()) {
+    const pool = MISSION_POOL.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    W.mis = { day: today(), list: pool.map((m) => ({ id: m.id, p: 0, done: false })) }; save();
+  }
+  return W.mis.list.map((x) => ({ ...MISSION_POOL.find((m) => m.id === x.id), p: x.p, done: x.done }));
+}
+/* ev: { mode, chests, gadgets, coins, tags, builds, place, win } → misiones completadas ahora */
+export function missionProgress(ev) {
+  missions();
+  const got = [];
+  for (const x of W.mis.list) {
+    if (x.done) continue;
+    const M = MISSION_POOL.find((m) => m.id === x.id); if (!M) continue;
+    let add = 0;
+    if (M.k === 'games') add = 1;
+    else if (M.k === 'top10') add = ev.place && ev.place <= 10 ? 1 : 0;
+    else if (M.k === 'win') add = ev.win ? 1 : 0;
+    else if (M.k.startsWith('m_')) add = ev.mode === M.k.slice(2) ? 1 : 0;
+    else add = ev[M.k] || 0;
+    x.p = Math.min(M.n, x.p + add);
+    if (x.p >= M.n) { x.done = true; W.coins += M.r; got.push(M); }
+  }
+  save();
+  return got;
+}
 export function countGame() { load().games = (W.games || 0) + 1; save(); }
 /* un avatar al azar para los Ecos rivales (los comunes son más frecuentes) */
 export function randomAvatar() {
