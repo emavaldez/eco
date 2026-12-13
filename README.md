@@ -9,24 +9,28 @@ Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias
 | Modo | Mapa | De qué se trata |
 | --- | --- | --- |
 | **Battle Royale** · Último en brillar | Isla | Saltás del dirigible. Juntás orbes de luz y abrís cofres. Con un toque le robás luz a otro jugador. Si te quedás sin luz, quedás afuera. La tormenta apaga a los que quedan fuera del círculo. |
-| **Escondite** | Ciudad | Uno busca y 99 se esconden en casas, locales, depósitos, parques y estacionamientos. Cada jugador encontrado se suma a buscar. Si aguantás escondido hasta el final, ganás. |
+| **Escondite** | Ciudad | El rol se sortea. Uno busca y 99 se esconden en casas, locales, edificios, depósitos, parques y estacionamientos. Con la mano (`F`) y clic te convertís en un objeto (mesa, silla, planta, lámpara, sillón, heladera, tele…); `R` te devuelve. Cada jugador encontrado se suma a buscar. |
 | **Carrera de Ecos** | Isla o ciudad | Circuito de aros con pistas de turbo y cajas doradas que dan objetos. Tu mejor tiempo queda como un fantasma. Si te trabás, `R` te devuelve a la pista. |
 | **Caza del Tesoro** | Isla | Cinco minutos para juntar monedas. Un mapa con tres pistas lleva a una X donde se cava un cofre legendario. Cada tanto aparece el Gran Tesoro, que vale 50. |
-| **El Piso es Lava** | Isla | La lava sube desde el mar hasta casi la cima más alta. Hay balsas de roca que flotan (y con el tiempo se hunden) y del cielo bajan balsas con globos y cajas con paracaídas. |
+| **El Piso es Lava** | Isla | La lava no para de subir hasta que queda uno solo. Hay balsas de roca que flotan (y con el tiempo se hunden) y del cielo bajan balsas con globos y cajas con paracaídas. |
+| **La Corona** | Isla | Un círculo dorado que cada minuto se muda a un lugar cercano. Adentro sumás un punto por segundo; con clic empujás a los demás (sin lastimar). |
+| **Mancha Congelada** | Ciudad | Rojos contra azules. Tocá a un rival para congelarlo y a un compañero congelado para salvarlo. Gana el equipo que congela a todos, o el que tiene más gente libre a los 4 minutos. |
 
 ## Objetos (ninguno lastima a nadie)
 
-Zapatillas Turbo · Resorte · Lanzagarfio · Radar · Señuelo · Capa de Invisibilidad · Disfraz de Objeto · Burbuja · Jetpack · Alas de Eco.
+Zapatillas Turbo · Resorte · Lanzagarfio · Radar · Señuelo · Capa de Invisibilidad · Disfraz de Objeto · Burbuja · Jetpack · Alas de Eco · Rayo de Hielo (congela 5 s) · Trampolín · Portales · Nube · Imán · Globos · Bomba de Humo · Miel · Cáscara de Banana · Soplador · Paraguas · Hongo Chiquito · Botas Saltarinas · Teletransporte · Escalera Plegable · Brújula · Patineta Flotante · Batería · Pared de Gelatina · Reloj de Arena · Lanzavallas (deja una valla que hay que saltar).
+
+Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad) y **???** (Estrella Prisma).
 
 La **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma distinta en cada modo.
 
 ## Tienda de avatares
 
-Hay 120 avatares en la tienda (40 estilos × 3 cuerpos), con 6 rarezas: de Común a Ultra. Se compran con las monedas que ganás jugando. También hay 12 **emotes** (bailes y gestos) que se compran con monedas y se usan con `B`. Hay 4 avatares exclusivos más: 3 SECRETO y 1 ???. Esos solo salen de sus cofres. Las monedas y los avatares se guardan en el navegador (`localStorage`).
+Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 60 **picos** para la mano. Las monedas y los avatares se guardan en el navegador (`localStorage`).
 
 ## Controles
 
-`WASD` moverse · `Mouse` mirar · `Clic` usar / atrapar / juntar · `1–5` objetos · `F` mano · `E` abrir / tomar · `Espacio` saltar, planear, volar · `Shift` correr · `Q` pared · `C` rampa · `V` material · `G` Ranura Eco · `B` emote · `H` silbar (escondite) · `R` volver a la pista (carrera) · `M` mapa · `Esc` pausa
+`WASD` moverse · `Mouse` mirar · `Clic` usar / atrapar / juntar · `1–5` objetos · `F` mano · `E` abrir / tomar · `Espacio` saltar, planear, volar · `Shift` correr · `Q` pared · `C` rampa · `V` material · `G` Ranura Eco · `B` emote · `H` silbar (escondite) · `R` volver a la pista (carrera) o dejar de ser un objeto (escondite) · `M` mapa · `Esc` pausa
 
 En el celular aparecen controles táctiles: joystick a la izquierda, deslizar a la derecha para mirar y botones para saltar, usar, abrir, Eco, emote y pausa. Se pueden forzar agregando `?tactil=1` a la dirección.
 
@@ -44,7 +48,7 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 ## Archivos
 
 - `index.html`: pantallas (lobby, tienda, HUD, pausa, final) y estilos.
-- `main.js`: reglas de los 5 modos, IA de los Ecos, objetos, física, HUD y minimapa.
+- `main.js`: reglas de los 7 modos, IA de los Ecos, objetos, física, HUD y minimapa.
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).
 - `shop.js`: catálogo de avatares, monedero y compras.
