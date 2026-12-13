@@ -211,16 +211,17 @@ export const PICKS = [];
   } });
 }
 /* picos exclusivos: 10 SECRETO y 5 ??? (solo salen de sus cofres) */
-const XP = (id, name, shape, rar, h, m, a) => ({ id, name, shape, rar, price: 0, only: rar === 7 ? '???' : 'SECRETO', h, m, a, glow: true, glowHead: true, rainbow: rar === 7 });
+const XP = (id, name, shape, rar, h, m, a, deco = '') => ({ id, name, shape, rar, price: 0, only: rar === 7 ? '???' : 'SECRETO', h, m, a, deco, glow: true, glowHead: true, rainbow: rar === 7 });
 PICKS.push(
-  XP('x-carmesi', 'Pico Carmesí', 'cristal', 6, 0x1a0408, 0xff2b4e, 0xff2b4e), XP('x-eclipse', 'Martillo Eclipse', 'martillo', 6, 0x0a0a10, 0x2a2440, 0xff2b4e),
-  XP('x-abismo', 'Remo del Abismo', 'remo', 6, 0x000814, 0x0a1a3a, 0x46f2e2), XP('x-nebula', 'Varita Nébula', 'estrella', 6, 0x1a0a3a, 0x6a3ab8, 0xff8af0),
-  XP('x-vortice', 'Rayo Vórtice', 'rayo', 6, 0x1a1a1a, 0xff2b4e, 0xffffff), XP('x-obsidiana', 'Hacha Obsidiana', 'hacha', 6, 0x14141a, 0x3a0a4a, 0xc040ff),
-  XP('x-cometa', 'Antorcha Cometa', 'antorcha', 6, 0x1a1a2a, 0x3a8ae8, 0xffd23f), XP('x-brasa', 'Pala Brasa', 'pala', 6, 0x3a1008, 0xff5a10, 0xffd23f),
-  XP('x-relampago', 'Guitarra Relámpago', 'guitarra', 6, 0x1a1a2a, 0xf2e04a, 0xffffff), XP('x-faraon', 'Pico del Faraón', 'doble', 6, 0x1a3a8a, 0xe0b040, 0x46f2e2),
-  XP('x-prisma', 'Pico Prisma', 'cristal', 7, 0xffffff, 0xff5cf0, 0x34c6ff), XP('x-arcoiris', 'Varita Arcoíris', 'corazon', 7, 0xffffff, 0xff5c5c, 0x5cff9a),
-  XP('x-holograma', 'Martillo Holograma', 'martillo', 7, 0x5cf0ff, 0xff5cf0, 0xffffff), XP('x-infinito', 'Rayo Infinito', 'rayo', 7, 0x8a5cff, 0xffd23f, 0xffffff),
-  XP('x-caleidoscopio', 'Estrella Caleidoscopio', 'estrella', 7, 0x5cff5c, 0xff9a2a, 0x5cd8ff),
+  XP('x-carmesi', 'Pico Carmesí', 'cristal', 6, 0x1a0408, 0xff2b4e, 0xff2b4e, 'cuernos'), XP('x-eclipse', 'Martillo Eclipse', 'martillo', 6, 0x0a0a10, 0x2a2440, 0xff2b4e, 'eclipse'),
+  XP('x-abismo', 'Remo del Abismo', 'remo', 6, 0x000814, 0x0a1a3a, 0x46f2e2, 'tentaculos'), XP('x-nebula', 'Varita Nébula', 'estrella', 6, 0x1a0a3a, 0x6a3ab8, 0xff8af0, 'nube'),
+  XP('x-vortice', 'Rayo Vórtice', 'rayo', 6, 0x1a1a1a, 0xff2b4e, 0xffffff, 'espiral'), XP('x-obsidiana', 'Hacha Obsidiana', 'hacha', 6, 0x14141a, 0x3a0a4a, 0xc040ff, 'cristales'),
+  XP('x-cometa', 'Antorcha Cometa', 'antorcha', 6, 0x1a1a2a, 0x3a8ae8, 0xffd23f, 'cometa'), XP('x-brasa', 'Pala Brasa', 'pala', 6, 0x3a1008, 0xff5a10, 0xffd23f, 'llamas'),
+  XP('x-relampago', 'Guitarra Relámpago', 'guitarra', 6, 0x1a1a2a, 0xf2e04a, 0xffffff, 'rayos'), XP('x-faraon', 'Pico del Faraón', 'doble', 6, 0x1a3a8a, 0xe0b040, 0x46f2e2, 'alas'),
+  /* los ??? tienen formas únicas, que no comparten con ningún otro pico */
+  XP('x-prisma', 'Abanico Prisma', 'u-prisma', 7, 0xffffff, 0xff5cf0, 0x34c6ff), XP('x-arcoiris', 'Cetro Arcoíris', 'u-arcoiris', 7, 0xffffff, 0xff5c5c, 0x5cff9a),
+  XP('x-holograma', 'Mazo Holograma', 'u-holograma', 7, 0x0a2a3a, 0x46f2e2, 0xffffff), XP('x-infinito', 'Báculo Infinito', 'u-infinito', 7, 0x2a1a4a, 0xffd23f, 0xb48aff),
+  XP('x-caleidoscopio', 'Estrella Caleidoscopio', 'u-caleido', 7, 0x1a1a1a, 0xff9a2a, 0x5cd8ff),
 );
 for (const pk of PICKS) { pk.pow = PICK_POWER[pk.rar]; pk.size = PICK_SIZE[pk.rar]; }
 export const pickById = (id) => PICKS.find((p) => p.id === id) || PICKS[0];
@@ -266,7 +267,8 @@ const MISSION_POOL = [
   { id: 'partidas', t: 'Jugá 3 partidas', k: 'games', n: 3, r: 300 }, { id: 'top10', t: 'Terminá entre los 10 primeros', k: 'top10', n: 1, r: 350 },
   { id: 'monedas', t: 'Juntá 60 monedas en partidas', k: 'coins', n: 60, r: 250 }, { id: 'corona', t: 'Jugá una partida de La Corona', k: 'm_corona', n: 1, r: 200 },
   { id: 'congelados', t: 'Jugá una partida de Mancha Congelada', k: 'm_congelados', n: 1, r: 200 }, { id: 'esc', t: 'Jugá al Escondite', k: 'm_esc', n: 1, r: 200 },
-  { id: 'lava', t: 'Jugá a El Piso es Lava', k: 'm_lava', n: 1, r: 200 }, { id: 'ganar', t: 'Ganá una partida', k: 'win', n: 1, r: 500 },
+  { id: 'lava', t: 'Jugá a El Piso es Lava', k: 'm_lava', n: 1, r: 200 }, { id: 'papa', t: 'Jugá a Papa Caliente', k: 'm_papa', n: 1, r: 200 },
+  { id: 'bandera', t: 'Jugá a Atrapá la Bandera', k: 'm_bandera', n: 1, r: 200 }, { id: 'estrellas', t: 'Jugá a Lluvia de Estrellas', k: 'm_estrellas', n: 1, r: 200 }, { id: 'ganar', t: 'Ganá una partida', k: 'win', n: 1, r: 500 },
   { id: 'tocar', t: 'Tocá, congelá o empujá a 8 jugadores', k: 'tags', n: 8, r: 300 }, { id: 'construir', t: 'Construí 10 piezas', k: 'builds', n: 10, r: 250 },
 ];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };

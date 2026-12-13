@@ -3014,9 +3014,59 @@ function pickGeo(pk, P) {
   else if (s === 'rayo') { handle(0.6, 0.02); P.push([new THREE.BoxGeometry(0.06, 0.16, 0.03), mtx(0.02, 0.38, 0, 0, 0, -0.5), m]); P.push([new THREE.BoxGeometry(0.06, 0.16, 0.03), mtx(-0.01, 0.5, 0, 0, 0, -0.5), m]); P.push([new THREE.ConeGeometry(0.04, 0.14, 4), mtx(0.04, 0.62, 0, 0, 0, -0.5), a]); }
   else if (s === 'zanahoria') { P.push([new THREE.ConeGeometry(0.05, 0.75, 12), mtx(0, -0.02, 0, Math.PI), m]); for (let i = -1; i <= 1; i++) P.push([new THREE.ConeGeometry(0.02, 0.14, 6), mtx(i * 0.025, 0.42, 0, 0, 0, i * 0.35), a]); for (let i = 0; i < 4; i++) Bx(0, 0.25 - i * 0.12, 0.03, 0.04 - i * 0.006, 0.006, 0.01, h); }
   else if (s === 'bandera') { handle(0.95, 0.014); Bx(0.13, 0.36, 0, 0.24, 0.16, 0.008, m); Bx(0.13, 0.36, 0.005, 0.24, 0.05, 0.004, a); Sp(0, 0.48, 0, 0.022, a); }
+  /* ??? : formas únicas */
+  else if (s === 'u-prisma') {
+    const RB = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff, 0xff5cf0];
+    for (let i = 0; i < 6; i++) P.push([new THREE.CylinderGeometry(0.02, 0.022, 0.12, 6), mtx(0, -0.35 + i * 0.12, 0), GLW(RB[i], 0.9)]);
+    for (let i = 0; i < 7; i++) { const t = -1.1 + i * (2.2 / 6); P.push([new THREE.CylinderGeometry(0.045, 0.02, 0.3, 6), mtx(Math.sin(t) * 0.16, 0.38 + Math.cos(t) * 0.16, 0, 0, 0, -t), GLW(RB[i], 2.2)]); }
+    P.push([new THREE.OctahedronGeometry(0.07, 0), mtx(0, 0.36, 0, 0, 0.6, 0, 1, 1.4, 1), GLW(0xffffff, 2.6)]);
+  }
+  else if (s === 'u-arcoiris') {
+    const RB = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff];
+    handle(0.8, 0.02);
+    RB.forEach((c, i) => P.push([new THREE.TorusGeometry(0.28 - i * 0.032, 0.016, 6, 26, Math.PI), mtx(0, 0.4, 0), GLW(c, 1.8)]));
+    for (const sx of [-1, 1]) { Sp(sx * 0.25, 0.4, 0, 0.07, 0xffffff); Sp(sx * 0.2, 0.37, 0.03, 0.055, 0xffffff); Sp(sx * 0.3, 0.37, -0.02, 0.05, 0xffffff); }
+    Sp(0, 0.4, 0, 0.04, GLW(0xfff35c, 2.6));
+  }
+  else if (s === 'u-holograma') {
+    handle(0.78, 0.02);
+    const E = (x, y, z, sx, sy, sz) => P.push([BOXG, mtx(x, y, z, 0, 0, 0, sx, sy, sz), GLW(0x46f2e2, 2.4)]);
+    const hx = 0.17, hy = 0.09, hz = 0.09, cy = 0.42, t = 0.012;
+    for (const y of [-hy, hy]) for (const z of [-hz, hz]) E(0, cy + y, z, hx * 2, t, t);
+    for (const x of [-hx, hx]) for (const z of [-hz, hz]) E(x, cy, z, t, hy * 2, t);
+    for (const x of [-hx, hx]) for (const y of [-hy, hy]) E(x, cy + y, 0, t, t, hz * 2);
+    P.push([BOXG, mtx(0, cy, 0, 0, 0, 0, hx * 1.8, hy * 1.8, hz * 1.8), 0x0a3a4a]);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; P.push([BOXG, mtx(Math.cos(a) * 0.3, cy + 0.12 * Math.sin(a * 2), Math.sin(a) * 0.3, a, a, 0, 0.05, 0.05, 0.05), GLW(i % 2 ? 0xff5cf0 : 0x46f2e2, 2)]); }
+  }
+  else if (s === 'u-infinito') {
+    P.push([new THREE.CylinderGeometry(0.02, 0.026, 0.95, 8), mtx(0, -0.05, 0), h]);
+    for (const sx of [-1, 1]) P.push([new THREE.TorusGeometry(0.095, 0.022, 8, 28), mtx(sx * 0.1, 0.5, 0, 0, 0, 0, 1, 0.8, 1), GLW(pk.m, 1.8)]);
+    Sp(0, 0.5, 0, 0.035, GLW(pk.a, 2.6));
+    for (let i = 0; i < 3; i++) P.push([BOXG, mtx(0.04 * (i % 2 ? -1 : 1), 0.33 - i * 0.07, 0.03, 0, 0, (i % 2 ? 0.6 : -0.6), 0.02, 0.08, 0.01), GLW(pk.a, 2)]);
+    for (const y of [-0.3, 0.05]) P.push([new THREE.OctahedronGeometry(0.03, 0), mtx(0, y, 0, 0, 0.5, 0, 1, 1.5, 1), GLW(pk.a, 2)]);
+  }
+  else if (s === 'u-caleido') {
+    handle(0.7, 0.02);
+    const KC = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0x8a5cff, 0xff5cf0, 0xffffff];
+    for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; P.push([new THREE.ConeGeometry(0.06, 0.16, 3), mtx(Math.sin(t) * 0.1, 0.48 + Math.cos(t) * 0.1, -0.02, 0, 0, -t, 1, 1, 0.25), GLW(KC[i % 8], 1.4)]); }
+    for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2 + 0.2; P.push([new THREE.ConeGeometry(0.035, 0.2, 4), mtx(Math.sin(t) * 0.2, 0.48 + Math.cos(t) * 0.2, 0.01, 0, 0, -t), GLW(KC[(i + 3) % 8], 2.2)]); }
+    Sp(0, 0.48, 0.03, 0.05, GLW(0xffffff, 2.8));
+  }
   else { handle(); Bx(0, 0.38, 0, 0.42, 0.06, 0.06, m); }
-  /* los de más rareza vienen con adornos que brillan */
-  const r = pk.rar || 0;
+  /* SECRETO: cada uno con su adorno propio */
+  const dc = pk.deco, A = (c, k = 2) => GLW(c, k);
+  if (dc === 'cuernos') for (const sx of [-1, 1]) { P.push([new THREE.ConeGeometry(0.035, 0.2, 8), mtx(sx * 0.12, 0.52, 0, 0, 0, -sx * 0.5), A(pk.m)]); P.push([new THREE.ConeGeometry(0.02, 0.1, 8), mtx(sx * 0.17, 0.6, 0, 0, 0, -sx * 1.1), A(pk.a)]); }
+  else if (dc === 'eclipse') { P.push([new THREE.CylinderGeometry(0.2, 0.2, 0.01, 30), mtx(0, 0.42, -0.06, Math.PI / 2), 0x050507]); P.push([new THREE.TorusGeometry(0.21, 0.014, 6, 32), mtx(0, 0.42, -0.055), A(pk.a, 2.6)]); }
+  else if (dc === 'tentaculos') for (let i = 0; i < 4; i++) P.push([new THREE.TorusGeometry(0.08, 0.016, 6, 14, Math.PI * 1.2), mtx(-0.09 + i * 0.06, 0.25 - (i % 2) * 0.04, 0.02, 0, 0, Math.PI * 0.6 + i * 0.3), A(pk.a, 1.4)]);
+  else if (dc === 'nube') for (let i = 0; i < 9; i++) { const t = i * 0.7; Sp(Math.cos(t) * (0.1 + i * 0.012), 0.48 + Math.sin(t * 1.3) * 0.09, Math.sin(t) * 0.06, 0.03 + (i % 3) * 0.012, A(i % 2 ? pk.m : pk.a, 1.6)); }
+  else if (dc === 'espiral') for (let i = 0; i < 16; i++) { const t = i * 0.8; P.push([BOXG, mtx(Math.cos(t) * 0.07, -0.35 + i * 0.05, Math.sin(t) * 0.07, t, t, 0, 0.03, 0.03, 0.03), A(i % 2 ? pk.m : pk.a, 2)]); }
+  else if (dc === 'cristales') for (let i = 0; i < 5; i++) P.push([new THREE.OctahedronGeometry(0.04 + (i % 2) * 0.02, 0), mtx(0.05 + i * 0.03, 0.46 + (i % 3) * 0.04, (i % 2 ? 0.03 : -0.03), 0, i, 0.3 * i, 0.8, 1.9, 0.8), i % 2 ? 0x14141a : A(pk.a, 1.8)]);
+  else if (dc === 'cometa') { P.push([new THREE.ConeGeometry(0.06, 0.36, 10, 1, true), mtx(-0.18, 0.62, 0, 0, 0, 1.1), A(pk.m, 1.2)]); for (let i = 0; i < 5; i++) Sp(-0.12 - i * 0.05, 0.58 + i * 0.03, 0, 0.022 - i * 0.003, A(pk.a, 2.2)); }
+  else if (dc === 'llamas') for (let i = 0; i < 5; i++) P.push([new THREE.ConeGeometry(0.035 + (i % 2) * 0.015, 0.14 + (i % 3) * 0.05, 8), mtx(-0.08 + i * 0.04, 0.66 + (i % 3) * 0.02, 0, 0, 0, (i - 2) * 0.15), A(i % 2 ? 0xffd23f : 0xff5a10, 2.2)]);
+  else if (dc === 'rayos') for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) P.push([BOXG, mtx(sx * (0.16 + (i % 2) * 0.03), 0.62 - i * 0.07, 0.02, 0, 0, sx * (i % 2 ? 0.7 : -0.7), 0.02, 0.09, 0.01), A(pk.m, 2.4)]);
+  else if (dc === 'alas') { for (const sx of [-1, 1]) { Sp(sx * 0.16, 0.3, 0, 0.12, A(pk.m, 1.2), 1.3, 0.45, 0.08); Sp(sx * 0.12, 0.25, 0, 0.08, A(pk.a, 1.2), 1.2, 0.4, 0.08); } Sp(0, 0.3, 0.03, 0.035, A(pk.a, 2.4)); }
+  /* los de más rareza (hasta Ultra) vienen con adornos que brillan */
+  const r = pk.rar >= 6 ? 0 : pk.rar || 0;
   if (r >= 3) { P.push([new THREE.TorusGeometry(0.2, 0.012, 6, 28), mtx(0, 0.42, 0, Math.PI / 2), GLW(pk.a, 1.6)]); }
   if (r >= 4) { for (let i = 0; i < 3; i++) { const t = i / 3 * Math.PI * 2; P.push([new THREE.OctahedronGeometry(0.03, 0), mtx(Math.cos(t) * 0.24, 0.44 + Math.sin(t * 2) * 0.03, Math.sin(t) * 0.24, 0, t, 0, 1, 1.8, 1), GLW(pk.a, 2.2)]); } P.push([new THREE.SphereGeometry(0.035, 10, 8), mtx(0, -0.43, 0), GLW(pk.m, 1.8)]); }
   if (r >= 5) { P.push([new THREE.TorusGeometry(0.26, 0.014, 6, 28), mtx(0, 0.42, 0, 0.6, 0.4, 0), GLW(pk.m, 1.8)]); for (let i = 0; i < 4; i++) P.push([new THREE.ConeGeometry(0.018, 0.09, 6), mtx(0, -0.1 + i * 0.12, 0.03, -Math.PI / 2), GLW(pk.a, 1.6)]); }

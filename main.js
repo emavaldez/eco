@@ -118,6 +118,9 @@ const MODES = {
   lava: { n: 'El Piso es Lava', sub: 'Subí o te quemás los pies', world: 'isla', gad: ['impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'turbo', 'hielo', 'trampolin', 'portal', 'nube', 'globos', 'soplador', 'paraguas', 'botas', 'teletransporte', 'escalera', 'patineta', 'gelatina', 'reloj', 'vallas', 'cohete', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: true, tag: false },
   corona: { n: 'La Corona', sub: 'Quedate en el círculo', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'hielo', 'trampolin', 'portal', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
   congelados: { n: 'Mancha Congelada', sub: 'Rojos contra azules', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'capa', 'escudo', 'hielo', 'trampolin', 'portal', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
+  papa: { n: 'Papa Caliente', sub: 'Pasala antes de que se queme', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'capa', 'escudo', 'hielo', 'trampolin', 'portal', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
+  bandera: { n: 'Atrapá la Bandera', sub: 'Rojos contra azules', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'capa', 'escudo', 'hielo', 'trampolin', 'portal', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
+  estrellas: { n: 'Lluvia de Estrellas', sub: 'Juntá las que caen', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'hielo', 'trampolin', 'portal', 'nube', 'iman', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
 };
 const NAMES = ['Lu_22', 'ElTano', 'Mati77', 'CamiGG', 'NahueGG', 'Juli.exe', 'RoLuz', 'Agus2010', 'LaRusa', 'TomiPro', 'Vale_x', 'Fran99', 'Santi.zip', 'AbrilGG', 'Bauti_7', 'MicaY', 'Pipa', 'Maite.ok', 'Joaco', 'Delfi.gg', 'Nacho_10', 'Sol.exe', 'Gonza77', 'Pili_x', 'Facu.zip', 'Ema_Pro', 'Lara22', 'Thiago_7', 'Brenda.ok'];
 {
@@ -1419,6 +1422,7 @@ function knockOut(c, by, why) {
   let line;
   if (why === 'lava') line = c.isPlayer ? 'Tocaste la lava' : `${esc(dispName(c))} tocó la lava`;
   else if (why === 'storm') line = c.isPlayer ? 'La tormenta te apagó' : `${esc(dispName(c))} se apagó en la tormenta`;
+  else if (why === 'papa') line = c.isPlayer ? 'Se te quemó la papa' : `${esc(dispName(c))} se quemó con la papa`;
   else if (why === 'dark') line = c.isPlayer ? 'Se te terminó la luz' : `${esc(dispName(c))} se quedó sin luz`;
   else line = by && by.isPlayer ? `Le sacaste la última luz a ${esc(dispName(c))}` : c.isPlayer ? `${esc(dispName(by))} te sacó la última luz` : `${esc(dispName(by))} apagó a ${esc(dispName(c))}`;
   feed(line, c.isPlayer || (by && by.isPlayer), true);
@@ -1426,7 +1430,7 @@ function knockOut(c, by, why) {
   if (c.isPlayer) {
     matchOver = true; endTimer = 3;
     result = { win: false, place: n + 1, why, by: by ? dispName(by) : null };
-    banner(why === 'lava' ? '¡Tocaste la lava!' : '¡Te quedaste sin luz!', 3, 'rsb', `Puesto #${n + 1}`);
+    banner(why === 'lava' ? '¡Tocaste la lava!' : why === 'papa' ? '¡Se te quemó la papa!' : '¡Te quedaste sin luz!', 3, 'rsb', `Puesto #${n + 1}`);
   }
   if (player && player.alive && [25, 10, 5, 3, 2].includes(n) && !aliveAnnounced[n]) { aliveAnnounced[n] = true; banner(n === 2 ? '¡Quedan 2!' : `Quedan ${n}`, 2); }
 }
@@ -1833,7 +1837,7 @@ function botGadgets(b) {
   if (!b.inv || b.frozenT > 0 || b.useCd > 0 || Math.random() > 0.35) return;
   const has = (t) => b.inv.some((it) => it && it.type === t);
   const use = (t, opt = {}) => { b._gT = opt.t || null; b._gDir = opt.dir || 1; if (opt.face) b.yaw = Math.atan2(opt.face.pos.x - b.pos.x, opt.face.pos.z - b.pos.z); return botUse(b, t); };
-  const near = (fn, R) => { let best = null, bd = R; for (const o of everyone) { if (o === b || !o.alive || o.state === 'blimp' || o.capaT > 0 || friendly(b, o) || (o.isClone && !o.decoy) || !fn(o)) continue; const d = Math.hypot(o.pos.x - b.pos.x, o.pos.z - b.pos.z); if (d < bd && Math.abs(o.pos.y - b.pos.y) < 6) { bd = d; best = o; } } return best ? { o: best, d: bd } : null; };
+  const near = (fn, R) => { let best = null, bd = R; for (const o of everyone) { if (o === b || !o.alive || o.state === 'blimp' || o.capaT > 0 || friendly(b, o) || (o.isClone && !o.decoy) || (o.team !== undefined && o.team === b.team) || !fn(o)) continue; const d = Math.hypot(o.pos.x - b.pos.x, o.pos.z - b.pos.z); if (d < bd && Math.abs(o.pos.y - b.pos.y) < 6) { bd = d; best = o; } } return best ? { o: best, d: bd } : null; };
   if (b.vel.y < -12 && b.state === 'ground' && !b.fly && has('paraguas')) { use('paraguas'); return; }
   /* objetos nuevos */
   { const thr = near((o) => (o.ai ? o.ai.chase === b : o.isPlayer) || (mode === 'esc' && b.role === 'hider' && o.role === 'seeker') || (mode === 'congelados' && o.team !== undefined && o.team !== b.team), 12);
@@ -2331,6 +2335,296 @@ function thinkCongelados(b) {
   }
 }
 
+
+/* ================= TRES MODOS MÁS ================= */
+let papa = null, flag = null, stars = null;
+const cityStreet = () => { const side = randi(0, 3), t = rand(-CITY.P * 2.5, CITY.P * 2.5), o = CITY.P * (randi(0, 2) + 0.5) * (Math.random() < 0.5 ? -1 : 1); return side < 2 ? { x: t, z: o } : { x: o, z: t }; };
+
+/* ---------- Papa Caliente: el que la tiene cuando se quema, queda afuera ---------- */
+function potatoMesh() {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshStandardMaterial({ color: 0xc8853a, emissive: 0xff5a10, emissiveIntensity: 0.9, roughness: 0.7 }));
+  m.scale.set(1.25, 0.9, 0.9); g.add(m); g.position.y = 2.55; g.userData.m = m;
+  return g;
+}
+function giveHot(c, from) {
+  c.hot = true; c.passCd = 0.8; if (!c.potato) { c.potato = potatoMesh(); c.h.root.add(c.potato); }
+  c.potato.visible = true;
+  if (from) { from.hot = false; if (from.potato) from.potato.visible = false; from.protT = Math.max(from.protT, 1.2); }
+  if (c.isPlayer) banner('¡TENÉS LA PAPA!', 1.4, 'rsb', 'Tocá a alguien para pasársela');
+  if (from && from.isPlayer) banner('¡Te la sacaste de encima!', 1);
+}
+function newPotatoRound() {
+  const alive = everyone.filter((c) => real(c) && c.alive);
+  for (const c of alive) { c.hot = false; if (c.potato) c.potato.visible = false; }
+  const n = Math.max(1, Math.ceil(alive.length / 12));
+  alive.sort(() => Math.random() - 0.5).slice(0, n).forEach((c) => giveHot(c, null));
+  papa.round++; papa.t = Math.max(14, 26 - papa.round);
+  feed(`Ronda ${papa.round}: ${n} papa${n > 1 ? 's' : ''} caliente${n > 1 ? 's' : ''}`, true);
+}
+function setupPapa() {
+  papa = { t: 26, round: 0 };
+  for (const c of everyone) { const q = cityStreet(); placeOnGround(c, q.x, q.z); c.yaw = rand(0, 6.28); c.hot = false; }
+  for (let i = 0; i < 140; i++) { const q = pick(Math.random() < 0.5 ? hideSpots : bushSpots); if (q) coinF.add(q.x + rand(-1, 1), q.y, q.z + rand(-1, 1), 1); }
+  placeSpecials();
+  yaw = player.yaw; pitch = -0.15; camDist = 4.2; bigMap = false; $('mapbox').classList.remove('big');
+  newPotatoRound();
+  banner('Papa Caliente', 4, '', 'Si se quema mientras la tenés, quedás afuera. ¡Pasala tocando a alguien!');
+}
+function passPotato(c) {
+  if (c.tagCd > 0 || c.frozenT > 0) return false;
+  c.swingT = c.swingDur = 0.3; c.tagCd = 0.4;
+  if (!c.hot || c.passCd > 0) return false;
+  const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+  let best = null, bd = TAG_R + 0.4 + abilV(c, 'atrapar');
+  for (const t of everyone) {
+    if (t === c || !t.alive || !real(t) || t.hot || t.protT > 0 || t.escT > 0 || (!c.isPlayer && t.capaT > 0)) continue;
+    const dx = t.pos.x - c.pos.x, dz = t.pos.z - c.pos.z, d = Math.hypot(dx, dz);
+    if (d > bd || Math.abs(t.pos.y - c.pos.y) > 2.2 || ((dx * fx + dz * fz) / (d || 1) < 0.1 && d > 1.3)) continue;
+    bd = d; best = t;
+  }
+  if (!best) return false;
+  giveHot(best, c);
+  if (c.isPlayer) stats.tags++;
+  return true;
+}
+function updatePapa(dt) {
+  papa.t -= dt;
+  for (const c of everyone) {
+    if (c.passCd > 0) c.passCd -= dt;
+    if (c.hot && c.potato) { const k = 1 + Math.sin(time * (8 + (26 - papa.t))) * 0.12; c.potato.scale.setScalar(k); c.potato.userData.m.material.emissiveIntensity = 0.6 + (1 - papa.t / 26) * 1.6; if (Math.random() < dt * 8) GX.fx.sparks(V3(c.pos.x, c.pos.y + 2.6, c.pos.z), 2, 0xff9a2a, 1.5, 0.08, 2, 0.4); }
+  }
+  if (matchOver) return;
+  if (papa.t <= 0) {
+    for (const c of everyone) if (c.hot && c.alive) { c.hot = false; if (c.potato) c.potato.visible = false; GX.fx.boom(V3(c.pos.x, c.pos.y + 1.5, c.pos.z), 3, 0xff9a2a, 'wave'); knockOut(c, null, 'papa'); }
+    if (aliveCount() > 1) newPotatoRound();
+  }
+  const n = aliveCount();
+  if (n <= 1 && !matchOver) { matchOver = true; endTimer = 2.5; result = { win: player.alive, place: player.alive ? 1 : player.place }; banner(player.alive ? '¡Ganaste la Papa Caliente!' : 'Fin de la papa', 3, player.alive ? 'rqb' : ''); }
+}
+function thinkPapa(b) {
+  const ai = b.ai; grabNear(b);
+  if (b.hot) {
+    let t = null, td = 40;
+    for (const o of everyone) { if (o === b || !o.alive || !real(o) || o.hot || o.protT > 0 || o.capaT > 0) continue; const d = dist2(b, o); if (d < td) { td = d; t = o; } }
+    if (t) { goalTo(ai, t.pos.x, t.pos.z, t.pos.y, 'move', null, 2); ai.sprint = true; if (td < TAG_R + 0.3) { b.yaw = Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z); passPotato(b); } if (td > 10 && Math.random() < 0.1) botUse(b, 'turbo') || botUse(b, 'botas'); }
+    return;
+  }
+  let h = null, hd = 16;
+  for (const o of everyone) { if (o === b || !o.alive || !o.hot) continue; const d = dist2(b, o); if (d < hd) { hd = d; h = o; } }
+  if (h) { const dx = b.pos.x - h.pos.x, dz = b.pos.z - h.pos.z, d = Math.hypot(dx, dz) || 1; goalTo(ai, b.pos.x + (dx / d) * 18, b.pos.z + (dz / d) * 18, undefined, 'move', null, 2); ai.sprint = true; return; }
+  if (!ai.goal || ai.arrived || time > ai.goalExp) { const q = cityStreet(); goalTo(ai, q.x, q.z, undefined, 'move', null, 10); ai.sprint = false; }
+}
+
+/* ---------- Atrapá la Bandera: rojos contra azules en la ciudad ---------- */
+function flagMesh(team) {
+  const g = new THREE.Group(), col = TEAM_HEX[team];
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 0.6, roughness: 0.3 })); pole.position.y = 1.3; g.add(pole);
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.04), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, side: THREE.DoubleSide })); cloth.position.set(0.6, 2.2, 0); g.add(cloth);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.08, 6, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  g.userData.cloth = cloth; g.userData.ring = ring;
+  return g;
+}
+function setupBandera() {
+  flag = { t: 300, score: [0, 0], f: [], picks: 0, drops: 0, maxD: 0, zoneR: 34 };
+  const all = everyone.filter(real).sort(() => Math.random() - 0.5);
+  all.forEach((c, i) => {
+    c.team = i % 2; c.score = 0; c.flagRole = ['att', 'def', 'att', 'mid', 'att', 'att', 'def'][i % 7];
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(TEAM_HEX[c.team]).multiplyScalar(1.6), toneMapped: false }));
+    m.rotation.x = Math.PI / 2; m.position.y = 0.07; c.h.root.add(m); c.teamRing = m;
+  });
+  for (const team of [0, 1]) {
+    const x = (team ? 1 : -1) * CITY.P * 1.5, z = CITY.P * 0.5, y = groundAt(x, z, 10);
+    const mesh = flagMesh(team); mesh.position.set(x, y, z); world.add(mesh);
+    const base = flagMesh(team); base.userData.cloth.visible = false; base.children[0].visible = false; base.position.set(x, y, z); world.add(base);
+    const zone = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshBasicMaterial({ color: TEAM_HEX[team], transparent: true, opacity: 0.16, depthWrite: false })); zone.rotation.x = -Math.PI / 2; zone.position.set(x, y + 0.08, z); world.add(zone);
+    flag.f[team] = { team, home: V3(x, y, z), pos: V3(x, y, z), carrier: null, dropped: false, dropT: 0, mesh };
+  }
+  for (const c of all) { const H = flag.f[c.team].home; placeOnGround(c, H.x + (c.team ? 1 : -1) * rand(4, 18), H.z + rand(-CITY.P, CITY.P)); c.yaw = c.team ? -Math.PI / 2 : Math.PI / 2; c.protT = 4; }
+  for (let i = 0; i < 140; i++) { const q = pick(Math.random() < 0.5 ? hideSpots : bushSpots); if (q) coinF.add(q.x + rand(-1, 1), q.y, q.z + rand(-1, 1), 1); }
+  placeSpecials();
+  yaw = player.yaw; pitch = -0.15; camDist = 4.2; bigMap = false; $('mapbox').classList.remove('big');
+  banner('Atrapá la Bandera', 4.5, '', `Sos del equipo ${TEAM_N[player.team]}: traé la bandera rival a la zona de tu color. Gana el primero en llegar a 3`);
+  feed('Al agarrar la bandera tenés 4 s de turbo y nadie te la puede sacar', true);
+  feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · tocá al que lleva tu bandera para que la suelte`, true, true);
+}
+function dropFlag(F, by) {
+  const c = F.carrier; if (!c) return;
+  flag.drops++; F.carrier = null; F.dropped = true; F.dropT = 15; F.pos.set(c.pos.x, groundAt(c.pos.x, c.pos.z, c.pos.y + 1), c.pos.z); c.carry = null; c.protT = Math.max(c.protT, 2);
+  if (c.isPlayer) banner('¡Soltaste la bandera!', 1.4);
+  if (by && by.isPlayer) { stats.tags++; ecoGain(15); banner(`¡Le sacaste la bandera a ${esc(dispName(c))}!`, 1.4); }
+  feed(`${dispName(by || c)} hizo soltar la bandera ${TEAM_N[F.team].toLowerCase()}`);
+}
+function flagHome(F) { F.carrier = null; F.dropped = false; F.pos.copy(F.home); }
+function touchFlag(c) {
+  if (c.tagCd > 0 || c.frozenT > 0) return false;
+  c.swingT = c.swingDur = 0.3; c.tagCd = 0.6;
+  const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+  let best = null, bd = TAG_R + 0.4 + abilV(c, 'atrapar');
+  for (const t of everyone) {
+    if (t === c || !t.alive || !real(t) || t.team === c.team || t.escT > 0 || t.protT > 0 || (!c.isPlayer && t.capaT > 0)) continue;
+    const dx = t.pos.x - c.pos.x, dz = t.pos.z - c.pos.z, d = Math.hypot(dx, dz);
+    if (d > bd || Math.abs(t.pos.y - c.pos.y) > 2.2 || ((dx * fx + dz * fz) / (d || 1) < 0.1 && d > 1.3)) continue;
+    bd = d; best = t;
+  }
+  if (!best) return false;
+  if (best.carry) { dropFlag(best.carry, c); return true; }
+  knock(best, V3(best.pos.x - c.pos.x, 0, best.pos.z - c.pos.z).normalize(), 10, 3);
+  return true;
+}
+function updateBandera(dt) {
+  flag.t -= dt;
+  for (const F of flag.f) {
+    const own = F.team;
+    if (F.carrier) { const c = F.carrier; if (!c.alive) { dropFlag(F, null); continue; } F.pos.set(c.pos.x, c.pos.y + 0.3, c.pos.z); }
+    else if (F.dropped) { F.dropT -= dt; if (F.dropT <= 0) { flagHome(F); feed(`La bandera ${TEAM_N[own].toLowerCase()} volvió a su base`); } }
+    F.mesh.position.copy(F.pos); F.mesh.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
+    F.mesh.userData.ring.visible = !F.carrier;
+    if (F.carrier || matchOver) continue;
+    for (const c of everyone) {
+      if (!c.alive || !real(c) || c.team === undefined || c.frozenT > 0) continue;
+      const d = Math.hypot(c.pos.x - F.pos.x, c.pos.z - F.pos.z); if (d > 1.8 || Math.abs(c.pos.y - F.pos.y) > 2.5) continue;
+      if (c.team !== own && !c.carry && c.protT <= 0) { F.carrier = c; F.dropped = false; c.carry = F; c.protT = 4; c.turboT = Math.max(c.turboT, 4); flag.picks++; if (c.isPlayer) banner('¡Tenés la bandera!', 1.6, 'rqb', 'Llevala hasta la zona de tu color'); feed(`${dispName(c)} agarró la bandera ${TEAM_N[own].toLowerCase()}`); break; }
+      if (c.team === own && F.dropped) { flagHome(F); if (c.isPlayer) { banner('¡Recuperaste tu bandera!', 1.4); ecoGain(10); } break; }
+    }
+  }
+  /* captura: llegar a tu base con la bandera rival y la tuya en su lugar */
+  for (const F of flag.f) {
+    const c = F.carrier; if (!c || matchOver) continue;
+    const mine = flag.f[c.team];
+    flag.maxD = Math.max(flag.maxD, Math.hypot(c.pos.x - F.home.x, c.pos.z - F.home.z));
+    if (Math.hypot(c.pos.x - mine.home.x, c.pos.z - mine.home.z) < flag.zoneR) {
+      flag.score[c.team]++; c.score = (c.score || 0) + 1; c.carry = null; flagHome(F);
+      GX.fx.sparks(V3(mine.home.x, mine.home.y + 2, mine.home.z), 60, TEAM_HEX[c.team], 8, 0.15, 3, 1.2);
+      banner(`¡Punto para ${TEAM_N[c.team]}!`, 2.2, c.team === player.team ? 'rqb' : '', `${esc(dispName(c))} trajo la bandera · ${flag.score[0]} a ${flag.score[1]}`);
+      if (c.isPlayer) { stats.outs++; ecoGain(40); }
+    }
+  }
+  if (!matchOver && (flag.score[0] >= 3 || flag.score[1] >= 3 || flag.t <= 0)) {
+    matchOver = true; endTimer = 2.5;
+    const win = flag.score[0] === flag.score[1] ? -1 : flag.score[0] > flag.score[1] ? 0 : 1;
+    result = { win, score: flag.score.slice() };
+    banner(win < 0 ? '¡Empate!' : `¡Ganó el equipo ${TEAM_N[win]}!`, 3, win === player.team ? 'rqb' : '');
+  }
+}
+function thinkBandera(b) {
+  const ai = b.ai; grabNear(b);
+  const mine = flag.f[b.team], theirs = flag.f[1 - b.team];
+  const face = (t) => { b.yaw = Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z); };
+  if (b.carry) { goalTo(ai, mine.home.x, mine.home.z, mine.home.y, 'move', null, 3); ai.sprint = true; if (Math.random() < 0.06) botUse(b, 'turbo') || botUse(b, 'botas') || botUse(b, 'humo'); return; }
+  /* si alguien lleva nuestra bandera, a buscarlo */
+  const thief = mine.carrier;
+  const thiefNear = thief && (b.flagRole === 'def' ? Math.hypot(thief.pos.x - mine.home.x, thief.pos.z - mine.home.z) < 30 : b.flagRole === 'mid' ? dist2(b, thief) < 12 : false);
+  if (thiefNear) {
+    goalTo(ai, thief.pos.x, thief.pos.z, thief.pos.y, 'move', null, 2); ai.sprint = true;
+    if (dist2(b, thief) < TAG_R + 0.3) { face(thief); touchFlag(b); }
+    else if (dist2(b, thief) < 18 && Math.random() < 0.08 && los(b, thief)) { b._gT = thief; face(thief); botUse(b, 'hielo') || botUse(b, 'vallas'); }
+    return;
+  }
+  if (mine.dropped) { goalTo(ai, mine.pos.x, mine.pos.z, mine.pos.y, 'move', null, 3); ai.sprint = true; return; }
+  if (b.flagRole === 'def') {
+    const H = mine.home;
+    let foe = null, fd = 22;
+    for (const o of everyone) { if (!o.alive || !real(o) || o.team === b.team || o.capaT > 0) continue; const d = Math.hypot(o.pos.x - H.x, o.pos.z - H.z); if (d < fd) { fd = d; foe = o; } }
+    if (foe) { goalTo(ai, foe.pos.x, foe.pos.z, foe.pos.y, 'move', null, 2); ai.sprint = true; if (dist2(b, foe) < TAG_R + 0.3) { face(foe); touchFlag(b); } return; }
+    if (!ai.goal || ai.arrived || time > ai.goalExp) { goalTo(ai, H.x + rand(-7, 7), H.z + rand(-7, 7), H.y, 'move', null, 6); ai.sprint = false; }
+    return;
+  }
+  if (b.flagRole === 'mid' && theirs.carrier && theirs.carrier !== b) {
+    const C = theirs.carrier; let foe = null, fd = 12;
+    for (const o of everyone) { if (!o.alive || !real(o) || o.team === b.team || o.carry) continue; const d = Math.hypot(o.pos.x - C.pos.x, o.pos.z - C.pos.z); if (d < fd) { fd = d; foe = o; } }
+    if (foe) { goalTo(ai, foe.pos.x, foe.pos.z, foe.pos.y, 'move', null, 2); ai.sprint = true; if (dist2(b, foe) < TAG_R && b.tagCd <= 0) { face(foe); b.tagCd = 0.8; b.swingT = b.swingDur = 0.3; knock(foe, V3(foe.pos.x - b.pos.x, 0, foe.pos.z - b.pos.z).normalize(), 12, 3); } return; }
+  }
+  /* ataque: ir a buscar la bandera rival (o escoltar al compañero que la lleva) */
+  const T = theirs.carrier && theirs.carrier !== b ? theirs.carrier.pos : theirs.pos;
+  goalTo(ai, T.x + rand(-1.5, 1.5), T.z + rand(-1.5, 1.5), T.y, 'move', null, 3); ai.sprint = true;
+}
+
+/* ---------- Lluvia de Estrellas: juntá las estrellas que caen ---------- */
+const STAR_G = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.18 : 0.42; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); })();
+function starMesh(big) {
+  const m = new THREE.Mesh(STAR_G, new THREE.MeshBasicMaterial({ color: big ? new THREE.Color(3, 2.2, 0.6) : new THREE.Color(2.4, 2.1, 0.9), toneMapped: false }));
+  m.scale.setScalar(big ? 2.4 : 1); return m;
+}
+function dropStar(x, z, big = false, fromSky = true) {
+  const y = groundAt(x, z, 80);
+  if (!isFinite(y) || y < WATER_Y) return null;
+  const S = { x, z, y, cy: fromSky ? y + 60 : y + 0.9, big, alive: true, mesh: starMesh(big), land: !fromSky, life: big ? 60 : 50 };
+  S.mesh.position.set(x, S.cy, z); world.add(S.mesh); stars.list.push(S);
+  return S;
+}
+function setupEstrellas() {
+  stars = { t: 240, list: [], next: 0.5, bigT: 30, area: null };
+  for (const c of everyone) { const P = pick(POIS.filter((q) => !q.island)); const q = randomLand(P.x, P.z, (P.r || 20) + 20); placeOnGround(c, q.x, q.z); c.yaw = rand(0, 6.28); c.score = 0; }
+  for (let i = 0; i < 160; i++) { const c = pick(everyone); dropStar(c.pos.x + rand(-40, 40), c.pos.z + rand(-40, 40), false, false); }
+  placeSpecials();
+  yaw = player.yaw; pitch = -0.15; camDist = 4.2; bigMap = false; $('mapbox').classList.remove('big');
+  banner('Lluvia de Estrellas', 4, '', 'Juntá las estrellas que caen del cielo. Si te empujan, se te caen algunas');
+  feed('Cada 30 s cae una Estrella Gigante que vale 10', true);
+}
+function shakeStars(t, by) {
+  if (!t.score || t.escT > 0 || (t.starCd || 0) > time) return;
+  const n = Math.max(1, Math.floor(t.score / 3)); t.score -= n; t.starCd = time + 2;
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = rand(1.5, 4); dropStar(t.pos.x + Math.cos(a) * r, t.pos.z + Math.sin(a) * r, false, false); }
+  if (t.isPlayer) banner(`¡Se te cayeron ${n} estrellas!`, 1.2);
+  if (by && by.isPlayer) stats.tags++;
+}
+function shoveStars(c) {
+  if (c.tagCd > 0 || c.frozenT > 0) return false;
+  c.swingT = c.swingDur = 0.3; c.tagCd = 0.7;
+  const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+  let best = null, bd = 2.8 + abilV(c, 'atrapar');
+  for (const t of everyone) {
+    if (t === c || !t.alive || !real(t) || t.escT > 0 || (!c.isPlayer && t.capaT > 0)) continue;
+    const dx = t.pos.x - c.pos.x, dz = t.pos.z - c.pos.z, d = Math.hypot(dx, dz);
+    if (d > bd || Math.abs(t.pos.y - c.pos.y) > 2 || ((dx * fx + dz * fz) / (d || 1) < 0.2 && d > 1.2)) continue;
+    bd = d; best = t;
+  }
+  if (!best) return false;
+  knock(best, V3(best.pos.x - c.pos.x, 0, best.pos.z - c.pos.z).normalize(), 13, 4);
+  shakeStars(best, c);
+  return true;
+}
+function updateEstrellas(dt) {
+  stars.t -= dt; stars.next -= dt; stars.bigT -= dt;
+  if (stars.next <= 0 && stars.t > 5) { stars.next = 0.35; const c = pick(everyone.filter((q) => q.alive && real(q))); if (c) dropStar(c.pos.x + rand(-45, 45), c.pos.z + rand(-45, 45)); }
+  if (stars.bigT <= 0 && stars.t > 15) {
+    stars.bigT = 30; const P = pick(POIS.filter((q) => !q.island)); const q = randomLand(P.x, P.z, 10);
+    const S = dropStar(q.x, q.z, true); if (S) { banner('¡Cae una Estrella Gigante!', 2.2, 'rqb', `En ${P.n} · vale 10`); feed(`Estrella Gigante en <b>${esc(P.n)}</b>`, true, true); stars.bigS = S; }
+  }
+  for (let i = stars.list.length - 1; i >= 0; i--) {
+    const S = stars.list[i];
+    if (!S.land) { S.cy -= dt * 38; if (S.cy <= S.y + 0.9) { S.cy = S.y + 0.9; S.land = true; GX.fx.sparks(V3(S.x, S.y + 0.5, S.z), S.big ? 40 : 8, 0xfff2a6, S.big ? 6 : 2.5, 0.1, 2, 0.5); } else if (Math.random() < dt * 20) GX.fx.sparks(V3(S.x, S.cy + 0.6, S.z), 1, 0xfff2a6, 0.4, 0.12, 6, 0.4); }
+    S.life -= dt;
+    S.mesh.position.set(S.x, S.cy + (S.land ? Math.sin(time * 3 + i) * 0.15 : 0), S.z); S.mesh.rotation.y += dt * 2.5;
+    if (S.land) {
+      for (const c of everyone) {
+        if (!c.alive || !real(c) || c.state === 'blimp') continue;
+        const pr = (S.big ? 2.6 : 1.7) + (c.magT > 0 || c.vacT > 0 ? 8 : 0);
+        if (Math.hypot(c.pos.x - S.x, c.pos.z - S.z) < pr && Math.abs(c.pos.y - S.y) < 3) {
+          S.alive = false; c.score = (c.score || 0) + (S.big ? 10 : 1);
+          if (c.isPlayer) { ecoGain(S.big ? 10 : 1); sfxCoin(S.big); if (S.big) banner('¡Estrella Gigante! +10', 1.6, 'rqb'); }
+          else if (S.big) feed(`${dispName(c)} agarró la Estrella Gigante`);
+          break;
+        }
+      }
+    }
+    if (!S.alive || S.life <= 0) { world.remove(S.mesh); stars.list.splice(i, 1); if (stars.bigS === S) stars.bigS = null; }
+  }
+  if (stars.t <= 0 && !matchOver) { matchOver = true; endTimer = 1.5; result = { place: placeOf(player) }; banner('¡Tiempo!', 2); }
+}
+function thinkEstrellas(b) {
+  const ai = b.ai; grabNear(b);
+  const big = stars.bigS && stars.bigS.alive ? stars.bigS : null;
+  if (big && Math.hypot(big.x - b.pos.x, big.z - b.pos.z) < 160 * b.pers.greed) { goalTo(ai, big.x, big.z, big.y, 'move', null, 4); ai.sprint = true; if (Math.random() < 0.08) botUse(b, 'turbo') || botUse(b, 'patineta') || botUse(b, 'cohete'); return; }
+  let best = null, bd = 70;
+  for (const S of stars.list) { if (!S.alive) continue; const d = Math.hypot(S.x - b.pos.x, S.z - b.pos.z) + (S.land ? 0 : 12); if (d < bd) { bd = d; best = S; } }
+  if (best) { goalTo(ai, best.x, best.z, best.y, 'move', null, 4); ai.sprint = bd > 8; }
+  else if (!ai.goal || ai.arrived || time > ai.goalExp) { const P = pick(POIS.filter((q) => !q.island)); goalTo(ai, P.x, P.z, undefined, 'move', null, 20); }
+  /* empujar al que tiene muchas estrellas */
+  for (const o of everyone) { if (o === b || !o.alive || !real(o) || o.capaT > 0 || (o.score || 0) < 4) continue; if (dist2(b, o) < 2.6 && Math.random() < 0.35 * (0.4 + b.pers.tag)) { b.yaw = Math.atan2(o.pos.x - b.pos.x, o.pos.z - b.pos.z); shoveStars(b); break; } }
+}
+
 /* ---------- construcción ---------- */
 function placeBuild(c, type) {
   let mi = c.buildMat;
@@ -2686,6 +2980,7 @@ function speedOf(c, sprint) {
   if (c.turboT > 0) sp *= bot ? 1.25 : 1.55;
   sp *= gadgetSpeed(c) * (c.abil && c.abil.k === 'velocidad' ? 1 + c.abil.v : 1);
   if (mode === 'esc' && c.role === 'seeker' && !bot) sp *= 1.06;
+  if (c.carry) sp *= 1.12; /* el que lleva la bandera corre un poco más */
   if (bot) sp = Math.min(sp, 10.4); /* nunca más rápido que tu carrera */
   if (c.disg) sp = Math.min(sp, 2.6);
   if (c.inWater) sp *= 0.6;
@@ -2728,6 +3023,9 @@ function updatePlayer(dt) {
     else if (mode === 'esc' && p.role === 'hider' && p.sel === -1) handDisguise(p);
     else if (mode === 'corona') shove(p);
     else if (mode === 'congelados') touchFreeze(p);
+    else if (mode === 'papa') passPotato(p);
+    else if (mode === 'bandera') touchFlag(p);
+    else if (mode === 'estrellas') shoveStars(p);
     else if (!tryTag(p) && MODES[mode].build && !p.swimming) harvest(p);
   } else if (mouseDown && p.sel === -1 && MODES[mode].build && p.swingT <= 0 && !p.swimming && !tagTarget(p)) harvest(p);
   ecoE = Math.min(100, ecoE + dt * 0.5);
@@ -3073,6 +3371,9 @@ function think(b) {
   else if (mode === 'lava') thinkLava(b);
   else if (mode === 'corona') thinkCorona(b);
   else if (mode === 'congelados') thinkCongelados(b);
+  else if (mode === 'papa') thinkPapa(b);
+  else if (mode === 'bandera') thinkBandera(b);
+  else if (mode === 'estrellas') thinkEstrellas(b);
 }
 function botUpdate(b, dt) {
   const ai = b.ai;
@@ -3270,7 +3571,7 @@ function updateDmgNumbers(dt) {
 function standings() {
   const list = everyone.filter((c) => real(c));
   if (mode === 'carrera') list.sort((a, b) => (a.finishT && b.finishT ? a.finishT - b.finishT : a.finishT ? -1 : b.finishT ? 1 : b.ring - a.ring || ringDist(a) - ringDist(b)));
-  else if (mode === 'tesoro' || mode === 'corona' || mode === 'congelados') list.sort((a, b) => b.score - a.score);
+  else if (mode === 'tesoro' || mode === 'corona' || mode === 'congelados' || mode === 'estrellas' || mode === 'bandera') list.sort((a, b) => (b.score || 0) - (a.score || 0));
   else if (mode === 'esc') list.sort((a, b) => b.score - a.score);
   return list;
 }
@@ -3292,6 +3593,9 @@ function updateHUD(dt) {
   else if (mode === 'tesoro') v = `oro|${p.score}`;
   else if (mode === 'corona') v = `cor|${p.score}|${p.inZone ? 1 : 0}`;
   else if (mode === 'congelados') v = `cg|${p.team}|${p.iced ? 1 : 0}|${p.score}`;
+  else if (mode === 'papa') v = `pp|${p.hot ? 1 : 0}`;
+  else if (mode === 'bandera') v = `bd|${p.team}|${p.carry ? 1 : 0}`;
+  else if (mode === 'estrellas') v = `st|${p.score}`;
   else v = `aro|${p.ring}|${race ? race.rings.length : 0}|${p.finishT ? 1 : 0}`;
   if (v !== lastVitals) {
     lastVitals = v;
@@ -3301,6 +3605,9 @@ function updateHUD(dt) {
     else if (mode === 'lava') el.innerHTML = `<div class="vlab">ALTURA SOBRE LA LAVA</div><div class="big">${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) + ' m' : '—'}</div>`;
     else if (mode === 'tesoro') el.innerHTML = `<div class="vlab">TUS MONEDAS</div><div class="big gold">${p.score}</div>`;
     else if (mode === 'corona') el.innerHTML = `<div class="vlab">PUNTOS DE CORONA</div><div class="big gold">${p.score}</div><div class="vsub">${p.inZone ? '👑 ¡Estás adentro! Sumás 1 por segundo' : 'Andá al círculo dorado (mirá el mapa)'}</div>`;
+    else if (mode === 'papa') el.innerHTML = p.hot ? '<div class="role seeker">🔥 ¡TENÉS LA PAPA!</div><div class="vsub">Tocá a alguien con clic para pasársela</div>' : '<div class="role hider">SIN PAPA</div><div class="vsub">Alejate de los que tienen la papa</div>';
+    else if (mode === 'bandera') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.carry ? '🚩 ¡Llevás la bandera! Volvé a tu base' : 'Traé la bandera rival a tu base · clic: tocar'}</div>`;
+    else if (mode === 'estrellas') el.innerHTML = `<div class="vlab">TUS ESTRELLAS</div><div class="big gold">★ ${p.score || 0}</div>`;
     else if (mode === 'congelados') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.iced ? '🧊 Estás congelado: esperá que te salven' : `Clic: congelar rivales · salvar compañeros · congelaste ${p.score}`}</div>`;
     else el.innerHTML = `<div class="vlab">AROS</div><div class="big">${p.finishT ? '¡Llegaste!' : `${p.ring} / ${race.rings.length}`}</div>`;
   }
@@ -3342,12 +3649,15 @@ function updateHUD(dt) {
     else if (mode === 'esc') { const hid = everyone.filter((c) => c.alive && real(c) && c.role === 'hider').length; a = `Escondidos ${hid}`; b2 = `Buscan ${everyone.filter((c) => real(c) && c.role === 'seeker').length}`; line = hs.phase === 'hide' ? `Los buscadores salen en ${fmtTime(hs.t)}` : `Tiempo para encontrar · ${fmtTime(hs.t)}`; }
     else if (mode === 'carrera') { a = race.phase === 'count' ? 'Largada' : `Puesto ${placeOf(p)}º`; b2 = `${race.finished} llegaron`; line = race.phase === 'count' ? `Largamos en ${Math.ceil(race.t)}` : `Tiempo ${fmtTime(time - race.t0)} · límite ${fmtTime(race.limit - (time - race.t0))}`; }
     else if (mode === 'corona') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} pts`; line = `Quedan ${fmtTime(corona.t)} · la corona se mueve en ${Math.max(0, Math.ceil(corona.move))} s`; }
+    else if (mode === 'papa') { a = `Vivos ${aliveCount()}`; b2 = `Ronda ${papa.round}`; line = `La papa se quema en ${Math.max(0, Math.ceil(papa.t))} s`; }
+    else if (mode === 'bandera') { a = `Rojo ${flag.score[0]}`; b2 = `Azul ${flag.score[1]}`; line = `Quedan ${fmtTime(flag.t)} · primero a 3 · ${flag.f[p.team].carrier ? '¡Se llevan tu bandera!' : flag.f[1 - p.team].carrier ? `Bandera rival: la lleva ${flag.f[1 - p.team].carrier.isPlayer ? 'vos' : esc(flag.f[1 - p.team].carrier.name)}` : 'Banderas en su lugar'}`; }
+    else if (mode === 'estrellas') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score || 0} ★`; line = `Quedan ${fmtTime(stars.t)} · Estrella Gigante en ${Math.max(0, Math.ceil(stars.bigT))} s`; }
     else if (mode === 'congelados') { a = `Rojo ${cong.left[0]}`; b2 = `Azul ${cong.left[1]}`; line = `Quedan ${fmtTime(cong.t)} · libres: rojos ${cong.left[0]} / azules ${cong.left[1]}`; }
     else if (mode === 'tesoro') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} monedas`; line = `Quedan ${fmtTime(tesoro.t)}${tesoro.gran && tesoro.gran.alive ? ' · ¡Gran Tesoro en el mapa!' : ` · Gran Tesoro en ${fmtTime(tesoro.next)}`}`; }
     else { a = `Vivos ${aliveCount()}`; b2 = `Lava ${Math.max(0, lavaY).toFixed(0)} m`; line = lava.phase === 'count' ? `La lava empieza a subir en ${fmtTime(lava.t)}` : lava.phase === 'rise' ? `La lava no para de subir · quedan ${aliveCount()}` : `La lava sube · ${fmtTime(lava.t)} para el final`; }
     $('alive').textContent = a; $('kills').textContent = b2; $('stormTxt').textContent = line;
     $('stormTxt').className = mode === 'br' ? '' : mode === 'lava' ? 'lv' : mode === 'esc' ? 'es' : 'ot';
-    if (mode === 'carrera' || mode === 'tesoro' || mode === 'esc' || mode === 'corona' || mode === 'congelados') {
+    if (mode === 'carrera' || mode === 'tesoro' || mode === 'esc' || mode === 'corona' || mode === 'congelados' || mode === 'estrellas') {
       const st = standings().slice(0, 5);
       const html = st.map((c, i) => `<div class="${c.isPlayer ? 'me' : ''}"><b>${i + 1}</b><span>${esc(c.isPlayer ? 'Vos' : c.name)}</span><i>${mode === 'carrera' ? (c.finishT ? fmtTime(c.finishT) : c.ring + ' aros') : mode === 'esc' ? c.score + ' atrap.' : c.score}</i></div>`).join('') + (st.includes(p) ? '' : `<div class="me"><b>${placeOf(p)}</b><span>Vos</span><i>${mode === 'carrera' ? p.ring + ' aros' : p.score}</i></div>`);
       if (html !== lastBoard) { $('board').innerHTML = `<div class="bt">${mode === 'esc' ? 'Mejores buscadores' : mode === 'congelados' ? 'Más congelados' : 'Posiciones'}</div>` + html; lastBoard = html; }
@@ -3426,6 +3736,9 @@ function drawMap() {
   if (mode === 'tesoro' && tesoro && tesoro.hints && !tesoro.dug && player) { const h = tesoro.hints[Math.min(3, player.clue || 0)]; x.setLineDash([6, 5]); x.beginPath(); x.arc(w2m(h.x), w2m(h.z), Math.max(6, h.r * MW / WORLD), 0, Math.PI * 2); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.stroke(); x.setLineDash([]); }
   if (mode === 'tesoro' && tesoro && tesoro.gran && tesoro.gran.alive) { const r = 9 + Math.sin(time * 6) * 2; dot(x, tesoro.gran.x, tesoro.gran.z, r, '#ffd23f', '#fff'); }
   if (mode === 'corona' && corona && corona.zone) { const Z = corona.zone; x.save(); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.fillStyle = 'rgba(255,210,63,.25)'; x.beginPath(); x.arc(w2m(Z.x), w2m(Z.z), Math.max(7, corona.R * MW / WORLD), 0, 6.283); x.fill(); x.stroke(); x.restore(); }
+  if (mode === 'bandera' && flag) for (const F of flag.f) { dot(x, F.home.x, F.home.z, 6, TEAM_CSS[F.team], '#fff'); if (F.carrier || F.dropped) dot(x, F.pos.x, F.pos.z, 8 + Math.sin(time * 8) * 2, TEAM_CSS[F.team], '#ffd23f'); }
+  if (mode === 'estrellas' && stars && stars.bigS && stars.bigS.alive) dot(x, stars.bigS.x, stars.bigS.z, 9 + Math.sin(time * 6) * 2, '#ffd23f', '#fff');
+  if (mode === 'papa' && papa) for (const c of everyone) if (c.hot && c.alive && !c.isPlayer) dot(x, c.pos.x, c.pos.z, 4, '#ff7a20', '#ff7a20');
   x.fillStyle = '#3aa0ff'; x.strokeStyle = '#fff'; x.lineWidth = 2;
   for (const ch of chests) if (ch.kind === 'supply' && !ch.open) { x.fillRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); x.strokeRect(w2m(ch.x) - 5, w2m(ch.z) - 5, 10, 10); }
   for (const ch of chests) if (ch.tier >= 5 && !ch.open) { const mx = w2m(ch.x), mz = w2m(ch.z), r = ch.tier === 6 ? 9 : 7; x.save(); x.translate(mx, mz); x.rotate(Math.PI / 4); x.fillStyle = ch.tier === 6 ? `hsl(${(rainbowT * 80) % 360},95%,62%)` : '#ff2b4e'; x.fillRect(-r / 2, -r / 2, r, r); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(-r / 2, -r / 2, r, r); x.restore(); }
@@ -3929,11 +4242,11 @@ function startMatch(m = mode) {
   stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [] };
   ecoE = 0; endTimer = -1; result = null; matchOver = false; landedAnnounced = false; aliveAnnounced = {}; spectating = null;
   clearLavaExtras(); clearGadgetProps();
-  storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; corona = null; cong = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
+  storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; corona = null; cong = null; papa = null; flag = null; stars = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
   blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0);
   player = makeChar({ name: 'Vos', isPlayer: true, avatar: SHOP.equipped() });
   for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
-  ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava, corona: setupCorona, congelados: setupCongelados })[m]();
+  ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava, corona: setupCorona, congelados: setupCongelados, papa: setupPapa, bandera: setupBandera, estrellas: setupEstrellas })[m]();
   GX.setGrade(m); document.body.dataset.mode = m;
   if (TOUCH) { touchReset(); $('touch').hidden = false; }
   state = 'playing'; paused = false;
@@ -3956,6 +4269,9 @@ function reward() {
   else if (mode === 'carrera') { const pl = r.place || placeOf(p); base = pl === 1 ? 400 : pl <= 3 ? 300 : pl <= 10 ? 180 : p.finishT ? 120 : 60 + p.ring * 2; why = p.finishT ? `Llegaste ${pl}º` : `Puesto ${pl}º`; }
   else if (mode === 'tesoro') { const pl = r.place || placeOf(p); base = (pl === 1 ? 350 : pl <= 3 ? 250 : pl <= 10 ? 150 : 70); why = `Puesto ${pl}º`; }
   else if (mode === 'corona') { const pl = r.place || placeOf(p); base = (pl === 1 ? 380 : pl <= 3 ? 260 : pl <= 10 ? 160 : 70) + Math.min(80, p.score); why = `Puesto ${pl}º`; }
+  else if (mode === 'papa') { const pl = p.alive ? 1 : p.place || 99; base = pl === 1 ? 400 : pl <= 5 ? 240 : pl <= 10 ? 160 : pl <= 25 ? 100 : 50; base += stats.tags * 5; why = p.alive ? 'Último en pie' : `Puesto #${pl}`; }
+  else if (mode === 'bandera') { const w = r.win === p.team, dr = r.win === -1; base = (w ? 320 : dr ? 180 : 110) + stats.tags * 12 + stats.outs * 40; why = w ? 'Ganó tu equipo' : dr ? 'Empate' : 'Perdió tu equipo'; }
+  else if (mode === 'estrellas') { const pl = r.place || placeOf(p); base = (pl === 1 ? 380 : pl <= 3 ? 260 : pl <= 10 ? 160 : 70) + Math.min(80, p.score); why = `Puesto ${pl}º`; }
   else if (mode === 'congelados') { const w = r.win === p.team, dr = r.win === -1; base = (w ? 320 : dr ? 180 : 110) + stats.tags * 12 + stats.outs * 15; why = w ? 'Ganó tu equipo' : dr ? 'Empate' : 'Perdió tu equipo'; }
   else { const pl = p.alive ? 1 : p.place || 99; base = p.alive ? 380 : pl <= 5 ? 220 : pl <= 10 ? 150 : pl <= 25 ? 90 : 50; why = p.alive ? 'Sobreviviste' : `Puesto #${pl}`; }
   /* economía más dura: las skins cuestan más y se gana menos por partida */
@@ -3973,10 +4289,13 @@ function showEnd() {
   else if (mode === 'carrera') { title = p.finishT ? `¡Llegaste ${p.place}º!` : `Puesto ${r.place}º`; sub = p.finishT ? `Tu tiempo: ${fmtTime(p.finishT)}.${race.newRecord ? ' ¡Nuevo récord! La próxima corrés contra este fantasma.' : ''}` : `Pasaste ${p.ring - 1} de ${race.rings.length - 1} aros.`; }
   else if (mode === 'tesoro') { title = r.place === 1 ? '¡El mayor tesoro es tuyo!' : `Puesto ${r.place}º`; sub = `Juntaste ${p.score} monedas.`; }
   else if (mode === 'corona') { title = r.place === 1 ? '¡La corona es tuya!' : `Puesto ${r.place}º`; sub = `Estuviste ${p.score} segundos adentro del círculo.`; }
+  else if (mode === 'papa') { title = p.alive ? '¡Ganaste la Papa Caliente!' : `Te quemaste con la papa · puesto #${p.place}`; sub = p.alive ? 'Fuiste el último sin papa.' : `Aguantaste ${papa ? papa.round : 0} rondas.`; }
+  else if (mode === 'bandera') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Resultado: ${r.score[0]} a ${r.score[1]}. Trajiste ${stats.outs} bandera${stats.outs === 1 ? '' : 's'} y frenaste a ${stats.tags}.`; }
+  else if (mode === 'estrellas') { title = r.place === 1 ? '¡Juntaste más estrellas que nadie!' : `Puesto ${r.place}º`; sub = `Terminaste con ${p.score} estrellas.`; }
   else if (mode === 'congelados') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Congelaste a ${stats.tags} y salvaste a ${stats.outs}. Quedaron libres ${r.left[0]} rojos y ${r.left[1]} azules.`; }
   else { title = p.alive ? '¡Sobreviviste a la lava!' : `Te alcanzó la lava · puesto #${p.place}`; sub = p.alive ? (r.survivors > 1 ? `Junto con ${r.survivors - 1} más.` : 'Fuiste el último en pie.') : 'La próxima, buscá altura antes.'; }
   const R = reward(); SHOP.addCoins(R.total);
-  { const place = mode === 'esc' ? (p.role === 'hider' ? 1 : 50) : mode === 'congelados' ? (r.win === p.team ? 1 : 50) : mode === 'br' ? (p.alive ? 1 : r.place) : mode === 'lava' ? (p.alive ? 1 : p.place) : r.place || placeOf(p);
+  { const place = mode === 'esc' ? (p.role === 'hider' ? 1 : 50) : mode === 'congelados' || mode === 'bandera' ? (r.win === p.team ? 1 : 50) : mode === 'br' || mode === 'lava' || mode === 'papa' ? (p.alive ? 1 : p.place || r.place) : r.place || placeOf(p);
     R.missions = SHOP.missionProgress({ mode, chests: stats.chests, gadgets: stats.gadgets, coins: stats.coins, tags: stats.tags + (mode === 'esc' ? p.score : 0), builds: stats.builds, place, win: place === 1 }); }
   $('endT').textContent = title; $('endS').innerHTML = sub;
   const tiles = mode === 'br' ? [['Luz robada', stats.tags], ['Apagaste', stats.outs], ['Cofres', stats.chests], ['Tiempo', fmtTime(time)]]
@@ -3984,6 +4303,9 @@ function showEnd() {
     : mode === 'carrera' ? [['Aros', p.ring - 1], ['Puesto', r.place || p.place], ['Objetos', stats.gadgets], ['Tiempo', p.finishT ? fmtTime(p.finishT) : '—']]
     : mode === 'tesoro' ? [['Monedas', p.score], ['Puesto', r.place], ['Cofres', stats.chests], ['Objetos', stats.gadgets]]
     : mode === 'corona' ? [['Puntos', p.score], ['Puesto', r.place], ['Empujones', stats.tags], ['Objetos', stats.gadgets]]
+    : mode === 'papa' ? [['Puesto', p.alive ? 1 : p.place], ['Rondas', papa ? papa.round : 0], ['Pasadas', stats.tags], ['Tiempo', fmtTime(time)]]
+    : mode === 'bandera' ? [['Equipo', TEAM_N[p.team]], ['Banderas', stats.outs], ['Frenaste', stats.tags], ['Resultado', `${r.score[0]}-${r.score[1]}`]]
+    : mode === 'estrellas' ? [['Estrellas', p.score], ['Puesto', r.place], ['Empujones', stats.tags], ['Objetos', stats.gadgets]]
     : mode === 'congelados' ? [['Equipo', TEAM_N[p.team]], ['Congelaste', stats.tags], ['Salvaste', stats.outs], ['Tiempo', fmtTime(time)]]
     : [['Altura', p.alive ? Math.round(p.pos.y - lavaY) + ' m' : '—'], ['Puesto', p.alive ? 1 : p.place], ['Objetos', stats.gadgets], ['Tiempo', fmtTime(time)]];
   $('endStats').innerHTML = tiles.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
@@ -4046,6 +4368,9 @@ const MODE_INFO = {
   tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Seguí el mapa: tres pistas llevan a una X donde se cava un cofre legendario. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
   corona: ['La Corona', 'Nuevo · quedate en el círculo', 'Un círculo dorado aparece en algún lugar de la isla y cada minuto se muda a un lugar cercano. Mientras estés adentro sumás un punto por segundo. Con clic empujás a los demás para sacarlos (sin lastimar a nadie). Gana el que más puntos tenga a los 4 minutos.'],
   congelados: ['Mancha Congelada', 'Nuevo · rojos contra azules', 'Dos equipos de 50 en la ciudad. Tocá a un rival para congelarlo y tocá a un compañero congelado para salvarlo. El rayo de hielo también congela. Gana el equipo que congela a todos los rivales, o el que tenga más gente libre a los 4 minutos.'],
+  papa: ['Papa Caliente', 'Nuevo · pasala antes de que se queme', 'En la ciudad hay papas calientes. Si tenés una, tocá a alguien con clic para pasársela. Cuando se termina la cuenta, el que todavía la tiene se quema y queda afuera (sin lastimarse). Cada ronda es más corta. Gana el último que queda.'],
+  bandera: ['Atrapá la Bandera', 'Nuevo · rojos contra azules', 'Dos equipos de 50 en la ciudad, cada uno con su bandera. Agarrá la bandera rival y llevala hasta la zona de tu color, alrededor de tu base. Si alguien te toca mientras la llevás, la soltás. Tocá al que lleva tu bandera para recuperarla. Gana el primer equipo que hace 3 puntos.'],
+  estrellas: ['Lluvia de Estrellas', 'Nuevo · juntá las que caen', 'Del cielo caen estrellas por toda la isla, y cada 30 segundos una Estrella Gigante que vale 10. Juntá todas las que puedas. Con clic empujás a los demás y se les caen algunas estrellas. Gana el que más tiene a los 4 minutos.'],
   lava: ['El Piso es Lava', 'Gana el último en pie', 'La lava sube desde el mar. Buscá los cerros, construí rampas, subite a las balsas de roca que flotan y agarrá lo que cae del cielo: jetpacks, burbujas, alas. La lava no para nunca: gana el último que queda vivo.'],
 };
 function renderMenu() {
@@ -4208,6 +4533,9 @@ function update(dt) {
   else if (mode === 'lava' && lava) updateLava(dt);
   else if (mode === 'corona' && corona) updateCorona(dt);
   else if (mode === 'congelados' && cong) updateCongelados(dt);
+  else if (mode === 'papa' && papa) updatePapa(dt);
+  else if (mode === 'bandera' && flag) updateBandera(dt);
+  else if (mode === 'estrellas' && stars) updateEstrellas(dt);
   updatePlayer(dt);
   for (const b of bots) if (b.alive) botUpdate(b, dt);
   for (const c of clones) if (c.alive) botUpdate(c, dt);
@@ -4405,7 +4733,7 @@ requestAnimationFrame(frame);
 window.__eco = {
   measure() { const I = GX.renderer.info; I.autoReset = false; I.reset(); window.__eco.frame(1 / 60); const r = { calls: I.render.calls, tris: I.render.triangles }; I.autoReset = true; return r; }, setLod: (v) => { GX.Q.lod = v; },
   get state() { return state; }, get touch() { return TOUCH; }, get touchMove() { return touchMove; }, get lobbyFriends() { return lobbyFriends; }, emote: (id) => startEmote(player, id), get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
-  get chests() { return chests; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
+  get chests() { return chests; }, get flag() { return flag; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
   get mode() { return mode; }, get hs() { return hs; }, get race() { return race; }, get lava() { return lava; }, get lavaY() { return lavaY; }, get rafts() { return rafts; }, get drops() { return drops; }, skyDrop, get tesoro() { return tesoro; },
   get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
   start: (m) => { startMatch(m || mode); fallbackLook = true; },

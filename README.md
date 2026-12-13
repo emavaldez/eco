@@ -15,6 +15,9 @@ Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias
 | **El Piso es Lava** | Isla | La lava no para de subir hasta que queda uno solo. Hay balsas de roca que flotan (y con el tiempo se hunden) y del cielo bajan balsas con globos y cajas con paracaídas. |
 | **La Corona** | Isla | Un círculo dorado que cada minuto se muda a un lugar cercano. Adentro sumás un punto por segundo; con clic empujás a los demás (sin lastimar). |
 | **Mancha Congelada** | Ciudad | Rojos contra azules. Tocá a un rival para congelarlo y a un compañero congelado para salvarlo. Gana el equipo que congela a todos, o el que tiene más gente libre a los 4 minutos. |
+| **Papa Caliente** | Ciudad | Hay papas calientes: tocá a alguien para pasársela. Cuando se termina la cuenta, el que la tiene se quema y queda afuera (sin lastimarse). Gana el último. |
+| **Atrapá la Bandera** | Ciudad | Rojos contra azules. Llevá la bandera rival hasta la zona de tu color; si te tocan mientras la llevás, la soltás. Gana el primero en hacer 3. |
+| **Lluvia de Estrellas** | Isla | Caen estrellas del cielo (y cada 30 s una gigante que vale 10). Con clic empujás y a los demás se les caen algunas. Gana el que más junta en 4 minutos. |
 
 ## Objetos (ninguno lastima a nadie)
 
@@ -52,7 +55,7 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 ## Archivos
 
 - `index.html`: pantallas (lobby, tienda, HUD, pausa, final) y estilos.
-- `main.js`: reglas de los 7 modos, IA de los Ecos, objetos, física, HUD y minimapa.
+- `main.js`: reglas de los 10 modos, IA de los Ecos, objetos, física, HUD y minimapa.
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).
 - `shop.js`: catálogo de avatares, monedero y compras.
