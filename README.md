@@ -21,11 +21,11 @@ Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias
 
 ## Objetos (ninguno lastima a nadie)
 
-Zapatillas Turbo · Resorte · Lanzagarfio · Radar · Señuelo · Capa de Invisibilidad · Disfraz de Objeto · Burbuja · Jetpack · Alas de Eco · Rayo de Hielo (congela 5 s) · Trampolín · Portales (dos tiros: naranja y azul, ida y vuelta) · Nube · Imán · Globos · Bomba de Humo · Miel · Cáscara de Banana · Soplador · Paraguas · Hongo Chiquito · Botas Saltarinas · Teletransporte · Escalera Plegable · Brújula · Patineta Flotante · Batería · Pared de Gelatina · Reloj de Arena · Lanzavallas (deja una valla que hay que saltar).
+Zapatillas Turbo · Resorte · Lanzagarfio · Radar · Señuelo · Capa de Invisibilidad · Disfraz de Objeto · Burbuja · Jetpack · Alas de Eco · Rayo de Hielo (congela 5 s) · Trampolín · Nube · Imán · Globos · Bomba de Humo · Miel · Cáscara de Banana · Soplador · Paraguas · Hongo Chiquito · Botas Saltarinas · Teletransporte · Escalera Plegable · Brújula · Patineta Flotante · Batería · Pared de Gelatina · Reloj de Arena · Lanzavallas (deja una valla que hay que saltar).
 
 Más: Charco de Jabón · Cohete de Bolsillo · Aspiradora · Pintura Camaleón · Máquina de Burbujas · Saltarín Pogo · Linterna Mágica · Silbato Mareador · Caja Sorpresa · Puente Arcoíris · Rebobinador · Pelota Saltarina.
 
-Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad, Remolino de Confeti) y **???** (Estrella Prisma, Hongo Gigante).
+Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad, Remolino de Confeti, Portales: dos tiros, naranja y azul, ida y vuelta) y **???** (Estrella Prisma, Hongo Gigante).
 
 **Misiones del día**: cada día hay 3 misiones nuevas (abrir cofres, usar objetos, jugar un modo…) que dan monedas.
 
