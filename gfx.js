@@ -10,6 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -350,11 +351,27 @@ function makeMaterials() {
   M.holo = S({ color: 0x3ff0e0, emissive: 0x18c0b2, emissiveIntensity: 1.1, transparent: true, opacity: 0.5, roughness: 0.3, depthWrite: false });
   M.cloak = S({ color: 0xbfe8ff, emissive: 0x2a6080, emissiveIntensity: 0.4, transparent: true, opacity: 0.16, roughness: 0.1, depthWrite: false });
   M.weapon = S({ vertexColors: true, roughness: 0.42, metalness: 0.55, envMapIntensity: 1.1 });
-  M.weapon.onBeforeCompile = (sh) => {
+  const glowCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <color_fragment>', 'vec3 wcol = vColor.rgb; float wgl = step(1.95, min(wcol.r, min(wcol.g, wcol.b))); vec3 wglow = wgl * (wcol - 2.0); diffuseColor.rgb *= mix(wcol, vec3(0.05), wgl);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wglow;');
   };
+  M.weapon.onBeforeCompile = (sh) => {
+    glowCompile(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vMk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMk = uv.x;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMk;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+if (vMk > 9.5) {
+  float mk = floor(vMk + 0.5);
+  if (mk < 10.5) { roughnessFactor = 0.88; metalnessFactor = 0.0; }
+  else if (mk < 11.5) { roughnessFactor = 0.3; metalnessFactor = 0.0; }
+  else if (mk < 12.5) { roughnessFactor = 0.1; metalnessFactor = 1.0; }
+  else if (mk < 13.5) { roughnessFactor = 0.34; metalnessFactor = 0.85; }
+  else if (mk < 14.5) { roughnessFactor = 0.03; metalnessFactor = 0.15; }
+  else { roughnessFactor = 0.42; metalnessFactor = 0.3; }
+}`);
+  };
+  M.weapon.customProgramCacheKey = () => 'weapon-mk';
   M.chests = [
     S({ map: T.planks.map, normalMap: T.planks.nmap, vertexColors: true, roughness: 0.65, metalness: 0.1, emissive: 0xffb330, emissiveIntensity: 0.1 }),
     S({ map: T.planks.map, normalMap: T.planks.nmap, vertexColors: true, roughness: 0.55, metalness: 0.25, emissive: 0x3f97f0, emissiveIntensity: 0.16 }),
@@ -364,7 +381,7 @@ function makeMaterials() {
     S({ map: T.metal.map, normalMap: T.metal.nmap, vertexColors: true, roughness: 0.3, metalness: 0.85, emissive: 0xff1a3c, emissiveIntensity: 0.12 }),
     S({ map: T.metal.map, normalMap: T.metal.nmap, vertexColors: true, roughness: 0.2, metalness: 0.9, emissive: 0xb060ff, emissiveIntensity: 0.12 }),
   ];
-  for (const m of [M.chests[5], M.chests[6]]) m.onBeforeCompile = M.weapon.onBeforeCompile;
+  for (const m of [M.chests[5], M.chests[6]]) m.onBeforeCompile = glowCompile;
   M.chest = M.chests[0];
   M.tiles = S({ map: T.tiles.map, normalMap: T.tiles.nmap, vertexColors: true, roughness: 0.78 });
   M.vereda = S({ map: T.vereda.map, normalMap: T.vereda.nmap, vertexColors: true, roughness: 0.86 });
@@ -2453,9 +2470,9 @@ function makeMannequin(pal, holo = false) {
   return { root, body, hips, spine, neck, shL, elL, shR, elR, thL, knL, thR, knR, gunMount, gun, tool, glider, gunKey: '' };
 }
 function setHeldMannequin(H, item) {
-  const key = item && item.kind === 'w' ? item.type + item.rar : '';
+  const key = item && item.kind === 'w' ? item.type + item.rar : isDevice(item) ? 'd:' + item.type : '';
   H.gun.visible = !!key; H.tool.visible = !item;
-  if (key && H.gunKey !== key) { H.gun.geometry = itemGeo(item); H.gunKey = key; }
+  if (key && H.gunKey !== key) { H.gun.geometry = isDevice(item) ? deviceGeo(item.type) : itemGeo(item); H.gunKey = key; }
 }
 /* pose procedural: caminar, correr, apuntar, picar, caer, planear, morir */
 function poseMannequin(H, s) {
@@ -2781,6 +2798,12 @@ const isMelee = (it) => !!(it && it.kind === 'w' && MELEE.has(it.type));
 export function setHeld(H, item, showTool = true) {
   if (!H.real) return setHeldMannequin(H, item);
   H.held = item; H.gun.visible = false;
+  if (isDevice(item)) {
+    const gk = 'd:' + item.type;
+    if (H.gunKey !== gk) { H.gun.geometry = deviceGeo(item.type); H.gunKey = gk; }
+    H.tool.visible = H.toolOn = false; H.toolKey = '';
+    return;
+  }
   const tk = item && item.kind === 'g' ? 'g:' + item.type : showTool ? 'p:' + (H.pick ? H.pick.id : '') : '';
   H.tool.visible = H.toolOn = !!tk;
   if (tk && H.toolKey !== tk) { H.tool.geometry = itemGeo(item && item.kind === 'g' ? item : { kind: 'p', pick: H.pick }); H.toolKey = tk; }
@@ -2863,7 +2886,7 @@ export function poseHumanoid(H, s) {
   else if (s.dead > 0) { H.body.rotation.x = -s.dead * 1.52; H.body.position.y = s.dead * 0.05; }
   const emo = s.emote && s.state === 'ground' && !s.swim && !(s.dead > 0) ? s.emote : null;
   if (emo) emoteBody(H.body, emo.id, emo.age);
-  const showGun = !!(H.held && H.held.kind === 'w' && !isMelee(H.held)) && s.state === 'ground' && !s.swim && !(s.dead > 0);
+  const showGun = !!(H.held && ((H.held.kind === 'w' && !isMelee(H.held)) || isDevice(H.held))) && s.state === 'ground' && !s.swim && !(s.dead > 0);
   if (!s.near) { H.gun.visible = false; H.tool.visible = false; return; }
   H.root.updateMatrixWorld(true);
   const b = H.bones, R = H.root, Bd = H.body;
@@ -2953,7 +2976,8 @@ export function poseHumanoid(H, s) {
 const geoCache = new Map();
 const RAR_HEX = [0xb4bac1, 0x55cc5f, 0x3f97f0, 0xbb66f5, 0xf9ab2a, 0x8fe3ff, 0xff2b4e, 0xff5cf0];
 /* distancia de la mano de apoyo sobre el arma (menos de 0.2 = se sostiene con una mano) */
-const HOLD = { pistol: 0.1, chispa: 0.1, rayos: 0.1, rayo: 0.1, smg: 0.38, sniper: 0.5, silenciado: 0.5, misil: 0.3, cohetes: 0.3, minigun: 0.18 + 0.12, ondas: 0.25, garfio: 0.24, granadas: 0.4, trabuco: 0.42 };
+const HOLD = { pistol: 0.1, chispa: 0.1, rayos: 0.1, rayo: 0.1, smg: 0.38, sniper: 0.5, silenciado: 0.5, misil: 0.3, cohetes: 0.3, minigun: 0.18 + 0.12, ondas: 0.25, garfio: 0.24, granadas: 0.4, trabuco: 0.42,
+  hielo: 0.2, vallas: 0.3, portal: 0.22, soplador: 0.44, burbujas: 0.1, aspiradora: 0.1, linterna: 0.1, teletransporte: 0.1 };
 const GLW = (hex, k = 2.2) => { const c = new THREE.Color(hex); return new THREE.Color(2 + c.r * k, 2 + c.g * k, 2 + c.b * k); };
 const RAINBOW = [0xff3b3b, 0xff9a1f, 0xffe23a, 0x3dff6e, 0x34c6ff, 0x7a5cff, 0xff4fd8];
 export function itemGeo(item) {
@@ -2970,6 +2994,7 @@ export function itemGeo(item) {
     else if (t === 'sniper') { C(0, 0.05, 0.62, 0.016, 0.78, met); B(0, 0.03, 0.06, 0.06, 0.1, 0.4, met); C(0, 0.14, 0.08, 0.03, 0.34, poly, 14); C(0, 0.14, 0.26, 0.038, 0.04, poly, 14); C(0, 0.14, -0.1, 0.035, 0.04, poly, 14); B(0, 0.0, -0.32, 0.055, 0.13, 0.32, poly); B(0, 0.0, 0.32, 0.06, 0.06, 0.3, poly); B(0, -0.08, -0.04, 0.04, 0.12, 0.05, poly, 0.3); B(0, 0.02, 0.06, 0.064, 0.025, 0.3, acc); }
     else if (t === 'pistol') { B(0, 0.04, 0.06, 0.035, 0.045, 0.2, met); B(0, 0.005, 0.04, 0.032, 0.03, 0.16, poly); B(0, -0.06, -0.01, 0.032, 0.11, 0.05, poly, 0.25); B(0, 0.04, 0.06, 0.037, 0.012, 0.1, acc); }
     else specialGeo(t, P, B, C);
+  } else if (isDevice(item)) { geoCache.set(key, deviceGeo(item.type)); return geoCache.get(key);
   } else if (item.kind === 'g' || item.kind === 'coin' || item.kind === 'orb' || item.kind === 'caja') { gadgetGeo(item.kind === 'g' ? item.type : item.kind, P, B, C);
   } else if (item.kind === 'c') {
     const t = item.type;
@@ -3132,6 +3157,183 @@ function gadgetGeo(t, P, B, C) {
   else if (t === 'antigravedad') { S(0, 0, 0, 0.09, GLW(0xb48aff, 1.8)); Tz(0, 0, 0, 0.16, 0.012, GLW(0xff2b4e, 1.4), Math.PI / 2 + 0.4); Tz(0, 0, 0, 0.2, 0.01, chrome, Math.PI / 2 - 0.5); Cy(0, -0.17, 0, 0.1, 0.03, met); }
   else if (t === 'estrella') { const cols = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff]; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; P.push([new THREE.ConeGeometry(0.06, 0.17, 4), mtx(Math.sin(a) * 0.1, Math.cos(a) * 0.1, 0, 0, 0, -a), GLW(cols[i], 2.2)]); } S(0, 0, 0, 0.075, GLW(0xffffff, 2.6)); }
   else B(0, 0, 0, 0.15, 0.15, 0.15, 0x888888);
+}
+/* ---------- aparatos con aspecto realista: se llevan con las dos manos y apuntan hacia adelante (+Z) ----------
+   Cada pieza dice de qué material es: goma, plástico, cromo, metal, vidrio o pintura. Lo que hacen no cambia: no lastiman. */
+export const DEVICES = new Set(['hielo', 'vallas', 'portal', 'garfio', 'soplador', 'burbujas', 'aspiradora', 'linterna', 'teletransporte']);
+export const isDevice = (it) => !!(it && it.kind === 'g' && DEVICES.has(it.type));
+export const DEVICE_TIP = { hielo: [0, 0.025, 0.37], vallas: [0, 0.035, 0.27], portal: [0, 0.035, 0.22], garfio: [0, 0.035, 0.38], soplador: [0, 0.05, 0.43], burbujas: [0, 0.035, 0.2], aspiradora: [0, 0.05, 0.3], linterna: [0, -0.015, 0.21], teletransporte: [0, 0.035, 0.18] };
+const RUB = 10, PLA = 11, CHR = 12, MET = 13, GLS = 14, PNT = 15;
+const devCache = new Map();
+function mergeTagged(list) {
+  return mergeGeometries(list.map((it) => {
+    const g = prep(it[0], it[1], it[2]);
+    if (it[3]) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, it[3], 0); }
+    return g;
+  }), false);
+}
+function deviceGeo(t) {
+  if (devCache.has(t)) return devCache.get(t);
+  const P = [];
+  const K = 0x1b1d21, GR = 0x2b3036, CH = 0xd5dade, GM = 0x4a5058, AL = 0x8a9098;
+  const RB = (x, y, z, sx, sy, sz, c, k = PLA, r = 0.012, rx = 0, ry = 0, rz = 0) => P.push([new RoundedBoxGeometry(sx, sy, sz, 2, Math.max(0.0008, Math.min(r, sx / 2 - 0.0005, sy / 2 - 0.0005, sz / 2 - 0.0005))), mtx(x, y, z, rx, ry, rz), c, k]);
+  const CZ = (x, y, z, rf, rb, len, c, k = MET, seg = 20) => P.push([new THREE.CylinderGeometry(rf, rb, len, seg), mtx(x, y, z, Math.PI / 2), c, k]);
+  const CY = (x, y, z, r, len, c, k = MET, seg = 16, r2) => P.push([new THREE.CylinderGeometry(r, r2 ?? r, len, seg), mtx(x, y, z), c, k]);
+  const CX = (x, y, z, r, len, c, k = MET, seg = 18) => P.push([new THREE.CylinderGeometry(r, r, len, seg), mtx(x, y, z, 0, 0, -Math.PI / 2), c, k]);
+  const TZ = (x, y, z, R, r, c, k = MET, seg = 24) => P.push([new THREE.TorusGeometry(R, r, 8, seg), mtx(x, y, z), c, k]);
+  const TX = (x, y, z, R, r, c, k = MET) => P.push([new THREE.TorusGeometry(R, r, 8, 22), mtx(x, y, z, 0, Math.PI / 2, 0), c, k]);
+  const SP = (x, y, z, r, c, k = PLA, sx = 1, sy = 1, sz = 1) => P.push([new THREE.SphereGeometry(r, 18, 12), mtx(x, y, z, 0, 0, 0, sx, sy, sz), c, k]);
+  const SEG = (a, b, r, c, k = CHR) => { const d = new THREE.Vector3().subVectors(b, a), L = d.length(); P.push([new THREE.CylinderGeometry(r, r, L, 8), new THREE.Matrix4().compose(a.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)), c, k]); };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  /* empuñadura de goma con ranuras, guardamonte y gatillo */
+  const grip = (z = -0.05, c = K, y = 0) => {
+    RB(0, y - 0.088, z, 0.036, 0.14, 0.052, c, RUB, 0.014, 0.28);
+    for (let i = 0; i < 3; i++) RB(0, y - 0.065 - i * 0.034, z + 0.03 + i * 0.01, 0.034, 0.012, 0.012, GR, RUB, 0.005, 0.28);
+    RB(0, y - 0.155, z - 0.018, 0.04, 0.012, 0.058, GR, RUB, 0.005, 0.28);
+    P.push([new THREE.TorusGeometry(0.028, 0.0045, 6, 14, Math.PI), mtx(0, y - 0.03, z + 0.06, 0, Math.PI / 2, Math.PI), GM, MET]);
+    RB(0, y - 0.034, z + 0.05, 0.008, 0.032, 0.012, CH, CHR, 0.004, 0.35);
+  };
+  if (t === 'hielo') {
+    const W = 0xe9eef2, ICE = GLW(0x8fe9ff, 1.6), LENS = GLW(0xd8f8ff, 2.4);
+    RB(0, 0.02, 0.02, 0.07, 0.085, 0.3, W, PLA, 0.02);
+    RB(0, -0.013, 0.03, 0.072, 0.03, 0.27, GR, RUB, 0.01);
+    RB(0, 0.07, -0.02, 0.026, 0.02, 0.16, GR, PNT, 0.006);
+    CZ(0, 0.1, 0.03, 0.025, 0.025, 0.13, ICE, 0, 18);
+    for (const z of [-0.04, 0.1]) CZ(0, 0.1, z, 0.031, 0.031, 0.022, CH, CHR);
+    for (const z of [0.005, 0.055]) TZ(0, 0.1, z, 0.026, 0.0045, CH, CHR);
+    RB(0, 0.083, -0.065, 0.02, 0.012, 0.02, GR, MET, 0.004); RB(0, 0.083, 0.125, 0.02, 0.012, 0.02, GR, MET, 0.004);
+    CZ(0, 0.025, 0.24, 0.02, 0.024, 0.18, GM, MET);
+    for (let i = 0; i < 6; i++) CZ(0, 0.025, 0.19 + i * 0.022, 0.036, 0.036, 0.007, 0xc9ced4, MET);
+    CZ(0, 0.025, 0.345, 0.032, 0.026, 0.035, CH, CHR);
+    CZ(0, 0.025, 0.364, 0.022, 0.022, 0.004, LENS, 0);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.3; P.push([new THREE.OctahedronGeometry(0.009, 0), mtx(Math.cos(a) * 0.036, 0.025 + Math.sin(a) * 0.036, 0.358, a, 0, a, 1, 1, 2.2), GLW(0xbff4ff, 1.2), GLS]); }
+    for (let i = 0; i < 4; i++) RB(-0.0365, 0.03, -0.06 + i * 0.03, 0.004, 0.012, 0.022, i < 3 ? GLW(0x6fe0ff, 1.8) : 0x1d2a30, PLA, 0.002);
+    RB(0, 0.021, 0.172, 0.072, 0.087, 0.012, 0x2a7fd6, PNT, 0.004);
+    RB(0, 0.02, -0.14, 0.066, 0.08, 0.03, GR, RUB, 0.012);
+    RB(0, -0.06, 0.13, 0.03, 0.08, 0.036, GR, RUB, 0.012, -0.12);
+    grip(-0.06);
+  } else if (t === 'vallas') {
+    const O = 0xff7a1a, WT = 0xf4f4f0, Y = 0xffd23f;
+    RB(0, 0.03, 0.03, 0.082, 0.11, 0.34, O, PNT, 0.022);
+    for (const sx of [-1, 1]) RB(sx * 0.042, 0.02, 0.03, 0.004, 0.06, 0.24, K, RUB, 0.002);
+    for (const sx of [-1, 1]) RB(sx * 0.028, 0.1, 0.02, 0.006, 0.04, 0.21, CH, CHR, 0.002);
+    for (let i = 0; i < 5; i++) {
+      const z = -0.065 + i * 0.042;
+      for (const sx of [-1, 1]) RB(sx * 0.018, 0.1, z, 0.005, 0.036, 0.005, WT, PLA, 0.002);
+      RB(0, 0.114, z, 0.044, 0.01, 0.006, i % 2 ? O : WT, PNT, 0.002); RB(0, 0.099, z, 0.044, 0.006, 0.006, WT, PLA, 0.002);
+    }
+    RB(0, 0.035, 0.225, 0.07, 0.072, 0.07, 0x3a3f46, MET, 0.012);
+    RB(0, 0.035, 0.262, 0.05, 0.05, 0.008, 0x0b0c0e, RUB, 0.004);
+    TZ(0, 0.035, 0.263, 0.03, 0.004, GLW(0xffd23f, 2), 0);
+    for (let i = 0; i < 5; i++) RB(-0.03 + i * 0.015, 0.0865, 0.175, 0.012, 0.004, 0.03, i % 2 ? K : Y, PNT, 0.001);
+    RB(0, 0.0, -0.17, 0.05, 0.09, 0.08, K, RUB, 0.016);
+    RB(0.05, 0.05, -0.02, 0.012, 0.012, 0.04, CH, CHR, 0.004);
+    RB(0, -0.04, 0.2, 0.034, 0.05, 0.05, K, RUB, 0.012);
+    grip(-0.06);
+  } else if (t === 'portal') {
+    const WT = 0xf3f5f7, OR = GLW(0xff8a2a, 2.2), BL = GLW(0x3aa8ff, 2.2);
+    RB(0, 0.035, 0.0, 0.095, 0.1, 0.26, WT, PLA, 0.035);
+    RB(0, -0.005, 0.0, 0.097, 0.03, 0.24, K, RUB, 0.012);
+    RB(0, 0.087, -0.02, 0.05, 0.012, 0.12, GR, RUB, 0.005);
+    SP(0, 0.11, -0.02, 0.03, GLW(0xe8dcff, 2.2), 0);
+    TX(0, 0.11, -0.02, 0.038, 0.0035, CH, CHR); TZ(0, 0.11, -0.02, 0.038, 0.0035, CH, CHR);
+    for (const [sx, col] of [[0.028, OR], [-0.028, BL]]) {
+      CZ(sx, 0.035, 0.17, 0.02, 0.024, 0.09, CH, CHR);
+      CZ(sx, 0.035, 0.217, 0.016, 0.016, 0.005, col, 0);
+      for (let i = 0; i < 3; i++) TZ(sx, 0.035, 0.14 + i * 0.022, 0.025, 0.003, GM, MET);
+      RB(Math.sign(sx) * 0.048, 0.05, 0.02, 0.004, 0.016, 0.07, col, PLA, 0.002);
+    }
+    RB(0, -0.07, 0.1, 0.03, 0.07, 0.036, K, RUB, 0.012, -0.15);
+    grip(-0.045);
+  } else if (t === 'garfio') {
+    const OL = 0x55613f, ROPE = 0xc9a46a;
+    RB(0, 0.03, 0.0, 0.07, 0.095, 0.3, OL, PNT, 0.016);
+    RB(0, -0.005, 0.02, 0.072, 0.025, 0.26, K, RUB, 0.008);
+    CZ(0, 0.035, 0.21, 0.026, 0.03, 0.14, 0x3a3f46, MET);
+    CZ(0, 0.035, 0.285, 0.031, 0.031, 0.02, CH, CHR);
+    CZ(0, 0.035, 0.33, 0.008, 0.008, 0.07, CH, CHR, 10);
+    for (let k = 0; k < 3; k++) {
+      const a = k * Math.PI * 2 / 3 + Math.PI / 2, cx = Math.cos(a), cy = Math.sin(a);
+      const p0 = V(cx * 0.008, 0.035 + cy * 0.008, 0.36), p1 = V(cx * 0.045, 0.035 + cy * 0.045, 0.35), p2 = V(cx * 0.055, 0.035 + cy * 0.055, 0.32);
+      SEG(p0, p1, 0.006, CH); SEG(p1, p2, 0.0055, CH);
+      P.push([new THREE.ConeGeometry(0.008, 0.022, 8), new THREE.Matrix4().compose(p2, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), p2.clone().sub(p1).normalize()), V(1, 1, 1)), CH, CHR]);
+    }
+    CX(0.055, 0.0, 0.03, 0.042, 0.006, GM, MET); CX(0.085, 0.0, 0.03, 0.042, 0.006, GM, MET);
+    for (let i = 0; i < 4; i++) TX(0.06 + i * 0.007, 0.0, 0.03, 0.03, 0.006, ROPE, RUB);
+    CX(0.07, 0.0, 0.03, 0.012, 0.04, CH, CHR);
+    RB(0, 0.09, 0.02, 0.02, 0.026, 0.06, K, RUB, 0.006);
+    CZ(0, 0.092, 0.051, 0.008, 0.008, 0.004, GLW(0xff3b3b, 1.6), 0);
+    RB(0, -0.06, 0.12, 0.03, 0.08, 0.036, GR, RUB, 0.012, -0.12);
+    grip(-0.07);
+  } else if (t === 'soplador') {
+    const OR = 0xf07a1c, WT = 0xeef0f2;
+    RB(0, 0.07, -0.05, 0.12, 0.13, 0.17, OR, PNT, 0.03);
+    RB(0, 0.07, -0.05, 0.124, 0.045, 0.13, K, RUB, 0.01);
+    for (let i = 0; i < 5; i++) RB(0.062, 0.07, -0.1 + i * 0.022, 0.004, 0.08, 0.009, GR, RUB, 0.002);
+    RB(0, 0.0, 0.05, 0.09, 0.05, 0.08, 0xb8862a, GLS, 0.02);
+    CY(0, 0.03, 0.06, 0.014, 0.02, K, RUB);
+    RB(0, 0.155, -0.05, 0.028, 0.022, 0.13, K, RUB, 0.009);
+    for (const z of [-0.105, 0.005]) RB(0, 0.14, z, 0.024, 0.03, 0.02, K, RUB, 0.006);
+    RB(-0.066, 0.08, -0.02, 0.012, 0.022, 0.06, K, RUB, 0.006);
+    CZ(0, 0.05, 0.12, 0.042, 0.048, 0.08, WT, PLA, 24);
+    CZ(0, 0.05, 0.25, 0.038, 0.042, 0.2, WT, PLA, 24);
+    TZ(0, 0.05, 0.16, 0.044, 0.006, CH, CHR);
+    CZ(0, 0.05, 0.37, 0.032, 0.038, 0.05, WT, PLA, 24);
+    RB(0, 0.05, 0.41, 0.078, 0.028, 0.05, K, RUB, 0.01);
+    RB(0, 0.05, 0.436, 0.07, 0.016, 0.004, 0x0b0c0e, RUB, 0.002);
+    grip(-0.07, K, 0.01);
+  } else if (t === 'burbujas') {
+    const TE = 0x2ec4c4, PK = 0xd86aa8, RBW = [0xff5c5c, 0xffb84a, 0xfff35c, 0x5cff9a, 0x5cd8ff, 0xb48aff];
+    RB(0, 0.035, 0.0, 0.085, 0.1, 0.24, TE, PLA, 0.032);
+    RB(0, 0.035, 0.0, 0.088, 0.03, 0.2, 0xf4f6f8, PLA, 0.012);
+    CY(0, -0.055, 0.08, 0.034, 0.08, PK, GLS, 18);
+    CY(0, -0.01, 0.08, 0.024, 0.014, K, RUB, 18);
+    CZ(0, 0.035, 0.14, 0.04, 0.045, 0.05, K, RUB);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; TZ(Math.cos(a) * 0.05, 0.035 + Math.sin(a) * 0.05, 0.18, 0.017, 0.003, RBW[i], PLA, 16); }
+    CZ(0, 0.035, 0.18, 0.013, 0.013, 0.022, CH, CHR);
+    for (const [x, y, z, r] of [[0.03, 0.12, 0.17, 0.022], [-0.05, 0.1, 0.2, 0.015], [0.01, 0.15, 0.22, 0.012]]) SP(x, y, z, r, 0xd8f4ff, GLS);
+    CZ(0, 0.035, -0.13, 0.045, 0.045, 0.02, K, RUB);
+    for (let i = 0; i < 4; i++) RB(0, 0.035, -0.141, 0.08, 0.006, 0.004, GM, MET, 0.001, 0, 0, i * Math.PI / 4);
+    grip(-0.03);
+  } else if (t === 'aspiradora') {
+    const PU = 0x6c4bd8;
+    RB(0, 0.06, -0.06, 0.085, 0.1, 0.16, PU, PLA, 0.035);
+    CZ(0, 0.06, 0.07, 0.048, 0.048, 0.12, 0x3c4a54, GLS, 24);
+    P.push([new THREE.ConeGeometry(0.03, 0.08, 18), mtx(0, 0.06, 0.06, -Math.PI / 2), 0x9aa4ac, MET]);
+    for (const z of [0.012, 0.128]) TZ(0, 0.06, z, 0.049, 0.006, AL, MET);
+    CZ(0, 0.05, 0.2, 0.022, 0.03, 0.16, K, RUB, 16);
+    RB(0, 0.05, 0.29, 0.062, 0.018, 0.03, K, RUB, 0.006);
+    RB(0, 0.12, -0.11, 0.028, 0.03, 0.06, K, RUB, 0.01);
+    RB(0, -0.06, -0.08, 0.05, 0.05, 0.07, AL, MET, 0.012);
+    RB(0, 0.112, -0.02, 0.03, 0.004, 0.012, GLW(0x6ff7ff, 1.6), PLA, 0.001);
+    grip(-0.06);
+  } else if (t === 'linterna') {
+    const AN = 0x3a3f46;
+    CZ(0, -0.015, 0.05, 0.02, 0.02, 0.2, AN, MET, 20);
+    for (let i = 0; i < 11; i++) TZ(0, -0.015, -0.025 + i * 0.011, 0.0205, 0.0022, GR, MET, 18);
+    CZ(0, -0.015, 0.175, 0.034, 0.022, 0.05, AN, MET, 22);
+    CZ(0, -0.015, 0.202, 0.034, 0.034, 0.006, CH, CHR, 22);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; RB(Math.cos(a) * 0.031, -0.015 + Math.sin(a) * 0.031, 0.207, 0.01, 0.01, 0.007, AN, MET, 0.002); }
+    CZ(0, -0.015, 0.205, 0.029, 0.029, 0.003, GLW(0xfff2c0, 2.6), 0, 22);
+    CZ(0, -0.015, -0.058, 0.021, 0.021, 0.016, K, RUB);
+    CZ(0, -0.015, -0.068, 0.01, 0.01, 0.008, GR, RUB, 12);
+    RB(0.022, -0.015, 0.0, 0.004, 0.01, 0.09, CH, CHR, 0.002);
+  } else if (t === 'teletransporte') {
+    const DK = 0x2a2d38, VI = GLW(0xc08aff, 2.2);
+    RB(0, 0.035, 0.02, 0.06, 0.075, 0.2, DK, PNT, 0.02);
+    P.push([new THREE.OctahedronGeometry(0.024, 0), mtx(0, 0.035, 0.155, 0, 0.6, 0, 1, 1, 1.6), VI, 0]);
+    for (let i = 0; i < 3; i++) TZ(0, 0.035, 0.13 + i * 0.022, 0.03, 0.004, CH, CHR);
+    CY(0.02, 0.095, -0.04, 0.004, 0.06, CH, CHR, 8); SP(0.02, 0.127, -0.04, 0.008, VI, 0);
+    RB(0, 0.073, 0.0, 0.04, 0.004, 0.07, 0x0d1a20, GLS, 0.002); RB(0, 0.0755, 0.0, 0.03, 0.002, 0.05, GLW(0xc08aff, 1.0), PLA, 0.001);
+    grip(-0.04);
+  }
+  const g = mergeTagged(P); g.computeBoundingSphere(); devCache.set(t, g); return g;
+}
+/* dónde está la punta del aparato que tiene en la mano (para los efectos al usarlo) */
+export function deviceTip(H, type) {
+  if (!H || !H.gun || !H.gun.visible || !DEVICE_TIP[type]) return null;
+  H.gun.updateMatrixWorld(true);
+  return H.gun.localToWorld(new THREE.Vector3(...DEVICE_TIP[type]));
 }
 /* armas especiales: diseños propios, hechos con piezas simples */
 function specialGeo(t, P, B, C) {

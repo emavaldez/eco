@@ -287,6 +287,40 @@ body.touch .touchhelp{display:block}
 .av .only{display:block;margin-top:6px;padding:5px 6px;border-radius:9px;background:rgba(0,0,0,.35);font:800 10.5px/1.3 'Nunito',system-ui,sans-serif;color:var(--rc);text-align:center}
 .av .emo{font-size:46px;line-height:1;display:block;margin:8px 0 6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 @media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
+/* cuentas */
+.acct{display:flex;align-items:center;gap:8px;font:400 20px/1 'Lilita One',system-ui,sans-serif;padding:7px 16px 7px 9px;min-height:40px;background:rgba(11,19,38,.72);color:#fff;border:2px solid rgba(70,242,226,.55);border-radius:999px;box-shadow:none}
+.acct.on{border-color:var(--eco);color:var(--eco)}
+.acct:active{transform:none;box-shadow:none}
+.acico{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 50% 36%,currentColor 0 26%,transparent 27%),radial-gradient(ellipse 60% 44% at 50% 100%,currentColor 0 98%,transparent 100%);opacity:.95}
+.acard{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.ahead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.ahead h2{margin:0;font-size:34px}
+button.sm{font-size:17px;padding:9px 18px;min-height:40px}
+button.danger{border-color:rgba(255,110,110,.6);color:#ffb4b4}
+#acctBody form{display:grid;gap:12px;margin-top:12px}
+#acctBody form.arow{grid-template-columns:1fr auto;align-items:end}
+.af{display:grid;gap:5px;font:800 13px/1.2 'Nunito',system-ui,sans-serif;color:#c9d5ee}
+.af input{font:700 17px/1.2 'Nunito',system-ui,sans-serif;padding:11px 13px;border-radius:11px;border:2px solid rgba(255,255,255,.18);background:rgba(6,12,26,.7);color:#fff;min-height:46px}
+.af input:focus{outline:none;border-color:var(--eco)}
+.amsg{margin:6px 0 0;padding:9px 12px;border-radius:11px;background:rgba(255,110,110,.14);border:1px solid rgba(255,110,110,.4);color:#ffd0d0;font-size:14px}
+.amsg.good{background:rgba(70,242,226,.12);border-color:rgba(70,242,226,.4);color:#c8fff9}
+.alinks{margin:12px 0 0;font-size:14px;color:#aebcdc}
+button.alink{font:800 14px/1.2 'Nunito',system-ui,sans-serif;background:none;border:0;padding:4px 2px;min-height:0;color:var(--eco);box-shadow:none;text-decoration:underline;text-underline-offset:3px}
+button.alink:active{transform:none}
+.astats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.astats div{background:rgba(18,30,58,.8);border:2px solid rgba(255,255,255,.1);border-radius:13px;padding:10px 8px;text-align:center}
+.astats b{display:block;font:400 26px/1 'Lilita One',system-ui,sans-serif;color:var(--sun)}
+.astats span{display:block;margin-top:4px;font-size:12px;color:#aebcdc}
+.atabs{margin:4px 0 10px}
+.apane{min-height:120px}
+.arow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.atab{width:100%;border-collapse:collapse;font-size:14px}
+.atab th{text-align:left;font:800 12px/1.2 'Nunito',system-ui,sans-serif;color:#9fb0d2;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.14)}
+.atab td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.07);color:#e6eefc}
+.atab .num{text-align:right;font-variant-numeric:tabular-nums}
+.atab tr.me td{background:rgba(70,242,226,.12);color:#fff;font-weight:800}
+.apane .ghost.sm{margin-top:10px}
+@media (max-width:560px){.astats{grid-template-columns:repeat(2,1fr)}.ahead h2{font-size:26px}}
 </style>
 </head>
 <body>
@@ -330,7 +364,7 @@ body.touch .touchhelp{display:block}
 </div>
 <div id="rotate"><div><b>Girá el celular</b><span>ECO se juega con la pantalla acostada</span></div></div>
 <div id="menu" class="screen">
-  <div class="topbar"><div class="coins"><i class="coin"></i><span id="coinN">0</span></div></div>
+  <div class="topbar"><button class="acct" id="acctBtn" hidden><i class="acico"></i><span id="acctName">Entrar</span></button><div class="coins"><i class="coin"></i><span id="coinN">0</span></div></div>
   <div class="lobby">
     <h1 class="logo"><img src="logo.webp" alt="ECO" width="512" height="288"></h1>
     <div class="modes" id="modes"></div>
@@ -358,6 +392,13 @@ body.touch .touchhelp{display:block}
     <div class="rarf" id="rarF"><button data-r="-1">Todas</button><button data-r="0">Común</button><button data-r="1">Poco común</button><button data-r="2">Raro</button><button data-r="3">Épico</button><button data-r="4">Legendario</button><button data-r="5">Ultra</button><button data-r="6">SECRETO</button><button data-r="7">???</button></div>
     <p id="shopMsg">Las monedas se ganan jugando. Los avatares SECRETO y ??? solo salen de sus cofres.</p>
     <div id="grid"></div>
+  </div>
+</div>
+
+<div id="acct" class="screen" hidden>
+  <div class="card acard">
+    <div class="ahead"><h2 id="acctT">Tu cuenta</h2><button class="ghost sm" id="acctClose">Volver</button></div>
+    <div id="acctBody"></div>
   </div>
 </div>
 

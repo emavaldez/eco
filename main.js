@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as GX from './gfx.js';
 import { WORLD, ISLAND_R, MINI, POIS, PATHS, CITY, WORLD_KIND, setWorld, terrainH, splatAt, segDist } from './terrain.js';
 import * as SHOP from './shop.js';
+import * as CLOUD from './cloud.js';
 
 /* =========================================================
    ECO — juegos sin violencia en una isla (y una ciudad) gigante
@@ -1179,6 +1180,19 @@ function sfxGadget(type, p) {
   if (type === 'capa' || type === 'disfraz') { [1200, 900, 600].forEach((f, i) => sTone(f, 0.12, 0.05 * v, 'sine', f * 0.6, i * 0.05)); return; }
   sTone(700, 0.2, 0.07 * v, 'triangle', 1400);
 }
+/* aparatos: un clic del gatillo y un sonido propio */
+function sfxDevice(type, p) {
+  const v = volAt(p); if (v < 0.03) return;
+  sTone(2400, 0.02, 0.04 * v, 'square');
+  if (type === 'hielo') { sNoise(0.16 * v, 0.35, 5200); sTone(1800, 0.25, 0.05 * v, 'sine', 2700, 0.02); sTone(2700, 0.2, 0.03 * v, 'sine', 3600, 0.06); }
+  else if (type === 'vallas') { sTone(140, 0.09, 0.12 * v, 'square', 80); sNoise(0.14 * v, 0.06, 1800); sTone(900, 0.12, 0.04 * v, 'triangle', 1500, 0.05); }
+  else if (type === 'portal') { sTone(300, 0.3, 0.07 * v, 'sawtooth', 900); sTone(600, 0.3, 0.05 * v, 'sine', 1800, 0.05); }
+  else if (type === 'soplador') { sNoise(0.3 * v, 0.7, 700); sTone(90, 0.6, 0.06 * v, 'sawtooth', 120); }
+  else if (type === 'burbujas') { for (let i = 0; i < 5; i++) sTone(700 + Math.random() * 700, 0.05, 0.04 * v, 'sine', 1600, i * 0.06); }
+  else if (type === 'aspiradora') { sNoise(0.22 * v, 0.8, 1500); sTone(160, 0.8, 0.05 * v, 'sawtooth', 230); }
+  else if (type === 'linterna') sNoise(0.06 * v, 0.03, 4000);
+  else if (type === 'teletransporte') { sTone(1200, 0.25, 0.06 * v, 'sine', 200); sNoise(0.1 * v, 0.25, 2500); }
+}
 
 /* ---------- rayos ---------- */
 const HITBOX = [[0.5, 0.33, false], [1.2, 0.35, false], [1.71, 0.19, true]];
@@ -1295,6 +1309,7 @@ function useGadget(c, slot) {
   if (it.uses <= 0) { c.inv[slot] = null; if (c.sel === slot) c.sel = -1; }
   c.useCd = 0.35;
   sfxGadget(it.type, c.pos);
+  if (GX.DEVICES.has(it.type)) deviceUsed(c, it.type);
   if (c.isPlayer) { renderSlots(); stats.gadgets++; ecoGain(4); }
   return true;
 }
@@ -1467,6 +1482,22 @@ function burst(field, x, y, z, n, val, r = 1.8) {
 }
 
 /* ---------- construcción ---------- */
+/* al usar un aparato: un pequeño retroceso, el sonido y un efecto suave en la punta (nada que lastime) */
+function deviceUsed(c, type) {
+  c.recoilT = 1;
+  if (type !== 'garfio') sfxDevice(type, c.pos);
+  const tip = GX.deviceTip(c.h, type); if (!tip) return;
+  const F = GX.fx;
+  if (type === 'hielo') { F.sparks(tip, 10, 0xbff4ff, 3, 0.08, 1, 0.5); F.puff(tip, 0xe0f8ff, 0.5, 0.6, 0.2, 0.5); }
+  else if (type === 'vallas') F.sparks(tip, 6, 0xffd23f, 2.5, 0.07, 4, 0.25);
+  else if (type === 'portal') { F.sparks(tip, 5, 0xff8a2a, 2.5, 0.07, 0, 0.35); F.sparks(tip, 5, 0x3aa8ff, 2.5, 0.07, 0, 0.35); }
+  else if (type === 'garfio') F.puff(tip, 0xcfd4d8, 0.4, 0.4, 0.1, 0.4);
+  else if (type === 'soplador') { F.puff(tip, 0xf0f0f0, 0.9, 0.8, 0.1, 0.35); F.puff(tip, 0xe8e8e8, 0.6, 0.6, 0.2, 0.3); }
+  else if (type === 'burbujas') F.sparks(tip, 10, 0xd8f4ff, 2, 0.12, -0.5, 0.9);
+  else if (type === 'aspiradora') F.puff(tip, 0xd8d0ff, 0.3, 0.4, 0, 0.3);
+  else if (type === 'linterna') F.sparks(tip, 4, 0xfff2c0, 1, 0.1, 0, 0.3);
+  else if (type === 'teletransporte') F.sparks(tip, 12, 0xc08aff, 3, 0.08, 0, 0.5);
+}
 
 /* ---------- 20 objetos nuevos: congelan, rebotan, esconden, empujan suave o ayudan. Ninguno lastima ---------- */
 const ICE_G = new THREE.BoxGeometry(1.25, 2.15, 1.25);
@@ -3487,9 +3518,10 @@ function animChar(c, dt) {
     H.blob.visible = k > 0.05 && camD < 70 && !c.swimming && !c.disg && c.capaT <= 0 && c.state !== 'blimp' && !(c.isClone && !c.decoy);
   }
   if (c.fly && ground && !c.onGround) { /* volando: piernas quietas */ }
+  if (c.recoilT > 0) c.recoilT = Math.max(0, c.recoilT - dt * 6);
   GX.poseHumanoid(H, {
     dt: c.iceT > 0 ? 0 : dt, near, dist: camD, swim: !!c.swimming, phase: c.phase, speed: c.onGround ? sp : c.fly ? 0 : 0, t: time + c.id, idle: sp < 0.5, state: c.state, dead: 0,
-    armed: false, aim: c.isPlayer ? pitch * 0.3 : 0, reload: 0, recoil: 0, using: false, tool: true,
+    armed: false, aim: c.isPlayer ? pitch * 0.3 : 0, reload: 0, recoil: c.recoilT || 0, using: false, tool: true,
     swing: c.swingT > 0 ? Math.sin((1 - c.swingT / (c.swingDur || 0.42)) * Math.PI) : 0, emote: c.emote,
     air: c.state === 'ground' && !c.onGround && !c.fly && !c.swimming && c.alive && c.frozenT <= 0, vy: c.vel.y, fwd: sp,
   });
@@ -4330,7 +4362,8 @@ function showEnd() {
   else { title = p.alive ? '¡Sobreviviste a la lava!' : `Te alcanzó la lava · puesto #${p.place}`; sub = p.alive ? (r.survivors > 1 ? `Junto con ${r.survivors - 1} más.` : 'Fuiste el último en pie.') : 'La próxima, buscá altura antes.'; }
   const R = reward(); SHOP.addCoins(R.total);
   { const place = mode === 'esc' ? (p.role === 'hider' ? 1 : 50) : mode === 'congelados' || mode === 'bandera' ? (r.win === p.team ? 1 : 50) : mode === 'br' || mode === 'lava' || mode === 'papa' ? (p.alive ? 1 : p.place || r.place) : r.place || placeOf(p);
-    R.missions = SHOP.missionProgress({ mode, chests: stats.chests, gadgets: stats.gadgets, coins: stats.coins, tags: stats.tags + (mode === 'esc' ? p.score : 0), builds: stats.builds, place, win: place === 1 }); }
+    R.missions = SHOP.missionProgress({ mode, chests: stats.chests, gadgets: stats.gadgets, coins: stats.coins, tags: stats.tags + (mode === 'esc' ? p.score : 0), builds: stats.builds, place, win: place === 1 });
+    cloudMatch({ mode, place: place && place < 50 ? place : null, win: place === 1, coins: R.total, mission: (R.missions || []).reduce((s, M) => s + M.r, 0), dur: Math.round(time), stats: { tags: stats.tags, chests: stats.chests, gadgets: stats.gadgets, outs: stats.outs, builds: stats.builds, score: p.score || 0 } }); }
   $('endT').textContent = title; $('endS').innerHTML = sub;
   const tiles = mode === 'br' ? [['Luz robada', stats.tags], ['Apagaste', stats.outs], ['Cofres', stats.chests], ['Tiempo', fmtTime(time)]]
     : mode === 'esc' ? [['Rol', p.role === 'seeker' ? 'Buscador' : 'Escondido'], ['Atrapados', p.score], ['Objetos', stats.gadgets], ['Tiempo', fmtTime(time)]]
@@ -4788,4 +4821,209 @@ window.__eco = {
   rinfo: () => ({ ...GX.renderer.info.render }), nsolids: () => solids.length,
   get foots() { return foots; }, get REG() { return REG; }, region: (x, y, z) => regionAt(x, y, z), gh: (x, z, y) => groundHeight(x, z, y),
 };
+
+
+/* ---------- cuentas: login, guardado en la nube, historial y ranking ---------- */
+const GUEST_KEY = 'eco-guest-v1';
+let acct = null, acctView = 'login', acctTab = 'hist', acctMail = '', acctMsg = '', acctBusy = false, acctMore = null, acctRank = null, cloudOn = false, cloudChain = Promise.resolve(), cloudSyncT = 0, delArm = false;
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+function cloudQueue(fn) { cloudChain = cloudChain.then(fn).catch((e) => { console.warn('nube:', e.message); if (e.code === 'sin_sesion' || e.code === 'sesion_invalida') cloudLost(); }); return cloudChain; }
+function refreshCoinViews() { if ($('menu') && !$('menu').hidden) renderMenu(); if ($('shopCoins')) $('shopCoins').textContent = SHOP.coins(); }
+function acctChip() {
+  const b = $('acctBtn'); if (!b) return;
+  b.hidden = !CLOUD.enabled();
+  $('acctName').textContent = cloudOn && acct ? (acct.profile.name || 'Mi cuenta') : 'Entrar';
+  b.classList.toggle('on', cloudOn);
+}
+SHOP.onWalletChange(() => {
+  if (!cloudOn) return;
+  clearTimeout(cloudSyncT);
+  cloudSyncT = setTimeout(() => cloudQueue(pushSave), 1500);
+});
+async function pushSave() {
+  if (!cloudOn) return;
+  const sent = SHOP.exportWallet();
+  const r = await CLOUD.api('PUT', '/save', { save: sent });
+  /* si mientras tanto cambiaron las monedas (terminó una partida), manda el próximo guardado */
+  if (r.coins !== sent.coins && SHOP.coins() === sent.coins) { SHOP.setCoins(r.coins); refreshCoinViews(); }
+  if (acct) acct.profile.coins = r.coins;
+}
+function guestStore() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)); } catch (e) { return null; } }
+function guestKeep() { if (!guestStore()) { try { localStorage.setItem(GUEST_KEY, JSON.stringify({ w: SHOP.exportWallet(), imp: false })); } catch (e) { /* sin almacenamiento */ } } }
+/* trae la cuenta: la primera vez sube lo que tenías en este navegador */
+async function cloudBoot() {
+  const me = await CLOUD.api('GET', '/me');
+  if (!me.imported) {
+    const g = guestStore();
+    const fresh = !g || g.imp;
+    const w = fresh ? { coins: me.profile.coins, owned: ['base'], eq: 'base', games: 0 } : g.w;
+    const r = await CLOUD.api('PUT', '/save', { save: w, import: !fresh });
+    if (!fresh) { g.imp = true; try { localStorage.setItem(GUEST_KEY, JSON.stringify(g)); } catch (e) { /* nada */ } }
+    me.save = { ...w, coins: r.coins }; me.profile.coins = r.coins;
+  }
+  SHOP.replaceWallet({ ...(me.save || {}), coins: me.profile.coins });
+  acct = { profile: me.profile, history: me.history, week: me.week };
+  acctMore = me.history.length >= 20 ? me.history.at(-1).id : null;
+  cloudOn = true;
+  const pend = (() => { try { return localStorage.getItem('eco-pending-name'); } catch (e) { return null; } })();
+  if (!acct.profile.name && pend) { try { const r = await CLOUD.api('PUT', '/name', { name: pend }); acct.profile.name = r.name; } catch (e) { /* lo puede poner después */ } }
+  try { localStorage.removeItem('eco-pending-name'); } catch (e) { /* nada */ }
+  acctChip(); refreshCoinViews();
+  if (state !== 'playing' && ready) showLobbyAvatar(SHOP.wallet().eq);
+}
+function cloudLost() {
+  cloudOn = false; acct = null; acctView = 'login'; acctMsg = 'Tu sesión venció. Entrá de nuevo para seguir guardando en tu cuenta.';
+  acctChip(); if (!$('acct').hidden) renderAcct();
+}
+async function cloudLogout() {
+  clearTimeout(cloudSyncT);
+  if (cloudOn) { try { await cloudQueue(pushSave); } catch (e) { /* nada */ } }
+  await CLOUD.signOut();
+  cloudOn = false; acct = null;
+  const g = guestStore(); SHOP.replaceWallet(g ? g.w : null);
+  acctView = 'login'; acctMsg = 'Cerraste sesión. Lo que jugaste quedó guardado en tu cuenta.';
+  acctChip(); refreshCoinViews(); if (ready) showLobbyAvatar(SHOP.wallet().eq); renderAcct();
+}
+/* se llama al terminar cada partida */
+function cloudMatch(ev) {
+  if (!cloudOn || ev.dur < 15) return;
+  clearTimeout(cloudSyncT);
+  cloudQueue(async () => {
+    let r;
+    try { r = await CLOUD.api('POST', '/match', ev); } catch (e) { if (e.code !== 'red') throw e; await sleepMs(3000); r = await CLOUD.api('POST', '/match', ev); }
+    SHOP.setCoins(r.coins); refreshCoinViews();
+    if (acct) {
+      const P = acct.profile; P.coins = r.coins; P.games += 1; P.wins += ev.win ? 1 : 0; P.earned += r.match.coins;
+      if (P.wk !== acct.week) P.wkPts = 0;
+      P.wkPts = r.wkPts; acct.history.unshift(r.match); acct.history.length = Math.min(acct.history.length, 60); acctRank = null;
+    }
+  });
+  cloudSyncT = setTimeout(() => cloudQueue(pushSave), 1500);
+}
+
+/* ---------- ventana de la cuenta ---------- */
+const FIELD = (id, label, type, extra = '') => `<label class="af"><span>${label}</span><input id="${id}" type="${type}" ${extra}></label>`;
+function acctLink(v, t) { return `<button type="button" class="alink" data-v="${v}">${t}</button>`; }
+function fmtDay(t) { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function histRow(m) {
+  const I = MODE_INFO[m.mode]; const team = m.mode === 'congelados' || m.mode === 'bandera';
+  const res = m.win ? '<b class="gold">Ganaste</b>' : team ? 'Perdió tu equipo' : m.place ? `Puesto ${m.place}` : '—';
+  return `<tr><td>${fmtDay(m.t)}</td><td>${esc(I ? I[0] : m.mode)}</td><td>${res}</td><td class="num">+${m.coins + (m.mission || 0)}</td><td class="num">${fmtTime(m.dur)}</td></tr>`;
+}
+function renderAcct() {
+  const B = $('acctBody'); if (!B) return;
+  const msg = acctMsg ? `<p class="amsg ${/ok:/.test(acctMsg) ? 'good' : ''}">${esc(acctMsg.replace(/^ok:/, ''))}</p>` : '';
+  if (!CLOUD.hostOk()) {
+    $('acctT').textContent = 'Cuentas';
+    B.innerHTML = `<p>Las cuentas funcionan en la página del juego: <a href="${esc(CLOUD.home())}" target="_blank" rel="noopener">${esc(CLOUD.home().replace(/^https:\/\//, ''))}</a>. Acá podés seguir jugando y se guarda en este navegador.</p>`;
+    return;
+  }
+  if (cloudOn && acct) {
+    const P = acct.profile, wk = P.wk === acct.week ? P.wkPts : 0;
+    $('acctT').textContent = P.name || 'Tu cuenta';
+    const tabs = [['hist', 'Historial'], ['rank', 'Ranking'], ['cuenta', 'Cuenta']].map(([k, n]) => `<button data-at="${k}" class="${acctTab === k ? 'on' : ''}">${n}</button>`).join('');
+    let body = '';
+    if (acctTab === 'hist') {
+      body = acct.history.length ? `<table class="atab"><thead><tr><th>Cuándo</th><th>Modo</th><th>Resultado</th><th class="num">Monedas</th><th class="num">Duró</th></tr></thead><tbody>${acct.history.map(histRow).join('')}</tbody></table>${acctMore ? '<button class="ghost sm" id="acctMoreB">Ver más</button>' : ''}` : '<p class="note">Todavía no jugaste con esta cuenta. Cada partida que termines aparece acá.</p>';
+    } else if (acctTab === 'rank') {
+      if (!acctRank) { body = '<p class="note">Cargando el ranking…</p>'; loadRank(); }
+      else {
+        const n = Number(acctRank.week.slice(6));
+        body = `<p class="note">Semana ${n}: suma las monedas que ganás en cada partida. Se reinicia el lunes.${P.name ? '' : ' Poné un nombre en la pestaña Cuenta para aparecer.'}</p>` + (acctRank.top.length ? `<table class="atab"><tbody>${acctRank.top.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.pos}</td><td>${esc(e.name)}</td><td class="num">${e.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nadie sumó puntos esta semana todavía.</p>');
+      }
+    } else {
+      body = `<form id="nameF" class="arow">${FIELD('nameI', 'Nombre en el juego', 'text', `maxlength="16" value="${esc(P.name || '')}" autocomplete="nickname"`)}<button class="sm">Guardar</button></form>
+        <p class="note">Entraste con <b>${esc(CLOUD.email())}</b>. El nombre se ve en el ranking; el mail no lo ve nadie.</p>
+        <div class="arow"><button class="ghost sm" id="logoutB">Cerrar sesión</button><button class="ghost sm danger" id="delB">${delArm ? '¿Seguro? Se borra todo' : 'Borrar mi cuenta'}</button></div>
+        ${delArm ? '<p class="note">Se borran tu cuenta, tus monedas, tus skins y tu historial. No se puede deshacer.</p>' : ''}`;
+    }
+    B.innerHTML = `${msg}<div class="astats"><div><b>${P.games}</b><span>Partidas</span></div><div><b>${P.wins}</b><span>Victorias</span></div><div><b>${P.earned}</b><span>Monedas ganadas</span></div><div><b>${wk}</b><span>Puntos esta semana</span></div></div><div class="tabs atabs">${tabs}</div><div class="apane">${body}</div>`;
+    return;
+  }
+  const V = {
+    login: ['Entrar', `<p class="note">Con una cuenta tus monedas, skins e historial quedan guardados y podés entrar al ranking semanal. Lo que ya tenés en este navegador pasa a tu cuenta la primera vez que entrás.</p>
+      <form id="loginF">${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}${FIELD('pwI', 'Contraseña', 'password', 'autocomplete="current-password" required')}<button>Entrar</button></form>
+      <p class="alinks">${acctLink('signup', 'Crear cuenta')} · ${acctLink('forgot', 'Olvidé mi contraseña')}</p>`],
+    signup: ['Crear cuenta', `<form id="signupF">${FIELD('nameI', 'Nombre en el juego', 'text', 'maxlength="16" minlength="3" required autocomplete="nickname"')}${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}${FIELD('pwI', 'Contraseña (8 o más, con un número)', 'password', 'autocomplete="new-password" minlength="8" required')}<button>Crear cuenta</button></form>
+      <p class="note">Solo guardamos tu mail y tu nombre en el juego. El nombre se ve en el ranking; el mail no lo ve nadie.</p><p class="alinks">${acctLink('login', 'Ya tengo cuenta')}</p>`],
+    confirm: ['Confirmá tu mail', `<p class="note">Te mandamos un código a <b>${esc(acctMail)}</b>. Si no llega, mirá en correo no deseado.</p>
+      <form id="confirmF">${FIELD('codeI', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8" required')}${FIELD('pwI', 'Tu contraseña', 'password', 'autocomplete="current-password" required')}<button>Confirmar y entrar</button></form>
+      <p class="alinks">${acctLink('resend', 'Reenviar código')} · ${acctLink('login', 'Volver')}</p>`],
+    forgot: ['Olvidé mi contraseña', `<form id="forgotF">${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}<button>Mandame un código</button></form><p class="alinks">${acctLink('login', 'Volver')}</p>`],
+    reset: ['Nueva contraseña', `<p class="note">Si hay una cuenta con <b>${esc(acctMail)}</b>, te llegó un código.</p><form id="resetF">${FIELD('codeI', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8" required')}${FIELD('pwI', 'Contraseña nueva (8 o más, con un número)', 'password', 'autocomplete="new-password" minlength="8" required')}<button>Cambiar y entrar</button></form><p class="alinks">${acctLink('login', 'Volver')}</p>`],
+  };
+  const [t, html] = V[acctView] || V.login;
+  $('acctT').textContent = t; B.innerHTML = msg + html;
+  B.querySelectorAll('button').forEach((x) => { x.disabled = acctBusy && !x.classList.contains('alink'); });
+}
+async function loadRank() {
+  try { acctRank = await CLOUD.api('GET', '/rank'); } catch (e) { acctRank = { week: acct.week, top: [] }; acctMsg = e.message; }
+  if (!$('acct').hidden && acctTab === 'rank') renderAcct();
+}
+function openAcct() {
+  acctMsg = ''; delArm = false;
+  if (!cloudOn && CLOUD.loggedIn()) { acctMsg = 'Conectando con tu cuenta…'; cloudQueue(cloudBoot).then(() => { acctMsg = ''; if (!$('acct').hidden) renderAcct(); }); }
+  $('menu').hidden = true; $('acct').hidden = false; renderAcct();
+  const f = $('acct').querySelector('input'); if (f && !f.value) f.focus();
+}
+function closeAcct() { $('acct').hidden = true; $('menu').hidden = false; renderMenu(); }
+async function acctDo(fn) {
+  if (acctBusy) return; acctBusy = true; acctMsg = '';
+  $('acctBody').querySelectorAll('button:not(.alink)').forEach((x) => { x.disabled = true; }); /* sin redibujar: los campos conservan lo escrito */
+  try { await fn(); } catch (e) { acctMsg = e.message || 'Algo salió mal.'; if (e.code === 'UserNotConfirmedException') acctView = 'confirm'; }
+  acctBusy = false; renderAcct();
+}
+async function acctEnter(mail, pw) {
+  await CLOUD.signIn(mail, pw);
+  guestKeep();
+  await cloudQueue(cloudBoot);
+  if (!cloudOn) throw new Error('No se pudo cargar tu cuenta. Probá de nuevo.');
+  acctTab = 'hist'; acctMsg = `ok:¡Hola${acct.profile.name ? ', ' + acct.profile.name : ''}! Tu progreso se guarda en tu cuenta.`;
+}
+$('acctBtn').addEventListener('click', openAcct);
+$('acctClose').addEventListener('click', closeAcct);
+$('acctBody').addEventListener('click', (e) => {
+  const L = e.target.closest('.alink');
+  if (L) {
+    const m = $('mailI'); if (m && m.value) acctMail = m.value.trim();
+    if (L.dataset.v === 'resend') { acctDo(async () => { await CLOUD.resend(acctMail); acctMsg = 'ok:Te mandamos otro código.'; }); return; }
+    acctView = L.dataset.v; acctMsg = ''; renderAcct(); return;
+  }
+  const T = e.target.closest('[data-at]');
+  if (T) { acctTab = T.dataset.at; acctMsg = ''; delArm = false; renderAcct(); return; }
+  if (e.target.id === 'acctMoreB') {
+    acctDo(async () => { const r = await CLOUD.api('GET', `/history?before=${encodeURIComponent(acctMore)}`); acct.history.push(...r.history); acctMore = r.history.length >= 20 ? r.history.at(-1).id : null; });
+    return;
+  }
+  if (e.target.id === 'logoutB') { acctDo(cloudLogout); return; }
+  if (e.target.id === 'delB') {
+    if (!delArm) { delArm = true; renderAcct(); return; }
+    acctDo(async () => { clearTimeout(cloudSyncT); await CLOUD.deleteAccount(); cloudOn = false; acct = null; delArm = false; const g = guestStore(); SHOP.replaceWallet(g ? g.w : null); acctView = 'login'; acctMsg = 'ok:Borramos tu cuenta y todos sus datos.'; acctChip(); refreshCoinViews(); if (ready) showLobbyAvatar(SHOP.wallet().eq); });
+  }
+});
+$('acctBody').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = (id) => ($(id) ? $(id).value : '');
+  const id = e.target.id;
+  const code = v('codeI'), pw = v('pwI'), nameV = v('nameI');
+  if (id === 'loginF') { acctMail = v('mailI').trim(); acctDo(() => acctEnter(acctMail, pw)); }
+  else if (id === 'signupF') {
+    const name = nameV.replace(/\s+/g, ' ').trim(); acctMail = v('mailI').trim();
+    if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) { acctMsg = 'El nombre tiene que tener de 3 a 16 letras o números.'; renderAcct(); return; }
+    if (pw.length < 8 || !/\d/.test(pw)) { acctMsg = 'La contraseña tiene que tener al menos 8 caracteres y un número.'; renderAcct(); return; }
+    acctDo(async () => { await CLOUD.signUp(acctMail, pw); try { localStorage.setItem('eco-pending-name', name); } catch (er) { /* nada */ } acctView = 'confirm'; });
+  } else if (id === 'confirmF') {
+    acctDo(async () => { await CLOUD.confirm(acctMail, code); await acctEnter(acctMail, pw); });
+  } else if (id === 'forgotF') {
+    acctMail = v('mailI').trim(); acctDo(async () => { await CLOUD.forgot(acctMail); acctView = 'reset'; });
+  } else if (id === 'resetF') {
+    acctDo(async () => { await CLOUD.resetPassword(acctMail, code, pw); await acctEnter(acctMail, pw); });
+  } else if (id === 'nameF') {
+    acctDo(async () => { const r = await CLOUD.api('PUT', '/name', { name: nameV }); acct.profile.name = r.name; acctRank = null; acctChip(); acctMsg = 'ok:Listo, ese es tu nombre.'; });
+  }
+});
+acctChip();
+if (CLOUD.enabled() && CLOUD.loggedIn() && CLOUD.hostOk()) cloudQueue(cloudBoot);
+/* gancho para pruebas */
+Object.defineProperties(window.__eco, { acct: { get: () => acct }, cloudOn: { get: () => cloudOn }, cloudIdle: { value: () => cloudChain }, openAcct: { value: openAcct } });
 

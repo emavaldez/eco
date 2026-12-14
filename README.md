@@ -29,6 +29,8 @@ Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigrave
 
 **Misiones del día**: cada día hay 3 misiones nuevas (abrir cofres, usar objetos, jugar un modo…) que dan monedas.
 
+Los aparatos que se apuntan (Rayo de Hielo, Lanzavallas, Portales, Lanzagarfio, Soplador, Máquina de Burbujas, Aspiradora, Linterna y Teletransportador) tienen aspecto realista: se llevan con las dos manos, cada pieza tiene su material (goma, plástico, cromo, metal, vidrio) y al usarlos tienen retroceso, sonido y un efecto en la punta.
+
 La **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma distinta en cada modo.
 
 ## Tienda de avatares
@@ -40,6 +42,10 @@ Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, cola
 `WASD` moverse · `Mouse` mirar · `Clic` usar / atrapar / juntar · `1–5` objetos · `F` mano · `E` abrir / tomar · `Espacio` saltar, planear, volar · `Shift` correr · `Q` pared · `C` rampa · `V` material · `G` Ranura Eco · `B` emote · `H` silbar (escondite) · `R` volver a la pista (carrera) o dejar de ser un objeto (escondite) · `M` mapa · `Esc` pausa
 
 En el celular aparecen controles táctiles: joystick a la izquierda, deslizar a la derecha para mirar y botones para saltar, usar, abrir, Eco, emote y pausa. Se pueden forzar agregando `?tactil=1` a la dirección.
+
+## Cuentas
+
+Con una cuenta las monedas, skins, picos y emotes quedan guardados en la nube; hay historial de partidas y ranking semanal. Se activa cuando `cloud-config.js` tiene los datos de AWS: ver `backend/README.md`. Sin esos datos el juego guarda solo en el navegador, como siempre.
 
 ## Correrlo en tu compu
 
@@ -59,5 +65,7 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).
 - `shop.js`: catálogo de avatares, monedero y compras.
+- `cloud.js` y `cloud-config.js`: login con Cognito y guardado en la cuenta.
+- `backend/`: la API (Lambda), la plantilla de AWS y el script para desplegarla. Vercel no la publica (`.vercelignore`).
 
 Para desplegar en Vercel no hace falta configurar nada: importá el repositorio y cada `git push` publica una versión nueva.

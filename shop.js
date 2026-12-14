@@ -232,18 +232,35 @@ export const SHOP_COUNT = AVATARS.filter((a) => a.price > 0).length;
 /* ---------- monedero ---------- */
 const KEY = 'eco-wallet-v1';
 let W = null;
+function norm(w) {
+  if (!w || typeof w.coins !== 'number') w = { coins: 300, owned: ['base'], eq: 'base', games: 0 };
+  if (!Array.isArray(w.owned)) w.owned = ['base'];
+  if (!w.owned.includes('base')) w.owned.push('base');
+  if (!w.eq || !w.owned.includes(w.eq)) w.eq = 'base';
+  if (!Array.isArray(w.emotes)) w.emotes = ['saludo'];
+  if (!w.emote || !w.emotes.includes(w.emote)) w.emote = 'saludo';
+  if (!Array.isArray(w.picks)) w.picks = [PICKS[0].id];
+  if (!w.pick || !w.picks.includes(w.pick)) w.pick = PICKS[0].id;
+  return w;
+}
 function load() {
   if (W) return W;
-  try { W = JSON.parse(localStorage.getItem(KEY)); } catch (e) { W = null; }
-  if (!W || typeof W.coins !== 'number') W = { coins: 300, owned: ['base'], eq: 'base', games: 0 };
-  if (!W.owned.includes('base')) W.owned.push('base');
-  if (!Array.isArray(W.emotes)) W.emotes = ['saludo'];
-  if (!W.emote || !W.emotes.includes(W.emote)) W.emote = 'saludo';
-  if (!Array.isArray(W.picks)) W.picks = [PICKS[0].id];
-  if (!W.pick || !W.picks.includes(W.pick)) W.pick = PICKS[0].id;
+  let w = null;
+  try { w = JSON.parse(localStorage.getItem(KEY)); } catch (e) { w = null; }
+  W = norm(w);
   return W;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ } }
+/* la nube escucha los cambios del monedero para guardarlos en la cuenta */
+let onChange = null, mute = false;
+export function onWalletChange(fn) { onChange = fn; }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ }
+  if (onChange && !mute) onChange();
+}
+function quietSave() { mute = true; save(); mute = false; }
+export const exportWallet = () => JSON.parse(JSON.stringify(load()));
+export function replaceWallet(w) { W = norm(w ? JSON.parse(JSON.stringify(w)) : null); quietSave(); return W; }
+export function setCoins(n) { load().coins = Math.max(0, Math.round(n)); quietSave(); return W.coins; }
 export const wallet = () => load();
 export const coins = () => load().coins;
 export const owns = (id) => load().owned.includes(id);
