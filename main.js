@@ -71,7 +71,7 @@ const GADGETS = {
   reloj: { n: 'Reloj de Arena', s: 'Reloj', rar: 5, uses: 1, dur: 6, d: 'Todos los que están cerca tuyo van en cámara lenta 6 s' },
   vallas: { n: 'Lanzavallas', s: 'Vallas', rar: 2, uses: 6, d: 'Disparás un rayito y donde pega aparece una valla chiquita: el que viene tiene que saltarla' },
   jabon: { n: 'Charco de Jabón', s: 'Jabón', rar: 1, uses: 2, d: 'Dejás un charco de jabón: el que lo pisa sale patinando' },
-  cohete: { n: 'Cohete de Bolsillo', s: 'Cohete', rar: 2, uses: 2, d: 'Te lanza bien alto y después bajás planeando' },
+  cohete: { n: 'Cohete de Bolsillo', s: 'Cohete', rar: 2, uses: 2, d: 'Despegás como un cohete y volás 8 s (Espacio para subir); después bajás planeando' },
   aspiradora: { n: 'Aspiradora', s: 'Aspiradora', rar: 2, uses: 1, dur: 8, d: 'Durante 8 s chupás monedas y orbes desde 22 m' },
   camaleon: { n: 'Pintura Camaleón', s: 'Camaleón', rar: 3, uses: 1, dur: 15, d: 'Durante 15 s, si te quedás quieto casi no te ven' },
   burbujas: { n: 'Máquina de Burbujas', s: 'Burbujas', rar: 1, uses: 2, d: 'Llena el lugar de burbujas: adentro casi no te ven' },
@@ -1746,7 +1746,7 @@ function useNewGadget(c, type, G0) {
     case 'tornado': return throwTornado(c);
     case 'vallas': return shootHurdle(c);
     case 'jabon': return soapAt(c);
-    case 'cohete': c.vel.y = 27; c.onGround = false; c.state = 'ground'; c.glideAuto = true; c.fly = null; GX.fx.sparks(V3(c.pos.x, c.pos.y + 0.3, c.pos.z), 30, 0xff9a2a, 8, 0.15, -6, 0.6); GX.fx.puff(V3(c.pos.x, c.pos.y + 0.2, c.pos.z), 0xd8d0c0, 2, 1.2, 0.4, 0.5); return true;
+    case 'cohete': c.fly = { kind: 'cohete', t: 8, dur: 8 }; c.grap = null; c.vel.y = 14; c.onGround = false; c.state = 'ground'; c.h.glider.visible = false; c.glideAuto = true; if (c.isPlayer) banner('¡Cohete!', 1.4, '', '8 s de vuelo · Espacio para subir · Shift para ir más rápido'); GX.fx.sparks(V3(c.pos.x, c.pos.y + 0.3, c.pos.z), 30, 0xff9a2a, 8, 0.15, -6, 0.6); GX.fx.puff(V3(c.pos.x, c.pos.y + 0.2, c.pos.z), 0xd8d0c0, 2, 1.2, 0.4, 0.5); return true;
     case 'aspiradora': c.vacT = G0.dur; return true;
     case 'camaleon': c.chamT = G0.dur; GX.fx.sparks(V3(c.pos.x, c.pos.y + 1, c.pos.z), 20, 0x7ae07a, 3, 0.1, 1, 0.6); return true;
     case 'burbujas': return smokeAt(c, true);
@@ -2933,9 +2933,10 @@ function physics(c, dt) {
   }
   if (c.grap) { /* lo lleva la cuerda */ }
   else if (c.fly) {
-    const F = c.fly, jet = F.kind === 'jetpack', bal = F.kind === 'globos';
+    const F = c.fly, rk = F.kind === 'cohete', jet = F.kind === 'jetpack' || rk, bal = F.kind === 'globos';
     F.t -= dt;
-    const target = bal ? 4.2 : c.flyUp ? (jet ? 9 : 7.5) : jet ? -4 : -1.4;
+    /* cohete: sube fuerte los primeros 2 s y después vuela como un jetpack (Espacio para subir) */
+    const target = rk && F.dur - F.t < 2 ? 20 : bal ? 4.2 : c.flyUp ? (jet ? 9 : 7.5) : jet ? -4 : -1.4;
     c.vel.y = lerp(c.vel.y, target, Math.min(1, (c.flyUp ? 5 : 2.5) * dt));
     if (!bal && Math.random() < dt * (jet ? 30 : 12)) { const bx = c.pos.x - Math.sin(c.yaw) * 0.35, bz = c.pos.z - Math.cos(c.yaw) * 0.35; GX.fx.sparks(V3(bx, c.pos.y + 1.0, bz), 2, jet ? 0xff9a2a : 0x9ad8ff, 1.5, 0.12, jet ? -8 : -2, 0.35); }
     if (F.t <= 0) { c.fly = null; c.glideAuto = true; }
@@ -3038,7 +3039,7 @@ function updatePlayer(dt) {
   const shift = keys.ShiftLeft || keys.ShiftRight || tm > 0.93;
   if (p.fly) {
     p.flyUp = !!keys.Space;
-    const sp = p.fly.kind === 'alas' ? (shift ? 24 : 15) : 11;
+    const sp = p.fly.kind === 'alas' ? (shift ? 24 : 15) : p.fly.kind === 'cohete' ? (shift ? 22 : 16) : 11;
     p.vel.x = lerp(p.vel.x, wx * sp, Math.min(1, 4 * dt)); p.vel.z = lerp(p.vel.z, wz * sp, Math.min(1, 4 * dt));
   } else {
     if (keys.Space && !p.onGround && p.vel.y < 1 && p.pos.y - groundHeight(p.pos.x, p.pos.z, p.pos.y) > 7) { p.state = 'glide'; p.h.glider.visible = true; p.kb.set(0, 0, 0); return; }
@@ -3454,7 +3455,7 @@ function botUpdate(b, dt) {
   if (ai.dodge > 0) { ai.dodge -= dt; const t = wx; wx = -wz * ai.dodgeDir; wz = t * ai.dodgeDir; }
   const wl = Math.hypot(wx, wz);
   let sp = speedOf(b, sprint);
-  if (b.fly) { b.flyUp = ai.flyUp; sp = b.fly.kind === 'alas' ? 15 : 11; }
+  if (b.fly) { b.flyUp = ai.flyUp; sp = b.fly.kind === 'alas' ? 15 : b.fly.kind === 'cohete' ? 16 : 11; }
   if (wl > 0.01) { const k = Math.min(1, wl); b.vel.x = (wx / wl) * sp * k; b.vel.z = (wz / wl) * sp * k; } else { b.vel.x = 0; b.vel.z = 0; }
   if (b.wantJump && b.onGround && !b.disg) b.vel.y = jumpV(b);
   b.wantJump = false;
