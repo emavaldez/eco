@@ -51,7 +51,7 @@ const GADGETS = {
   alas: { n: 'Alas de Eco', s: 'Alas', rar: 5, uses: 1, dur: 16, d: 'Vuelo libre 16 s: Espacio sube, Shift acelera' },
   hielo: { n: 'Rayo de Hielo', s: 'Hielo', rar: 3, uses: 3, d: 'Apuntá a otro jugador y lo congelás 5 s (no lastima)' },
   trampolin: { n: 'Trampolín', s: 'Trampolín', rar: 1, uses: 2, d: 'Lo apoyás en el piso: el que salta arriba sale volando' },
-  portal: { n: 'Portales', s: 'Portal', rar: 4, uses: 1, d: 'Un portal a tus pies y otro donde apuntás, durante 25 s' },
+  portal: { n: 'Portales', s: 'Portal', rar: 4, uses: 2, d: 'Dos tiros: el primero pone el portal naranja donde apuntás y el segundo el azul. Entrás por uno y salís por el otro, ida y vuelta, durante 30 s' },
   nube: { n: 'Nube Saltarina', s: 'Nube', rar: 2, uses: 2, d: 'Una nube te levanta 9 metros y te sostiene un rato' },
   iman: { n: 'Imán de Monedas', s: 'Imán', rar: 2, uses: 1, dur: 12, d: 'Las monedas cercanas vuelan hacia vos durante 12 s' },
   globos: { n: 'Globos', s: 'Globos', rar: 1, uses: 2, dur: 6, d: 'Te elevan despacio 6 s y después planeás' },
@@ -309,7 +309,7 @@ function collide(c) {
       if (d2 < rr * rr && fy < s.top - 0.4) { const d = Math.sqrt(d2) || 0.001; c.pos.x = s.x + (dx / d) * rr; c.pos.z = s.z + (dz / d) * rr; }
     } else if (s.kind === 'box') {
       if (fy >= s.maxY - 0.75 || fy + 1.8 <= s.minY) continue;
-      if (s.k === 'ceil' && s.minY - fy > 1.0) { if (c.vel.y > 0) c.vel.y = 0; c.pos.y = Math.min(c.pos.y, s.minY - 1.8); continue; } /* techo: golpe de cabeza, no empujón */
+      if (s.k === 'ceil' && s.minY - fy > 1.0) { if (c.pos.x > s.minX && c.pos.x < s.maxX && c.pos.z > s.minZ && c.pos.z < s.maxZ) { if (c.vel.y > 0) c.vel.y = 0; c.pos.y = Math.min(c.pos.y, s.minY - 1.8); } continue; } /* techo: golpe de cabeza, no empujón */
       if (c.pos.x < s.minX - R || c.pos.x > s.maxX + R || c.pos.z < s.minZ - R || c.pos.z > s.maxZ + R) continue;
       const qx = clamp(c.pos.x, s.minX, s.maxX), qz = clamp(c.pos.z, s.minZ, s.maxZ);
       const dx = c.pos.x - qx, dz = c.pos.z - qz, d2 = dx * dx + dz * dz;
@@ -1554,6 +1554,37 @@ function placePortals(c) {
   c.portCd = 1.2;
   return true;
 }
+/* --- Portales del jugador: dos tiros, uno por cada portal --- */
+function portalMesh(x, y, z, ry, col) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.11, 10, 36), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); ring.position.y = 1.2; g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); disc.position.y = 1.2; g.add(disc);
+  return g;
+}
+function shootPortal(c) {
+  const { o, d } = aimRay();
+  const dh = V3(d.x, 0, d.z); if (dh.lengthSq() < 0.01) dh.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); dh.normalize();
+  const hit = castRay(o, d, 60, c, false);
+  let tx = o.x + d.x * 40, tz = o.z + d.z * 40;
+  if (hit && hit.point) { tx = hit.point.x - dh.x * 1.2; tz = hit.point.z - dh.z * 1.2; }
+  const ty = groundAt(tx, tz, hit && hit.point ? hit.point.y + 0.5 : c.pos.y + 10);
+  if (!isFinite(ty) || (mode === 'lava' && lava && lava.on && ty < lavaY + 0.2)) { banner('Ahí no se puede poner un portal', 1.2); return false; }
+  const from = V3(c.pos.x + Math.sin(c.yaw) * 0.45, c.pos.y + 1.35, c.pos.z + Math.cos(c.yaw) * 0.45), ry = Math.atan2(dh.x, dh.z);
+  const A = c.portalA && gprops.includes(c.portalA) && !c.portalA.to ? c.portalA : null;
+  if (!A) {
+    const P = addProp({ type: 'portal', x: tx, y: ty, z: tz, to: null, r: 1.0, life: 60, mesh: portalMesh(tx, ty, tz, ry, PORTAL_C[0]), owner: c });
+    c.portalA = P;
+    GX.fx.beam(from, V3(tx, ty + 1.2, tz), PORTAL_C[0], 0.05, 0.3);
+    banner('Portal naranja listo', 1.6, '', 'Tirá otra vez para poner el azul');
+    return true;
+  }
+  if (Math.hypot(tx - A.x, tz - A.z) < 4) { banner('Muy cerca del portal naranja', 1.2); return false; }
+  const B = addProp({ type: 'portal', x: tx, y: ty, z: tz, to: { x: A.x, y: A.y, z: A.z }, r: 1.0, life: 30, mesh: portalMesh(tx, ty, tz, ry, PORTAL_C[1]), owner: c });
+  A.to = { x: B.x, y: B.y, z: B.z }; A.life = 30; c.portalA = null;
+  GX.fx.beam(from, V3(tx, ty + 1.2, tz), PORTAL_C[1], 0.05, 0.3);
+  banner('¡Portales conectados!', 1.6, '', 'Entrás por uno y salís por el otro, ida y vuelta (30 s)');
+  return true;
+}
 /* --- Nube Saltarina: plataforma que sube (usa el mismo suelo que las balsas) --- */
 function cloudUp(c) {
   const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.96 });
@@ -1692,7 +1723,9 @@ function useNewGadget(c, type, G0) {
   switch (type) {
     case 'hielo': iceRay(c); c._gT = null; return true;
     case 'trampolin': return placeTramp(c);
-    case 'portal': return placePortals(c);
+    case 'portal':
+      if (!c.isPlayer) { const ok = placePortals(c); if (ok) { const it = c.inv.find((i) => i && i.type === 'portal'); if (it) it.uses = 1; } return ok; }
+      return shootPortal(c);
     case 'nube': return cloudUp(c);
     case 'iman': c.magT = G0.dur * k; return true;
     case 'globos': c.fly = { kind: 'globos', t: G0.dur * k, dur: G0.dur * k }; c.grap = null; c.state = 'ground'; c.h.glider.visible = false; if (c.onGround) { c.vel.y = 3; c.onGround = false; } return true;
@@ -1782,7 +1815,7 @@ function updateGadgetsWorld(dt) {
     } else if (P.type === 'portal') {
       P.mesh.children[1].rotation.z += dt * 2; P.mesh.children[0].scale.setScalar(1 + Math.sin(time * 5) * 0.04);
       for (const c of everyone) {
-        if (!c.alive || c.state === 'blimp' || c.portCd > 0) continue;
+        if (!P.to || !c.alive || c.state === 'blimp' || c.portCd > 0) continue;
         if (Math.hypot(c.pos.x - P.x, c.pos.z - P.z) < P.r && Math.abs(c.pos.y - P.y) < 1.8) {
           const T = P.to, a = Math.atan2(T.x - P.x, T.z - P.z);
           c.pos.set(T.x + Math.sin(a) * 1.8, T.y + 0.1, T.z + Math.cos(a) * 1.8); c.vel.set(0, 0, 0); c.portCd = 1.6; c.nav = null;
@@ -1830,7 +1863,7 @@ function gadgetSpeed(c) {
   if (c.bigT > 0) k *= 1.25;
   return k;
 }
-const jumpV = (c) => (c.bootT > 0 ? 15.5 : 9.2) * (c.agT > 0 ? 1.45 : 1) * (c.bigT > 0 ? 1.35 : 1) * (c.abil && c.abil.k === 'salto' ? 1 + c.abil.v : 1);
+const jumpV = (c) => (c.bootT > 0 ? 15.5 : 9.2) * (c.agT > 0 ? 1.6 : 1) * (c.bigT > 0 ? 1.35 : 1) * (c.abil && c.abil.k === 'salto' ? 1 + c.abil.v : 1);
 
 /* la IA usa los objetos nuevos según lo que pasa en su modo */
 function botGadgets(b) {
