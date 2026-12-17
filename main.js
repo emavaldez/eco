@@ -5003,7 +5003,6 @@ function goLobby() {
   showLobbyAvatar(SHOP.wallet().eq); renderMenu();
 }
 const MODE_INFO = {
-  doble: ['Modo Eco', `${ECO_MISSIONS.length} misiones con tu copia`, 'Grabá un recorrido y cooperá con tu Eco.'],
   br: ['Battle Royale', 'Último en brillar', 'Saltá del dirigible con 99 Ecos. Tu luz se gasta de a poco: juntá orbes, abrí cofres y robale luz a los demás con un toque. Si te quedás sin luz, quedás afuera. Afuera de la zona, la tormenta te apaga más rápido.'],
   esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
   carrera: ['Carrera de Ecos', 'Dos pistas: isla o ciudad', 'Una carrera de 100 jugadores, por los caminos de la isla o por las calles de la ciudad. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas. Tu mejor tiempo queda guardado como un fantasma que corre con vos.'],
@@ -5014,6 +5013,7 @@ const MODE_INFO = {
   bandera: ['Atrapá la Bandera', 'Nuevo · rojos contra azules', 'Dos equipos de 50 en la ciudad, cada uno con su bandera. Agarrá la bandera rival y llevala hasta la zona de tu color, alrededor de tu base. Si alguien te toca mientras la llevás, la soltás. Tocá al que lleva tu bandera para recuperarla. Gana el primer equipo que hace 3 puntos.'],
   estrellas: ['Lluvia de Estrellas', 'Nuevo · juntá las que caen', 'Del cielo caen estrellas por toda la isla, y cada 30 segundos una Estrella Gigante que vale 10. Juntá todas las que puedas. Con clic empujás a los demás y se les caen algunas estrellas. Gana el que más tiene a los 4 minutos.'],
   lava: ['El Piso es Lava', 'Gana el último en pie', 'La lava sube desde el mar. Buscá los cerros, construí rampas, subite a las balsas de roca que flotan y agarrá lo que cae del cielo: jetpacks, burbujas, alas. La lava no para nunca: gana el último que queda vivo.'],
+  doble: ['Modo Eco', `${ECO_MISSIONS.length} misiones con tu copia`, 'Grabá un recorrido y cooperá con tu Eco.'],
 };
 const MODE_LOCATIONS = {
   doble: { name: 'Pabellón costero', art: 'doble' },
@@ -5055,7 +5055,7 @@ function renderMenu() {
   { const AB = SHOP.abilityOf(av); $('avAbil').textContent = `${AB.i} ${AB.n}: ${AB.d}`; }
   const modes = $('modes');
   if (!modes.children.length) {
-    modes.innerHTML = Object.entries(MODE_INFO).map(([k, [n, s]]) => `<button class="mode" data-m="${k}"><b>${esc(n)}</b>${k === 'doble' ? `<span>${esc(s)}</span>` : ''}</button>`).join('');
+    modes.innerHTML = Object.entries(MODE_INFO).map(([k, [n, s]]) => `<button class="mode" data-m="${k}"><b>${esc(n)}</b><span>${esc(s)}</span></button>`).join('');
   }
   for (const button of modes.children) {
     const selected = button.dataset.m === mode;
@@ -5419,7 +5419,6 @@ for (const id of ['quality', 'quality2']) $(id).addEventListener('change', (e) =
   $('loading').hidden = true; $('play').disabled = false;
   if (!saved) autoQ = { t: 0, n: 0, sum: 0 };
   showLobbyAvatar(SHOP.wallet().eq);
-  mode = 'doble';
   renderMenu();
   queueThumbs(SHOP.AVATARS.filter((a) => SHOP.owns(a.id)));
 })();

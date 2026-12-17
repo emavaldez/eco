@@ -201,6 +201,9 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 #menu button.mode{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:9px 10px;border:1px solid #314653;border-radius:6px;background:#192a36;color:#e7eff2;box-shadow:none;font:900 12.5px/1.18 'Nunito',system-ui,sans-serif;text-align:left}
 #menu button.mode::after{content:'';display:block;flex:none;width:.34em;height:.34em;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.65}
 #menu button.mode:hover{background:#273d4b;border-color:#759398}
+#menu button.mode:not([data-m="doble"]){display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+#menu button.mode:not([data-m="doble"]) span{grid-column:1;font-size:10.5px;opacity:.85;font-weight:700}
+#menu button.mode:not([data-m="doble"])::after{grid-column:2;grid-row:1/3}
 #menu button.mode[data-m="doble"]{grid-column:1/-1;min-height:52px;justify-content:flex-start;padding-inline:12px}
 #menu button.mode[data-m="doble"] b{font:400 21px/1 'Lilita One',system-ui,sans-serif;margin-right:auto}
 #menu button.mode[data-m="doble"] span{font-size:11px}
@@ -476,14 +479,14 @@ button.alink:active{transform:none}
     </header>
     <div class="lobby-grid">
       <section class="mode-preview" aria-labelledby="modeTitle">
-        <figure class="mode-art" id="modeFigure" data-location="doble">
-          <img id="modeArt" src="assets/modes/doble.webp" width="720" height="480" alt="" decoding="async">
+        <figure class="mode-art" id="modeFigure" data-location="isla">
+          <img id="modeArt" src="assets/modes/isla-real.webp" width="720" height="480" alt="" decoding="async">
         </figure>
         <p class="mode-illustration-label">Ilustración</p>
         <div class="feature-content">
-          <h2 id="modeTitle">Modo Eco</h2>
-          <p class="mode-context" id="modeLocation">Pabellón costero</p>
-          <p class="mdesc" id="modeDesc">Grabá un recorrido y cooperá con tu Eco.</p>
+          <h2 id="modeTitle">Battle Royale</h2>
+          <p class="mode-context" id="modeLocation">Isla</p>
+          <p class="mdesc" id="modeDesc">Saltá del dirigible con 99 Ecos.</p>
           <div id="escRow" class="qual" hidden>Tu rol se sortea al empezar: ¿te toca esconderte o buscar?</div>
           <div id="raceRow" class="qual" hidden><label>Pista <select id="raceTrack"><option value="isla">Vuelta a la Isla</option><option value="ciudad">Vuelta a la Ciudad</option></select></label></div>
           <div id="ecoMissionRow" class="qual" hidden><label>Misión <select id="ecoMission"></select></label><span id="ecoProgress"></span></div>
