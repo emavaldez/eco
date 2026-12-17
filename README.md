@@ -55,7 +55,7 @@ En el celular aparecen controles táctiles: joystick a la izquierda, deslizar a 
 
 ## Cuentas
 
-Con una cuenta las monedas, skins, picos y emotes quedan guardados en la nube; hay historial de partidas y ranking semanal. Se activa cuando `cloud-config.js` tiene los datos de AWS: ver `backend/README.md`. Sin esos datos el juego guarda solo en el navegador, como siempre.
+Con una cuenta las monedas, skins, picos y emotes quedan guardados en la nube; hay historial de partidas y ranking semanal. Usa Firebase (plan gratis): se entra con mail y contraseña o con Google. Se activa cuando `cloud-config.js` tiene los datos del proyecto: ver `firebase/README.md`. Sin esos datos el juego guarda solo en el navegador, como siempre.
 
 ## Correrlo en tu compu
 
@@ -76,7 +76,7 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).
 - `shop.js`: catálogo de avatares, monedero y compras.
-- `cloud.js` y `cloud-config.js`: login con Cognito y guardado en la cuenta.
-- `backend/`: la API (Lambda), la plantilla de AWS y el script para desplegarla. Vercel no la publica (`.vercelignore`).
+- `cloud.js` y `cloud-config.js`: login con Firebase y guardado en la cuenta.
+- `firebase/`: las reglas de seguridad de la base (`firestore.rules`) y cómo crear el proyecto. Vercel no la publica (`.vercelignore`).
 
 Para desplegar en Vercel no hace falta configurar nada: importá el repositorio y cada `git push` publica una versión nueva.

@@ -5459,11 +5459,13 @@ window.__eco = {
 };
 
 
-/* ---------- cuentas: login, guardado en la nube, historial y ranking ---------- */
-const GUEST_KEY = 'eco-guest-v1';
+/* ---------- cuentas (Firebase): login, guardado en la nube, historial y ranking ---------- */
+const GUEST_KEY = 'eco-guest-v1', FLAG_KEY = 'eco-cloud-user';
 let acct = null, acctView = 'login', acctTab = 'hist', acctMail = '', acctMsg = '', acctBusy = false, acctMore = null, acctRank = null, cloudOn = false, cloudChain = Promise.resolve(), cloudSyncT = 0, delArm = false;
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
-function cloudQueue(fn) { cloudChain = cloudChain.then(fn).catch((e) => { console.warn('nube:', e.message); if (e.code === 'sin_sesion' || e.code === 'sesion_invalida') cloudLost(); }); return cloudChain; }
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
+function cloudQueue(fn) { cloudChain = cloudChain.then(fn).catch((e) => { console.warn('nube:', e.message); }); return cloudChain; }
 function refreshCoinViews() { if ($('menu') && !$('menu').hidden) renderMenu(); if ($('shopCoins')) $('shopCoins').textContent = SHOP.coins(); }
 function acctChip() {
   const b = $('acctBtn'); if (!b) return;
@@ -5479,59 +5481,57 @@ SHOP.onWalletChange(() => {
 async function pushSave() {
   if (!cloudOn) return;
   const sent = SHOP.exportWallet();
-  const r = await CLOUD.api('PUT', '/save', { save: sent });
-  /* si mientras tanto cambiaron las monedas (terminó una partida), manda el próximo guardado */
-  if (r.coins !== sent.coins && SHOP.coins() === sent.coins) { SHOP.setCoins(r.coins); refreshCoinViews(); }
-  if (acct) acct.profile.coins = r.coins;
+  const coins = await CLOUD.saveWallet(sent);
+  /* si mientras tanto cambiaron las monedas (terminó una partida), lo arregla el próximo guardado */
+  if (coins !== sent.coins && SHOP.coins() === sent.coins) { SHOP.setCoins(coins); refreshCoinViews(); }
+  if (acct) acct.profile.coins = coins;
 }
-function guestStore() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)); } catch (e) { return null; } }
-function guestKeep() { if (!guestStore()) { try { localStorage.setItem(GUEST_KEY, JSON.stringify({ w: SHOP.exportWallet(), imp: false })); } catch (e) { /* sin almacenamiento */ } } }
-/* trae la cuenta: la primera vez sube lo que tenías en este navegador */
+function guestStore() { try { return JSON.parse(lsGet(GUEST_KEY)); } catch (e) { return null; } }
+function guestKeep() { if (!guestStore()) lsSet(GUEST_KEY, JSON.stringify({ w: SHOP.exportWallet(), imp: false })); }
+/* trae la cuenta; la primera vez la crea con lo que tenías en este navegador */
 async function cloudBoot() {
-  const me = await CLOUD.api('GET', '/me');
-  if (!me.imported) {
-    const g = guestStore();
-    const fresh = !g || g.imp;
-    const w = fresh ? { coins: me.profile.coins, owned: ['base'], eq: 'base', games: 0 } : g.w;
-    const r = await CLOUD.api('PUT', '/save', { save: w, import: !fresh });
-    if (!fresh) { g.imp = true; try { localStorage.setItem(GUEST_KEY, JSON.stringify(g)); } catch (e) { /* nada */ } }
-    me.save = { ...w, coins: r.coins }; me.profile.coins = r.coins;
+  let me = await CLOUD.loadMe();
+  if (!me.exists) {
+    const g = guestStore(); const fresh = !g || g.imp;
+    const w = fresh ? { coins: CLOUD.LIMITS.startCoins, owned: ['base'], eq: 'base', games: 0 } : g.w;
+    await CLOUD.createProfile({ coins: w.coins, save: w, name: lsGet('eco-pending-name') });
+    if (!fresh) { g.imp = true; lsSet(GUEST_KEY, JSON.stringify(g)); }
+    me = await CLOUD.loadMe();
+  } else if (!me.profile.name && lsGet('eco-pending-name')) {
+    try { await CLOUD.setName(lsGet('eco-pending-name')); me.profile.name = lsGet('eco-pending-name'); } catch (e) { /* lo puede poner después */ }
   }
+  lsSet('eco-pending-name', null);
   SHOP.replaceWallet({ ...(me.save || {}), coins: me.profile.coins });
   acct = { profile: me.profile, history: me.history, week: me.week };
-  acctMore = me.history.length >= 20 ? me.history.at(-1).id : null;
-  cloudOn = true;
-  const pend = (() => { try { return localStorage.getItem('eco-pending-name'); } catch (e) { return null; } })();
-  if (!acct.profile.name && pend) { try { const r = await CLOUD.api('PUT', '/name', { name: pend }); acct.profile.name = r.name; } catch (e) { /* lo puede poner después */ } }
-  try { localStorage.removeItem('eco-pending-name'); } catch (e) { /* nada */ }
+  acctMore = me.history.length >= CLOUD.LIMITS.histPage ? me.history.at(-1).t : null;
+  cloudOn = true; lsSet(FLAG_KEY, '1');
   acctChip(); refreshCoinViews();
   if (state !== 'playing' && ready) showLobbyAvatar(SHOP.wallet().eq);
 }
-function cloudLost() {
-  cloudOn = false; acct = null; acctView = 'login'; acctMsg = 'Tu sesión venció. Entrá de nuevo para seguir guardando en tu cuenta.';
-  acctChip(); if (!$('acct').hidden) renderAcct();
+function leaveCloud(msg) {
+  clearTimeout(cloudSyncT);
+  cloudOn = false; acct = null; acctRank = null; delArm = false; lsSet(FLAG_KEY, null);
+  const g = guestStore(); SHOP.replaceWallet(g ? g.w : null);
+  acctView = 'login'; acctMsg = msg;
+  acctChip(); refreshCoinViews(); if (ready) showLobbyAvatar(SHOP.wallet().eq);
 }
 async function cloudLogout() {
   clearTimeout(cloudSyncT);
-  if (cloudOn) { try { await cloudQueue(pushSave); } catch (e) { /* nada */ } }
+  if (cloudOn) { await cloudQueue(pushSave); }
   await CLOUD.signOut();
-  cloudOn = false; acct = null;
-  const g = guestStore(); SHOP.replaceWallet(g ? g.w : null);
-  acctView = 'login'; acctMsg = 'Cerraste sesión. Lo que jugaste quedó guardado en tu cuenta.';
-  acctChip(); refreshCoinViews(); if (ready) showLobbyAvatar(SHOP.wallet().eq); renderAcct();
+  leaveCloud('ok:Cerraste sesión. Lo que jugaste quedó guardado en tu cuenta.');
 }
 /* se llama al terminar cada partida */
 function cloudMatch(ev) {
-  if (!cloudOn || ev.dur < 15) return;
+  if (!cloudOn || ev.dur < CLOUD.LIMITS.minDur) return;
   clearTimeout(cloudSyncT);
   cloudQueue(async () => {
     let r;
-    try { r = await CLOUD.api('POST', '/match', ev); } catch (e) { if (e.code !== 'red') throw e; await sleepMs(3000); r = await CLOUD.api('POST', '/match', ev); }
+    try { r = await CLOUD.reportMatch(ev, SHOP.exportWallet()); } catch (e) { if (e.code !== 'unavailable' && e.code !== 'sdk') throw e; await sleepMs(3000); r = await CLOUD.reportMatch(ev, SHOP.exportWallet()); }
     SHOP.setCoins(r.coins); refreshCoinViews();
     if (acct) {
       const P = acct.profile; P.coins = r.coins; P.games += 1; P.wins += ev.win ? 1 : 0; P.earned += r.match.coins;
-      if (P.wk !== acct.week) P.wkPts = 0;
-      P.wkPts = r.wkPts; acct.history.unshift(r.match); acct.history.length = Math.min(acct.history.length, 60); acctRank = null;
+      P.wk = r.wk; P.wkPts = r.wkPts; acct.week = r.wk; acct.history.unshift(r.match); acct.history.length = Math.min(acct.history.length, 60); acctRank = null;
     }
   });
   cloudSyncT = setTimeout(() => cloudQueue(pushSave), 1500);
@@ -5540,15 +5540,18 @@ function cloudMatch(ev) {
 /* ---------- ventana de la cuenta ---------- */
 const FIELD = (id, label, type, extra = '') => `<label class="af"><span>${label}</span><input id="${id}" type="${type}" ${extra}></label>`;
 function acctLink(v, t) { return `<button type="button" class="alink" data-v="${v}">${t}</button>`; }
-function fmtDay(t) { const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+const pad2 = (n) => String(n).padStart(2, '0');
+function fmtDay(t) { const d = new Date(t); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function fmtDate(ms) { const d = new Date(ms + 12 * 3600e3); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; }
 function histRow(m) {
   const I = MODE_INFO[m.mode]; const team = m.mode === 'congelados' || m.mode === 'bandera';
   const res = m.win ? '<b class="gold">Ganaste</b>' : team ? 'Perdió tu equipo' : m.place ? `Puesto ${m.place}` : '—';
   return `<tr><td>${fmtDay(m.t)}</td><td>${esc(I ? I[0] : m.mode)}</td><td>${res}</td><td class="num">+${m.coins + (m.mission || 0)}</td><td class="num">${fmtTime(m.dur)}</td></tr>`;
 }
+const GOOGLE_BTN = '<button type="button" class="ghost gbtn" id="googleB">Entrar con Google</button>';
 function renderAcct() {
   const B = $('acctBody'); if (!B) return;
-  const msg = acctMsg ? `<p class="amsg ${/ok:/.test(acctMsg) ? 'good' : ''}">${esc(acctMsg.replace(/^ok:/, ''))}</p>` : '';
+  const msg = acctMsg ? `<p class="amsg ${/^ok:/.test(acctMsg) ? 'good' : ''}">${esc(acctMsg.replace(/^ok:/, ''))}</p>` : '';
   if (!CLOUD.enabled()) {
     $('acctT').textContent = 'Cuenta';
     B.innerHTML = '<p>El inicio de sesión no está disponible en esta versión. Podés seguir jugando y el progreso de invitado se guarda en este navegador.</p>';
@@ -5569,102 +5572,108 @@ function renderAcct() {
     } else if (acctTab === 'rank') {
       if (!acctRank) { body = '<p class="note">Cargando el ranking…</p>'; loadRank(); }
       else {
-        const n = Number(acctRank.week.slice(6));
-        body = `<p class="note">Semana ${n}: suma las monedas que ganás en cada partida. Se reinicia el lunes.${P.name ? '' : ' Poné un nombre en la pestaña Cuenta para aparecer.'}</p>` + (acctRank.top.length ? `<table class="atab"><tbody>${acctRank.top.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.pos}</td><td>${esc(e.name)}</td><td class="num">${e.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nadie sumó puntos esta semana todavía.</p>');
+        const st = CLOUD.weekStart(acctRank.week);
+        body = `<p class="note">Semana del ${fmtDate(st)} al ${fmtDate(st + 6 * 864e5)}: suma las monedas que ganás en cada partida. Se reinicia el lunes.${P.name ? '' : ' Poné un nombre en la pestaña Cuenta para aparecer.'}</p>` + (acctRank.top.length ? `<table class="atab"><tbody>${acctRank.top.map((e) => `<tr class="${e.me ? 'me' : ''}"><td class="num">${e.pos}</td><td>${esc(e.name)}</td><td class="num">${e.pts}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nadie sumó puntos esta semana todavía.</p>');
       }
     } else {
+      const g = CLOUD.isGoogle();
       body = `<form id="nameF" class="arow">${FIELD('nameI', 'Nombre en el juego', 'text', `maxlength="16" value="${esc(P.name || '')}" autocomplete="nickname"`)}<button class="sm">Guardar</button></form>
-        <p class="note">Entraste con <b>${esc(CLOUD.email())}</b>. El nombre se ve en el ranking; el mail no lo ve nadie.</p>
-        <div class="arow"><button class="ghost sm" id="logoutB">Cerrar sesión</button><button class="ghost sm danger" id="delB">${delArm ? '¿Seguro? Se borra todo' : 'Borrar mi cuenta'}</button></div>
-        ${delArm ? '<p class="note">Se borran tu cuenta, tus monedas, tus skins y tu historial. No se puede deshacer.</p>' : ''}`;
+        <p class="note">Entraste con <b>${esc(CLOUD.email())}</b>${g ? ' (Google)' : ''}. El nombre se ve en el ranking; el mail no lo ve nadie.</p>
+        <div class="arow"><button class="ghost sm" id="logoutB">Cerrar sesión</button><button class="ghost sm danger" id="delB">Borrar mi cuenta</button></div>
+        ${delArm ? `<form id="delF" class="adel"><p class="note">Se borran tu cuenta, tus monedas, tus skins y tu historial. No se puede deshacer.</p>${g ? '' : FIELD('pwI', 'Escribí tu contraseña para confirmar', 'password', 'autocomplete="current-password" required')}<button class="sm danger">${g ? 'Confirmar con Google y borrar' : 'Borrar todo'}</button></form>` : ''}`;
     }
     B.innerHTML = `${msg}<div class="astats"><div><b>${P.games}</b><span>Partidas</span></div><div><b>${P.wins}</b><span>Victorias</span></div><div><b>${P.earned}</b><span>Monedas ganadas</span></div><div><b>${wk}</b><span>Puntos esta semana</span></div></div><div class="tabs atabs">${tabs}</div><div class="apane">${body}</div>`;
     return;
   }
+  if (CLOUD.loggedIn() && !cloudOn) { $('acctT').textContent = 'Tu cuenta'; B.innerHTML = msg || '<p class="note">Conectando con tu cuenta…</p>'; return; }
   const V = {
     login: ['Entrar', `<p class="note">Con una cuenta tus monedas, skins e historial quedan guardados y podés entrar al ranking semanal. Lo que ya tenés en este navegador pasa a tu cuenta la primera vez que entrás.</p>
+      ${GOOGLE_BTN}<p class="aor">o con tu mail</p>
       <form id="loginF">${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}${FIELD('pwI', 'Contraseña', 'password', 'autocomplete="current-password" required')}<button>Entrar</button></form>
       <p class="alinks">${acctLink('signup', 'Crear cuenta')} · ${acctLink('forgot', 'Olvidé mi contraseña')}</p>`],
-    signup: ['Crear cuenta', `<form id="signupF">${FIELD('nameI', 'Nombre en el juego', 'text', 'maxlength="16" minlength="3" required autocomplete="nickname"')}${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}${FIELD('pwI', 'Contraseña (8 o más, con un número)', 'password', 'autocomplete="new-password" minlength="8" required')}<button>Crear cuenta</button></form>
+    signup: ['Crear cuenta', `${GOOGLE_BTN}<p class="aor">o con tu mail</p><form id="signupF">${FIELD('nameI', 'Nombre en el juego', 'text', 'maxlength="16" minlength="3" required autocomplete="nickname"')}${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}${FIELD('pwI', 'Contraseña (8 o más, con un número)', 'password', 'autocomplete="new-password" minlength="8" required')}<button>Crear cuenta</button></form>
       <p class="note">Solo guardamos tu mail y tu nombre en el juego. El nombre se ve en el ranking; el mail no lo ve nadie.</p><p class="alinks">${acctLink('login', 'Ya tengo cuenta')}</p>`],
-    confirm: ['Confirmá tu mail', `<p class="note">Te mandamos un código a <b>${esc(acctMail)}</b>. Si no llega, mirá en correo no deseado.</p>
-      <form id="confirmF">${FIELD('codeI', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8" required')}${FIELD('pwI', 'Tu contraseña', 'password', 'autocomplete="current-password" required')}<button>Confirmar y entrar</button></form>
-      <p class="alinks">${acctLink('resend', 'Reenviar código')} · ${acctLink('login', 'Volver')}</p>`],
-    forgot: ['Olvidé mi contraseña', `<form id="forgotF">${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}<button>Mandame un código</button></form><p class="alinks">${acctLink('login', 'Volver')}</p>`],
-    reset: ['Nueva contraseña', `<p class="note">Si hay una cuenta con <b>${esc(acctMail)}</b>, te llegó un código.</p><form id="resetF">${FIELD('codeI', 'Código', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8" required')}${FIELD('pwI', 'Contraseña nueva (8 o más, con un número)', 'password', 'autocomplete="new-password" minlength="8" required')}<button>Cambiar y entrar</button></form><p class="alinks">${acctLink('login', 'Volver')}</p>`],
+    forgot: ['Olvidé mi contraseña', `<p class="note">Te mandamos un mail con un link para elegir una contraseña nueva.</p><form id="forgotF">${FIELD('mailI', 'Mail', 'email', `autocomplete="email" required value="${esc(acctMail)}"`)}<button>Mandame el link</button></form><p class="alinks">${acctLink('login', 'Volver')}</p>`],
   };
   const [t, html] = V[acctView] || V.login;
   $('acctT').textContent = t; B.innerHTML = msg + html;
-  B.querySelectorAll('button').forEach((x) => { x.disabled = acctBusy && !x.classList.contains('alink'); });
+}
+/* muestra un aviso sin redibujar la ventana, para no borrar lo que ya escribió */
+function acctNote(text) {
+  const B = $('acctBody'); let m = B.querySelector('.amsg');
+  if (!m) { m = document.createElement('p'); m.className = 'amsg'; B.prepend(m); }
+  m.className = 'amsg'; m.textContent = text;
 }
 async function loadRank() {
-  try { acctRank = await CLOUD.api('GET', '/rank'); } catch (e) { acctRank = { week: acct.week, top: [] }; acctMsg = e.message; }
+  try { acctRank = await CLOUD.rank(); } catch (e) { acctRank = { week: acct.week, top: [] }; acctMsg = e.message; }
   if (!$('acct').hidden && acctTab === 'rank') renderAcct();
 }
 function openAcct() {
   acctMsg = ''; delArm = false;
-  if (!cloudOn && CLOUD.enabled() && CLOUD.hostOk() && CLOUD.loggedIn()) { acctMsg = 'Conectando con tu cuenta…'; cloudQueue(cloudBoot).then(() => { acctMsg = ''; if (!$('acct').hidden) renderAcct(); }); }
   $('menu').hidden = true; $('acct').hidden = false; renderAcct();
+  if (CLOUD.enabled() && CLOUD.hostOk() && !cloudOn) {
+    acctDo(async () => { if (await CLOUD.whenReady()) await cloudQueue(cloudBoot); });
+  }
   const f = $('acct').querySelector('input'); if (f && !f.value) f.focus();
 }
 function closeAcct() { $('acct').hidden = true; $('menu').hidden = false; renderMenu(); }
 async function acctDo(fn) {
   if (acctBusy) return; acctBusy = true; acctMsg = '';
   $('acctBody').querySelectorAll('button:not(.alink)').forEach((x) => { x.disabled = true; }); /* sin redibujar: los campos conservan lo escrito */
-  try { await fn(); } catch (e) { acctMsg = e.message || 'Algo salió mal.'; if (e.code === 'UserNotConfirmedException') acctView = 'confirm'; }
+  try { await fn(); } catch (e) { acctMsg = e.message || 'Algo salió mal.'; }
   acctBusy = false; renderAcct();
 }
-async function acctEnter(mail, pw) {
-  await CLOUD.signIn(mail, pw);
+async function acctEnter(login) {
   guestKeep();
-  await cloudQueue(cloudBoot);
-  if (!cloudOn) throw new Error('No se pudo cargar tu cuenta. Probá de nuevo.');
+  await login();
+  let err = null;
+  await cloudQueue(async () => { try { await cloudBoot(); } catch (e) { err = e; } });
+  if (err || !cloudOn) { await CLOUD.signOut(); throw err || new Error('No se pudo cargar tu cuenta. Probá de nuevo.'); }
   acctTab = 'hist'; acctMsg = `ok:¡Hola${acct.profile.name ? ', ' + acct.profile.name : ''}! Tu progreso se guarda en tu cuenta.`;
 }
 $('acctBtn').addEventListener('click', openAcct);
 $('acctClose').addEventListener('click', closeAcct);
 $('acctBody').addEventListener('click', (e) => {
   const L = e.target.closest('.alink');
-  if (L) {
-    const m = $('mailI'); if (m && m.value) acctMail = m.value.trim();
-    if (L.dataset.v === 'resend') { acctDo(async () => { await CLOUD.resend(acctMail); acctMsg = 'ok:Te mandamos otro código.'; }); return; }
-    acctView = L.dataset.v; acctMsg = ''; renderAcct(); return;
-  }
+  if (L) { const m = $('mailI'); if (m && m.value) acctMail = m.value.trim(); acctView = L.dataset.v; acctMsg = ''; renderAcct(); return; }
+  if (e.target.closest('#googleB')) { acctDo(() => acctEnter(() => CLOUD.signInGoogle())); return; }
   const T = e.target.closest('[data-at]');
   if (T) { acctTab = T.dataset.at; acctMsg = ''; delArm = false; renderAcct(); return; }
   if (e.target.id === 'acctMoreB') {
-    acctDo(async () => { const r = await CLOUD.api('GET', `/history?before=${encodeURIComponent(acctMore)}`); acct.history.push(...r.history); acctMore = r.history.length >= 20 ? r.history.at(-1).id : null; });
+    acctDo(async () => { const h = await CLOUD.history(acctMore); acct.history.push(...h); acctMore = h.length >= CLOUD.LIMITS.histPage ? h.at(-1).t : null; });
     return;
   }
   if (e.target.id === 'logoutB') { acctDo(cloudLogout); return; }
-  if (e.target.id === 'delB') {
-    if (!delArm) { delArm = true; renderAcct(); return; }
-    acctDo(async () => { clearTimeout(cloudSyncT); await CLOUD.deleteAccount(); cloudOn = false; acct = null; delArm = false; const g = guestStore(); SHOP.replaceWallet(g ? g.w : null); acctView = 'login'; acctMsg = 'ok:Borramos tu cuenta y todos sus datos.'; acctChip(); refreshCoinViews(); if (ready) showLobbyAvatar(SHOP.wallet().eq); });
-  }
+  if (e.target.id === 'delB') { delArm = !delArm; acctMsg = ''; renderAcct(); }
 });
 $('acctBody').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = (id) => ($(id) ? $(id).value : '');
-  const id = e.target.id;
-  const code = v('codeI'), pw = v('pwI'), nameV = v('nameI');
-  if (id === 'loginF') { acctMail = v('mailI').trim(); acctDo(() => acctEnter(acctMail, pw)); }
+  const id = e.target.id, pw = v('pwI'), nameV = v('nameI');
+  if (id === 'loginF') { acctMail = v('mailI').trim(); acctDo(() => acctEnter(() => CLOUD.signIn(acctMail, pw))); }
   else if (id === 'signupF') {
     const name = nameV.replace(/\s+/g, ' ').trim(); acctMail = v('mailI').trim();
-    if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) { acctMsg = 'El nombre tiene que tener de 3 a 16 letras o números.'; renderAcct(); return; }
-    if (pw.length < 8 || !/\d/.test(pw)) { acctMsg = 'La contraseña tiene que tener al menos 8 caracteres y un número.'; renderAcct(); return; }
-    acctDo(async () => { await CLOUD.signUp(acctMail, pw); try { localStorage.setItem('eco-pending-name', name); } catch (er) { /* nada */ } acctView = 'confirm'; });
-  } else if (id === 'confirmF') {
-    acctDo(async () => { await CLOUD.confirm(acctMail, code); await acctEnter(acctMail, pw); });
+    if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) { acctNote('El nombre tiene que tener de 3 a 16 letras o números.'); return; }
+    if (pw.length < 8 || !/\d/.test(pw)) { acctNote('La contraseña tiene que tener al menos 8 caracteres y un número.'); return; }
+    lsSet('eco-pending-name', name);
+    acctDo(() => acctEnter(() => CLOUD.signUp(acctMail, pw)));
   } else if (id === 'forgotF') {
-    acctMail = v('mailI').trim(); acctDo(async () => { await CLOUD.forgot(acctMail); acctView = 'reset'; });
-  } else if (id === 'resetF') {
-    acctDo(async () => { await CLOUD.resetPassword(acctMail, code, pw); await acctEnter(acctMail, pw); });
+    acctMail = v('mailI').trim(); acctDo(async () => { await CLOUD.forgot(acctMail); acctMsg = `ok:Si hay una cuenta con ${acctMail}, te llegó un mail con el link. Mirá también en correo no deseado.`; acctView = 'login'; });
   } else if (id === 'nameF') {
-    acctDo(async () => { const r = await CLOUD.api('PUT', '/name', { name: nameV }); acct.profile.name = r.name; acctRank = null; acctChip(); acctMsg = 'ok:Listo, ese es tu nombre.'; });
+    const name = nameV.replace(/\s+/g, ' ').trim();
+    if (!/^[\p{L}\p{N} _.-]{3,16}$/u.test(name)) { acctNote('Ese nombre no se puede usar: de 3 a 16 letras o números.'); return; }
+    acctDo(async () => {
+      try { await CLOUD.setName(name); } catch (er) { if (er.code === 'permission-denied') throw new Error('Ese nombre no se puede usar: de 3 a 16 letras o números, sin malas palabras.'); throw er; }
+      acct.profile.name = name; acctRank = null; acctChip(); acctMsg = 'ok:Listo, ese es tu nombre.';
+    });
+  } else if (id === 'delF') {
+    acctDo(async () => { await cloudChain; await CLOUD.deleteAccount(pw); leaveCloud('ok:Borramos tu cuenta y todos sus datos.'); });
   }
 });
 acctChip();
-if (CLOUD.enabled() && CLOUD.loggedIn() && CLOUD.hostOk()) cloudQueue(cloudBoot);
+/* si ya habías entrado en este navegador, se conecta solo (el sistema de cuentas se carga recién ahí) */
+if (CLOUD.enabled() && CLOUD.hostOk() && lsGet(FLAG_KEY)) {
+  CLOUD.whenReady().then((on) => (on ? cloudQueue(cloudBoot) : lsSet(FLAG_KEY, null))).catch((e) => console.warn('nube:', e.message));
+}
 /* gancho para pruebas */
 Object.defineProperties(window.__eco, { acct: { get: () => acct }, cloudOn: { get: () => cloudOn }, cloudIdle: { value: () => cloudChain }, openAcct: { value: openAcct } });
-

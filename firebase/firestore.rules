@@ -1,0 +1,107 @@
+rules_version = '2';
+
+// ECO · reglas de la base. Reemplazan al servidor: nadie lee ni toca datos ajenos,
+// y las monedas solo suben con partidas, con topes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+
+    // días y semanas en hora de Argentina (UTC-3); la semana empieza el lunes
+    function dayIdx(t) { return math.floor((t.toMillis() - 10800000) / 86400000); }
+    function weekIdx(t) { return math.floor((t.toMillis() - 10800000 + 259200000) / 604800000); }
+    function oneDay() { return duration.value(1, 'd'); }
+
+    function userKeys() {
+      return ['name', 'coins', 'games', 'wins', 'earned', 'wk', 'wkPts', 'misDay', 'misSum', 'last', 'lastMatch', 'created', 'byMode', 'save'];
+    }
+    function okName(n) {
+      return n == null || (n is string && n.matches('^[\\p{L}\\p{N} _.-]{3,16}$')
+        && !n.lower().matches('.*(puto|puta|mierda|pija|concha|verga|forro|pelotud|culiad|nazi|hitler|porn|sexo|fuck|shit|bitch|nigg).*'));
+    }
+    function okSave(s) {
+      return s is map
+        && s.keys().hasOnly(['owned', 'emotes', 'picks', 'eq', 'emote', 'pick', 'games', 'mis'])
+        && (!('owned' in s) || (s.owned is list && s.owned.size() <= 3000))
+        && (!('emotes' in s) || (s.emotes is list && s.emotes.size() <= 500))
+        && (!('picks' in s) || (s.picks is list && s.picks.size() <= 500))
+        && (!('mis' in s) || s.mis is map);
+    }
+    function okUser(d) {
+      return d.keys().hasOnly(userKeys()) && d.keys().hasAll(userKeys())
+        && d.coins is int && d.coins >= 0 && d.games is int && d.wins is int && d.earned is int
+        && d.wk is int && d.wkPts is int && d.misDay is int && d.misSum is int && d.misSum >= 0 && d.misSum <= 1200
+        && d.last is timestamp && d.created is timestamp && d.lastMatch is string
+        && d.byMode is map && d.byMode.size() <= 12 && okName(d.name) && okSave(d.save);
+    }
+    function okMatch(m) {
+      return m.keys().hasOnly(['t', 'mode', 'place', 'win', 'coins', 'mission', 'dur', 'stats'])
+        && m.mode in ['br', 'esc', 'carrera', 'tesoro', 'lava', 'corona', 'congelados', 'papa', 'bandera', 'estrellas']
+        && m.coins is int && m.coins >= 0 && m.coins <= 1500
+        && m.mission is int && m.mission >= 0 && m.mission <= 1200
+        && m.win is bool && (m.place == null || (m.place is int && m.place >= 1 && m.place <= 200))
+        && m.dur is int && m.dur >= 15 && m.dur <= 3600
+        && m.stats is map && m.stats.size() <= 8;
+    }
+    // guardar compras y lo equipado: las monedas no pueden subir
+    function isSave(d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['save', 'coins']) && d.coins <= o.coins;
+    }
+    function isName(d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['name']);
+    }
+    // terminar una partida: va junto con el documento de la partida, en la misma escritura
+    function isMatch(uid, d, o) {
+      return d.lastMatch != o.lastMatch && d.lastMatch.size() > 0
+        && d.diff(o).affectedKeys().hasOnly(['coins', 'games', 'wins', 'earned', 'misDay', 'misSum', 'wk', 'wkPts', 'last', 'lastMatch', 'byMode', 'save'])
+        && d.last == request.time && request.time > o.last + duration.value(15, 's')
+        && matchFits(d, o, getAfter(/databases/$(database)/documents/users/$(uid)/matches/$(d.lastMatch)).data);
+    }
+    function matchFits(d, o, m) {
+      return m.t == request.time
+        && d.coins == o.coins + m.coins + m.mission
+        && d.games == o.games + 1 && d.wins == o.wins + (m.win ? 1 : 0) && d.earned == o.earned + m.coins
+        && d.misDay >= o.misDay && d.misDay >= dayIdx(request.time - oneDay()) && d.misDay <= dayIdx(request.time + oneDay())
+        && d.misSum == (d.misDay == o.misDay ? o.misSum : 0) + m.mission
+        && d.wk >= o.wk && d.wk >= weekIdx(request.time - oneDay()) && d.wk <= weekIdx(request.time + oneDay())
+        && d.wkPts == (d.wk == o.wk ? o.wkPts : 0) + m.coins;
+    }
+
+    function rankFits(week, r, u) {
+      return u.name != null && r.n == u.name && r.p == u.wkPts && week == string(u.wk);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owner(uid);
+      // al crear la cuenta puede traer lo que tenía en el navegador, con tope de 50.000 monedas
+      allow create: if owner(uid) && okUser(request.resource.data)
+        && request.resource.data.coins <= 50000
+        && request.resource.data.games == 0 && request.resource.data.wins == 0 && request.resource.data.earned == 0
+        && request.resource.data.wkPts == 0 && request.resource.data.misSum == 0
+        && request.resource.data.last == request.time && request.resource.data.created == request.time
+        && request.resource.data.lastMatch == '';
+      allow update: if owner(uid) && okUser(request.resource.data)
+        && (isSave(request.resource.data, resource.data)
+          || isName(request.resource.data, resource.data)
+          || isMatch(uid, request.resource.data, resource.data));
+
+      match /matches/{mid} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && okMatch(request.resource.data)
+          && request.resource.data.t == request.time
+          && getAfter(userPath(uid)).data.lastMatch == mid;
+      }
+    }
+
+    // ranking semanal: lo ve cualquiera con cuenta; cada uno escribe solo su fila, igual a su perfil
+    match /ranks/{week}/players/{uid} {
+      allow read: if signedIn();
+      allow delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['n', 'p'])
+        && rankFits(week, request.resource.data, getAfter(userPath(uid)).data);
+    }
+  }
+}
