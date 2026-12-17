@@ -40,6 +40,11 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 
 ## Registro
 
+- 17 de diciembre de 2026 · Nuevo inicio con Modo Eco destacado. Las diez misiones ahora tienen dos tramos, cambios de escenario y desafíos de altura, transporte y sincronización con el Eco.
+- 17 de diciembre de 2026 · Modo Eco reúne diez misiones elegibles, con desvíos, saltos, sensores, contactos con tiempo y progreso guardado. Segunda pasada visual sobre escenas 3D de isla, ciudad y lava con comparativas en el navegador.
+- 17 de diciembre de 2026 · Doble turno ya se puede jugar en una sala individual. El Eco repite el recorrido grabado y sostiene la placa para abrir el portón. Se detallaron el hormigón, las laderas, los materiales de gadgets y la ropa de avatares en el render compartido.
+- Diciembre de 2026 · El selector de modos muestra arte de la isla, la ciudad y la lava. La Máquina de Burbujas ganó una cúpula y detalles dorados. Bandera muestra el estado de los dos equipos y comparte los marcadores de forma con Mancha Congelada. La Ranura Eco muestra una pista en los diez modos. Los próximos prototipos están en [Propuestas de jugabilidad](PROPUESTAS-JUGABILIDAD.md).
+
 - Día 0 · Sin armas. 5 modos (Battle Royale de luz, Escondite en la ciudad, Carrera, Tesoro, Lava). Lobby con avatar en 3D. Tienda con 120 avatares y 4 exclusivos de cofres. Ciudad nueva de 81 manzanas. Casas con alero, macetas y buzón. Mansión con dinteles, faroles, topiarios y frontis.
 - Día 1 · Veredas de baldosas con cordón y cuneta, rejillas, tapas de alcantarilla, 162 semáforos y carteles con el nombre de las 20 calles. Hora del día en el lobby (mañana, mediodía, atardecer). Casas con garage y auto, y casas de dos pisos con escalera y dormitorio arriba (los Ecos suben a esconderse). Escondite: tecla H para silbar (+15 monedas, los buscadores te oyen y el silbido aparece en el mapa).
 - Día 2 · Olas de espuma que llegan a la orilla y reflejos más suaves. Lava con aire que tiembla por el calor, brasas que suben y humo. Flores silvestres en manchones y matas secas en el pasto; huellas de ruedas en los caminos de tierra. Patios traseros con cerco de madera y puerta, parrilla de ladrillo, pileta de lona o tendedero con ropa (90 en la isla). Carrera: segunda pista, Vuelta a la Ciudad (46 aros), y fantasma con tu mejor tiempo en cada pista.

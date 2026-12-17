@@ -2,12 +2,13 @@
 
 Jugalo en **https://eco-two-self.vercel.app** (se actualiza solo con cada `git push`).
 
-Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias de jugadores que juegan con su propio estilo. No hay armas ni violencia: todo se resuelve corriendo, escondiéndose, construyendo y tocando a los demás.
+Juego 3D en el navegador (three.js) con diez modos para competir con 99 **Ecos** y una sala individual para jugar con una copia tuya. No hay armas ni violencia: todo se resuelve corriendo, escondiéndose, construyendo y tocando a los demás.
 
 ## Modos
 
 | Modo | Mapa | De qué se trata |
 | --- | --- | --- |
+| **Modo Eco** | Faro, muelles, cantera, central e invernadero | Diez misiones de dos tramos. Grabá recorridos, subite a tu Eco, cruzá pasarelas que se retiran y sincronizá sensores. |
 | **Battle Royale** · Último en brillar | Isla | Saltás del dirigible. Juntás orbes de luz y abrís cofres. Con un toque le robás luz a otro jugador. Si te quedás sin luz, quedás afuera. La tormenta apaga a los que quedan fuera del círculo. |
 | **Escondite** | Ciudad | El rol se sortea. Uno busca y 99 se esconden en casas, locales, edificios, depósitos, parques y estacionamientos. Con la mano (`F`) y clic te convertís en un objeto (mesa, silla, planta, lámpara, sillón, heladera, tele…); `R` te devuelve. Cada jugador encontrado se suma a buscar. |
 | **Carrera de Ecos** | Isla o ciudad | Circuito de aros con pistas de turbo y cajas doradas que dan objetos. Tu mejor tiempo queda como un fantasma. Si te trabás, `R` te devuelve a la pista. |
@@ -18,6 +19,15 @@ Juego 3D en el navegador (three.js) con 100 jugadores: vos y 99 **Ecos**, copias
 | **Papa Caliente** | Ciudad | Hay papas calientes: tocá a alguien para pasársela. Cuando se termina la cuenta, el que la tiene se quema y queda afuera (sin lastimarse). Gana el último. |
 | **Atrapá la Bandera** | Ciudad | Rojos contra azules. Llevá la bandera rival hasta la zona de tu color; si te tocan mientras la llevás, la soltás. Gana el primero en hacer 3. |
 | **Lluvia de Estrellas** | Isla | Caen estrellas del cielo (y cada 30 s una gigante que vale 10). Con clic empujás y a los demás se les caen algunas. Gana el que más junta en 4 minutos. |
+
+### Modo Eco
+
+1. Elegí **Modo Eco** y una misión. **Doble turno** empieza con el portón conocido. Grabá cómo llegás a la placa y cruzá cuando tu Eco la sostenga. Al tocar la salida avanzás a **La cornisa del faro**.
+2. En las cornisas, grabá el camino hasta la placa. Después saltá encima del Eco y volvé a saltar desde ahí para subir. En los muelles, la pasarela se retira al empezar la repetición. Subite al Eco y dejá que te lleve. Además de saltar, podés acercarte y presionar **E** o tocar **Subir Eco**.
+3. En el invernadero y la central, grabá los sensores ámbar en orden. Al reproducir, pisá el contacto azul correspondiente mientras tu Eco pisa el ámbar. El HUD indica qué par sigue.
+4. Podés reintentar con la misma grabación o volver a grabar el tramo con **G**, **R** o **Reiniciar**. El progreso se marca al superar ambos tramos. Después podés volver al selector o pasar a la siguiente misión.
+
+Las diez misiones se pueden elegir desde el inicio. Las completadas quedan marcadas en el navegador. Estas partidas tienen su propio progreso y no dan monedas ni cuentan en el ranking. La grabación dura hasta que vuelvas a grabar o salgas de la sala.
 
 ## Objetos (ninguno lastima a nadie)
 
@@ -31,7 +41,7 @@ Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigrave
 
 Los aparatos que se apuntan (Rayo de Hielo, Lanzavallas, Portales, Lanzagarfio, Soplador, Máquina de Burbujas, Aspiradora, Linterna y Teletransportador) tienen aspecto realista: se llevan con las dos manos, cada pieza tiene su material (goma, plástico, cromo, metal, vidrio) y al usarlos tienen retroceso, sonido y un efecto en la punta.
 
-La **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma distinta en cada modo.
+En los modos competitivos, la **Ranura Eco** (tecla G) despliega una copia tuya que te ayuda de forma distinta en cada modo.
 
 ## Tienda de avatares
 
@@ -61,7 +71,8 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 ## Archivos
 
 - `index.html`: pantallas (lobby, tienda, HUD, pausa, final) y estilos.
-- `main.js`: reglas de los 10 modos, IA de los Ecos, objetos, física, HUD y minimapa.
+- `main.js`: reglas de los 11 modos, IA de los Ecos, objetos, física, HUD y minimapa.
+- `eco-missions.js` y `eco-course-room.js`: recorridos, objetivos, límites de tiempo y escenarios 3D de Modo Eco.
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).
 - `shop.js`: catálogo de avatares, monedero y compras.

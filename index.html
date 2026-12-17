@@ -6,6 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>ECO — juegos en una isla gigante</title>
 <meta name="description" content="ECO: Battle Royale de luz, Escondite en la ciudad, Carrera, Caza del Tesoro y El Piso es Lava. 100 jugadores, sin armas.">
+<link rel="icon" type="image/webp" href="logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
@@ -55,7 +56,17 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 .ecobox{border:2px solid rgba(70,242,226,.5);background:rgba(70,242,226,.08);border-radius:14px;padding:10px 14px;margin:0 0 16px}
 .ecobox p{margin:0}
 
-#hud{position:fixed;inset:0;pointer-events:none;font-family:'Lilita One',system-ui,sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#hud{position:fixed;inset:0;pointer-events:none;font-family:'Nunito',system-ui,sans-serif;font-weight:800;text-shadow:0 1px 5px rgba(0,0,0,.88)}
+#hud #map{border:1px solid rgba(230,239,235,.62);border-radius:7px}
+#hud .slot{background:rgba(17,25,27,.70);border-width:1px;border-radius:7px}
+#hud .slot.sel{box-shadow:0 0 0 1px rgba(238,248,242,.58),0 5px 12px rgba(0,0,0,.20)}
+#hud .slot.ecos{background:rgba(19,39,37,.78)}
+#hud #board,#hud #clue{border-radius:7px;background:rgba(18,25,28,.88)}
+#hud #board .bt{font:800 13px/1.35 'Nunito',system-ui,sans-serif}
+#hud #clue{border:1px solid rgba(214,179,105,.60)}
+#hud #banner{font-weight:900}
+#hud .role{background:rgba(15,33,34,.85);border-width:1px;border-radius:6px}
+#hud .role.seeker{background:rgba(49,26,25,.85)}
 #hud[hidden]{display:none}
 #cross{position:absolute;left:50%;top:50%;width:0;height:0}
 #cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
@@ -153,41 +164,125 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 @media (prefers-reduced-motion:reduce){.slot.ecos.ready,.slot.r5,.slot.r7,.rq,#banner.rqb{animation:none}#flash.mq,#flash.sec{animation-duration:.3s}}
 
 /* ---------- lobby ---------- */
-#menu{place-items:stretch;justify-items:start;padding:22px;background:linear-gradient(90deg,rgba(8,16,34,.78) 0%,rgba(8,16,34,.5) 36%,rgba(8,16,34,0) 58%)}
-.lobby{width:min(560px,100%);display:flex;flex-direction:column;gap:12px;align-self:center}
-.lobby h1.logo img{width:min(300px,70%)}
+#menu{--lobby-ink:#0e1923;--lobby-border:#314652;--lobby-muted:#abbec8;place-items:start center;align-content:start;padding:0 clamp(16px,4vw,62px) 24px;background:rgba(10,18,27,.94);scrollbar-color:#527078 var(--lobby-ink)}
+.lobby{width:min(100%,1360px);display:grid;gap:18px}
+.lobby-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:78px;border-bottom:1px solid var(--lobby-border)}
+.lobby-header h1{margin:0}
+.lobby-header h1 img{display:block;width:128px;height:auto}
+.lobby-header nav{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+#menu .lobby-nav{min-height:44px;padding:7px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:#eaf2f4;box-shadow:none;font:800 14px/1.2 'Nunito',system-ui,sans-serif}
+#menu .lobby-nav:hover{border-color:var(--lobby-border);background:#1c2e3b}
+#menu .lobby-nav[hidden]{display:none}
+#menu #owned{color:#abd5d0;white-space:nowrap;margin-left:5px;font-size:11px}
+#menu .coins{margin-inline-start:4px;border:1px solid var(--lobby-border);background:#20313c;font-size:18px;padding:7px 12px 7px 8px;font-variant-numeric:tabular-nums}
+#menu .coin{width:16px;height:16px}
+.lobby-grid{display:grid;grid-template-columns:minmax(0,2.13fr) minmax(270px,1fr);gap:clamp(16px,2.2vw,34px);align-items:start}
+.mode-preview{min-height:clamp(470px,67vh,660px);position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;border-radius:14px;background:#172f35;color:#fff}
+.mode-art{position:absolute;inset:0;z-index:-2;margin:0}
+.mode-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:68% 43%}
+.mode-art[data-location="lava"] img{object-position:60% 35%}
+.mode-art[data-location="doble"] img{object-position:65% 47%}
+.mode-illustration-label{position:absolute;top:12px;right:12px;margin:0;padding:3px 7px;border-radius:4px;background:#152630;color:#e7f2f4;font-size:10px;font-weight:800}
+.mode-preview::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(9,18,23,.86),rgba(9,18,23,.57) 40%,transparent 76%),linear-gradient(0deg,rgba(9,18,23,.98),rgba(9,18,23,.2) 66%,transparent 86%)}
+.feature-content{padding:clamp(22px,3.4vw,50px);width:100%;max-width:600px}
+#modeTitle{font-size:clamp(44px,6vw,91px);line-height:.94;letter-spacing:-.025em;text-wrap:balance;margin:0 0 10px}
+.mode-context{display:flex;align-items:center;gap:11px;flex-wrap:wrap;color:#dce9e8;font-size:13px;font-weight:900;margin:0 0 9px}
+.mode-context::before{content:'';width:23px;height:2px;background:var(--eco);opacity:.9}
+.mdesc{margin:0;color:#eef5f4;font-size:clamp(13px,1.2vw,16px);line-height:1.43;max-width:42ch;text-wrap:pretty}
+.feature-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:18px}
+#play{display:inline-flex;gap:28px;align-items:center;justify-content:space-between;min-width:168px;min-height:54px;font-size:24px;padding:12px 18px;border-radius:8px;box-shadow:none}
+#play:active{transform:translateY(1px);box-shadow:none}
+#play .play-arrow{font-family:system-ui;font-size:.95em}
+#menu #loading{min-width:164px;margin:0}
+#menu #loadTxt{color:#e2eded}
+.lobby-rail{display:grid;gap:20px}
+.rail-title{font-size:23px;letter-spacing:-.015em;margin:1px 0 10px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+#menu button.mode{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:9px 10px;border:1px solid #314653;border-radius:6px;background:#192a36;color:#e7eff2;box-shadow:none;font:900 12.5px/1.18 'Nunito',system-ui,sans-serif;text-align:left}
+#menu button.mode::after{content:'';display:block;flex:none;width:.34em;height:.34em;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.65}
+#menu button.mode:hover{background:#273d4b;border-color:#759398}
+#menu button.mode[data-m="doble"]{grid-column:1/-1;min-height:52px;justify-content:flex-start;padding-inline:12px}
+#menu button.mode[data-m="doble"] b{font:400 21px/1 'Lilita One',system-ui,sans-serif;margin-right:auto}
+#menu button.mode[data-m="doble"] span{font-size:11px}
+#menu button.mode.on{background:#b8f0e5;border-color:#b8f0e5;color:#17312e}
+#menu button.mode:active{transform:none}
+.lobby button:focus-visible,.lobby summary:focus-visible{outline:2px solid #e2fff6;outline-offset:2px}
+.missions{border-top:1px solid var(--lobby-border);padding:13px 0 0;font-size:12px;color:#e4edef}
+.missions .mt{font:400 18px/1.3 'Lilita One',system-ui,sans-serif;margin-bottom:8px}
+.missions .mi{display:grid;grid-template-columns:minmax(0,1fr) 50px auto;gap:7px;align-items:center;padding:3px 0}
+.missions .mi i{height:4px;border-radius:4px;overflow:hidden;background:#3a4c59}
+.missions .mi i b{display:block;height:100%;background:var(--sun)}
+.missions .mi em{font-style:normal;font-weight:900;font-size:11px;color:#f3d26e;white-space:nowrap}
+.missions .mi.ok i b{background:var(--eco)}
+.lobby-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-top:10px;border-top:1px solid var(--lobby-border);color:var(--lobby-muted)}
+.lobby-settings{max-width:66ch}
+.lobby-settings summary{display:list-item;cursor:pointer;padding:7px 2px;color:#e3eeef;font-size:14px;font-weight:900}
+.lobby-settings .row{margin:10px 0}
+.lobby-settings .note{margin:0}
+.avtag{text-align:right;font-size:12px}
+.avtag b{font:400 17px/1.2 'Lilita One',system-ui,sans-serif;color:#fff}
+.avtag span:not(.avab){margin-left:6px;font-weight:900}
+.help{font-size:13px;color:#c9dbe0;margin:0}
+.help kbd{font-size:12px}
+#menu :is(#escRow,#raceRow,#ecoMissionRow){margin-top:16px;color:#e7f4f0;font-size:13px}
+#menu :is(#escRow,#raceRow,#ecoMissionRow)[hidden],#ecoNext[hidden]{display:none}
+#ecoMissionRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px}
+#ecoMissionRow label{display:flex;align-items:center;gap:8px}
+#ecoMission{width:min(240px,48vw)}
+#ecoProgress{color:#abe6da;font-size:12px;font-weight:900}
+@media (max-width:760px) and (min-height:521px){
+  .lobby-grid{grid-template-columns:1fr}
+  .mode-preview{min-height:430px}
+}
+@media (max-height:620px) and (min-width:600px){
+  #menu{padding:0 12px 12px}
+  .lobby{gap:9px}
+  .lobby-header{min-height:50px}
+  .lobby-header h1 img{width:82px}
+  #menu .lobby-nav{min-height:40px;padding-inline:8px;font-size:12px}
+  #menu .coins{font-size:15px;padding:4px 8px}
+  .lobby-grid{grid-template-columns:minmax(0,1.75fr) minmax(220px,1fr);gap:13px}
+  .mode-preview{min-height:calc(100dvh - 104px);border-radius:9px}
+  .feature-content{padding:15px 16px}
+  #modeTitle{font-size:clamp(32px,5.1vw,48px);margin-bottom:6px}
+  .mode-context{font-size:11px;margin-bottom:6px}
+  .mdesc{font-size:12px;line-height:1.3;max-width:39ch}
+  #menu :is(#escRow,#raceRow,#ecoMissionRow){margin-top:8px;font-size:12px}
+  #menu .feature-content select{min-height:40px;padding:5px 8px;font-size:12px}
+  #ecoMission{width:min(172px,28vw)}
+  .feature-actions{margin-top:9px}
+  #play{min-height:45px;min-width:122px;font-size:20px;padding:7px 12px;gap:15px}
+  .lobby-rail{gap:12px}
+  .rail-title{font-size:17px;margin:1px 0 6px}
+  .modes{gap:4px;max-height:calc(100dvh - 119px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#56727a #16232d;padding:2px}
+  #menu button.mode{min-height:41px;font-size:11.5px;padding:5px 6px}
+  #menu button.mode[data-m="doble"]{min-height:41px;padding-inline:8px}
+  #menu button.mode[data-m="doble"] b{font-size:17px}
+  .lobby-foot{padding-top:3px}
+}
+@media (max-width:599px){
+  .lobby-header h1 img{width:83px}
+  #menu .lobby-nav{padding-inline:6px;font-size:12px}
+  #menu .coins{font-size:14px;padding:5px 7px}
+  #menu #owned{display:none}
+  .lobby-grid{grid-template-columns:1fr}
+  .mode-preview{min-height:365px}
+  .lobby-foot .avtag{display:none}
+}
+@media (max-height:450px){
+  body[data-mode="doble"] #end .mini{display:none}
+  body[data-mode="doble"] #end .card{padding:14px 18px}
+  body[data-mode="doble"] #end .stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0}
+  body[data-mode="doble"] #end .endrow{gap:6px}
+  body[data-mode="doble"] #end .endrow button{font-size:16px;padding:7px 12px;min-height:44px}
+}
 .topbar{position:fixed;top:18px;right:22px;display:flex;gap:10px;align-items:center;z-index:2}
 .coins{display:flex;align-items:center;gap:8px;background:rgba(11,19,38,.72);border:2px solid rgba(255,210,63,.5);border-radius:999px;padding:6px 16px 6px 8px;font:400 24px/1 'Lilita One',system-ui,sans-serif;color:var(--sun)}
 i.coin{display:inline-block;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c0,#f2c230 45%,#b8860f 80%);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 0 0 2px #8a6208;vertical-align:middle}
 button i.coin{width:18px;height:18px;margin-right:6px}
-.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-button.mode{font:400 16px/1.1 'Lilita One',system-ui,sans-serif;padding:12px 8px 10px;min-height:86px;background:rgba(18,30,58,.78);color:#fff;border:2px solid rgba(255,255,255,.16);box-shadow:0 4px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;border-radius:14px}
-button.mode span{font:800 11px/1.25 'Nunito',system-ui,sans-serif;color:#b9c6e4}
-button.mode.on{background:linear-gradient(160deg,#ffd23f,#f39c12);color:#3a2600;border-color:#fff}
-button.mode.on span{color:#5a3a00}
-button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
-.mdesc{background:rgba(11,19,38,.66);border:2px solid rgba(255,255,255,.12);border-radius:16px;padding:12px 16px;font-size:15px;color:#e6eefc;min-height:96px;margin:0}
-.missions{background:rgba(11,19,38,.66);border:2px solid rgba(255,255,255,.12);border-radius:16px;padding:8px 14px 10px;font-size:13px;color:#e6eefc}
-.missions .mt{font:400 15px/1.4 'Lilita One',system-ui,sans-serif;color:var(--sun);margin-bottom:2px}
-.missions .mi{display:grid;grid-template-columns:1fr 90px auto;gap:8px;align-items:center;padding:2px 0}
-.missions .mi i{display:block;height:7px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
-.missions .mi i b{display:block;height:100%;background:var(--sun);border-radius:5px}
-.missions .mi em{font-style:normal;font-weight:800;font-size:12px;color:#ffd23f;white-space:nowrap}
-.missions .mi.ok{opacity:.7}.missions .mi.ok i b{background:#46f2e2}
-.mdesc b{color:var(--sun);font:400 18px/1 'Lilita One',system-ui,sans-serif}
-.playrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-#play{font-size:34px;padding:16px 54px;min-height:62px}
 .ghost{background:rgba(18,30,58,.85);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.45);font-size:20px;padding:12px 22px;border:2px solid rgba(255,255,255,.2)}
 .ghost:active{box-shadow:0 2px 0 rgba(0,0,0,.45)}
 .ghost.gold{border-color:rgba(255,210,63,.7);color:var(--sun)}
-.avtag{position:fixed;right:9%;bottom:12%;text-align:center;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.6)}
-.avtag b{display:block;font:400 30px/1.1 'Lilita One',system-ui,sans-serif}
-.avtag span{font:900 14px/1.2 'Nunito',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
-.help{font-size:13px;color:#b9c6e4;margin:0}
-.help kbd{font-size:12px}
-#escRow{display:flex;gap:10px;align-items:center}
-#escRow[hidden],#raceRow[hidden]{display:none}
-#raceRow{display:flex;gap:10px;align-items:center}
 /* ---------- tienda ---------- */
 #shop{overflow:hidden;place-items:stretch;justify-items:start;padding:18px;background:linear-gradient(90deg,rgba(8,16,34,.9) 0%,rgba(8,16,34,.78) 52%,rgba(8,16,34,0) 66%)}
 .shopbox{width:min(760px,64vw);height:calc(100vh - 36px);min-height:0;display:flex;flex-direction:column;gap:10px}
@@ -267,6 +362,12 @@ button.mode:active{box-shadow:0 1px 0 rgba(0,0,0,.35)}
 body[data-mode=carrera] .tr{display:grid}
 body[data-mode=esc] .th{display:grid}
 body[data-mode=lava] .tq,body[data-mode=lava] .tc{display:grid}
+body[data-mode=doble] :is(#slots,#map,#cross,.tmap,.tuse,.temo){display:none!important}
+body[data-mode=doble] .te{display:none}
+body[data-mode=doble] #mapbox{width:210px}
+body.touch[data-mode=doble] #mapbox{left:calc(18px + env(safe-area-inset-left));right:auto}
+body[data-mode=doble] .tg{right:98px;bottom:5px;width:70px;height:70px;background:rgba(10,18,34,.72)}
+body[data-eco-phase=replay]:is([data-eco-task=lift],[data-eco-task=bridge]) .te{display:grid!important;right:12px;bottom:96px;width:62px;height:62px;background:#213e45}
 .tpause{right:calc(14px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;font-size:14px;border-radius:12px}
 .tmap{right:calc(66px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;font-size:18px;border-radius:12px}
 body.touch #mats{pointer-events:auto;right:auto;left:calc(14px + env(safe-area-inset-left));bottom:96px}
@@ -278,15 +379,14 @@ body.touch .touchhelp{display:block}
 .touchhelp{display:none}
 #rotate{display:none}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:grid;position:fixed;inset:0;z-index:50;place-items:center;background:#0b1326;color:#fff;text-align:center;font:800 18px 'Nunito',system-ui,sans-serif}#rotate span{display:block;font-weight:600;font-size:14px;opacity:.8;margin-top:6px}}
-@media (max-height:780px){.lobby{gap:8px;max-height:calc(100vh - 30px);overflow-y:auto;align-self:start;scrollbar-width:thin}.lobby>*{flex-shrink:0}.lobby h1.logo img{width:min(220px,52%)}.mdesc{min-height:0;font-size:13.5px;padding:9px 13px}.missions{padding:6px 12px 8px;font-size:12px}}
-@media (max-height:520px){#menu{padding:8px 12px}.lobby{gap:5px;width:min(500px,100%);max-height:calc(100vh - 16px);overflow-y:auto;align-self:start}.lobby h1.logo img{width:min(140px,34%)}.modes{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}.modes .mode{padding:5px 6px!important}.modes .mode b{font-size:12px!important}.modes .mode span{display:none}.mdesc{font-size:11.5px!important;line-height:1.3!important;padding:6px 8px!important}#play{padding:6px 26px!important;font-size:22px!important}.shopbox{height:calc(100vh - 16px)}#grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#mapbox{zoom:.62}#slots{transform:translateX(-50%) scale(.64);transform-origin:50% 100%;bottom:8px}#board{zoom:.68}#banner{zoom:.6}#feed{zoom:.72}#clue{zoom:.74;top:150px}#vitals{zoom:.72}#prompt{zoom:.8}#mats{zoom:.7}.tcluster{bottom:calc(12px + env(safe-area-inset-bottom));zoom:.92}.topbar{zoom:.75}}
-.avtag .avab{display:block;margin:4px auto 0;font:700 12px/1.3 'Nunito',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#cfe6ff;max-width:260px}
+@media (max-height:520px){.shopbox{height:calc(100vh - 16px)}#grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}#mapbox{zoom:.62}#slots{transform:translateX(-50%) scale(.64);transform-origin:50% 100%;bottom:8px}#board{zoom:.68}#banner{zoom:.6}#feed{zoom:.72}#clue{zoom:.74;top:150px}#vitals{zoom:.72}#prompt{zoom:.8}#mats{zoom:.7}.tcluster{bottom:calc(12px + env(safe-area-inset-bottom));zoom:.92}.topbar{zoom:.75}}
+.avtag .avab{display:block;margin:2px 0 0;font:700 12px/1.3 'Nunito',system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#cfe6ff;max-width:260px}
 .av .emoimg{width:100%;aspect-ratio:1.6;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.5));opacity:0;transition:opacity .25s}
 .av .emoimg.ok{opacity:1}
 .av .abil{display:block;margin-top:3px;font:700 10.5px/1.25 'Nunito',system-ui,sans-serif;color:#cfe6ff;opacity:.9}
 .av .only{display:block;margin-top:6px;padding:5px 6px;border-radius:9px;background:rgba(0,0,0,.35);font:800 10.5px/1.3 'Nunito',system-ui,sans-serif;color:var(--rc);text-align:center}
 .av .emo{font-size:46px;line-height:1;display:block;margin:8px 0 6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
-@media (max-width:900px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}.avtag{display:none}.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
+@media (max-width:900px){.shopbox{width:100%}#shop{background:rgba(8,16,34,.9)}}
 /* cuentas */
 .acct{display:flex;align-items:center;gap:8px;font:400 20px/1 'Lilita One',system-ui,sans-serif;padding:7px 16px 7px 9px;min-height:40px;background:rgba(11,19,38,.72);color:#fff;border:2px solid rgba(70,242,226,.55);border-radius:999px;box-shadow:none}
 .acct.on{border-color:var(--eco);color:var(--eco)}
@@ -364,25 +464,53 @@ button.alink:active{transform:none}
 </div>
 <div id="rotate"><div><b>Girá el celular</b><span>ECO se juega con la pantalla acostada</span></div></div>
 <div id="menu" class="screen">
-  <div class="topbar"><button class="acct" id="acctBtn" hidden><i class="acico"></i><span id="acctName">Entrar</span></button><div class="coins"><i class="coin"></i><span id="coinN">0</span></div></div>
-  <div class="lobby">
-    <h1 class="logo"><img src="logo.webp" alt="ECO" width="512" height="288"></h1>
-    <div class="modes" id="modes"></div>
-    <p class="mdesc" id="modeDesc"></p>
-    <div class="missions" id="missions"></div>
-    <div id="escRow" class="qual" hidden>Tu rol se sortea al empezar: ¿te toca esconderte o buscar?</div>
-    <div id="raceRow" class="qual" hidden>Pista <select id="raceTrack"><option value="isla">Vuelta a la Isla</option><option value="ciudad">Vuelta a la Ciudad</option></select></div>
-    <div id="loading"><div class="lbar"><i id="loadBar"></i></div><span id="loadTxt">Generando el mundo…</span></div>
-    <div class="playrow">
-      <button id="play" disabled>Jugar</button>
-      <button class="ghost gold" id="openShop">Tienda</button>
-      <button class="ghost" id="openLocker">Vestuario <small id="owned"></small></button>
+  <main class="lobby">
+    <header class="lobby-header">
+      <h1><img src="logo.webp" alt="ECO" width="512" height="288"></h1>
+      <nav aria-label="Cuenta y personalización">
+        <button class="lobby-nav" id="openShop">Tienda</button>
+        <button class="lobby-nav" id="openLocker">Vestuario <small id="owned"></small></button>
+        <button class="lobby-nav acct" id="acctBtn" hidden><i class="acico" aria-hidden="true"></i><span id="acctName">Entrar</span></button>
+        <div class="coins" aria-label="Monedas"><i class="coin" aria-hidden="true"></i><span id="coinN">0</span></div>
+      </nav>
+    </header>
+    <div class="lobby-grid">
+      <section class="mode-preview" aria-labelledby="modeTitle">
+        <figure class="mode-art" id="modeFigure" data-location="doble">
+          <img id="modeArt" src="assets/modes/doble.webp" width="720" height="480" alt="" decoding="async">
+        </figure>
+        <p class="mode-illustration-label">Ilustración</p>
+        <div class="feature-content">
+          <h2 id="modeTitle">Modo Eco</h2>
+          <p class="mode-context" id="modeLocation">Pabellón costero</p>
+          <p class="mdesc" id="modeDesc">Grabá un recorrido y cooperá con tu Eco.</p>
+          <div id="escRow" class="qual" hidden>Tu rol se sortea al empezar: ¿te toca esconderte o buscar?</div>
+          <div id="raceRow" class="qual" hidden><label>Pista <select id="raceTrack"><option value="isla">Vuelta a la Isla</option><option value="ciudad">Vuelta a la Ciudad</option></select></label></div>
+          <div id="ecoMissionRow" class="qual" hidden><label>Misión <select id="ecoMission"></select></label><span id="ecoProgress"></span></div>
+          <div class="feature-actions">
+            <button id="play" disabled><span>Jugar</span><span class="play-arrow" aria-hidden="true">→</span></button>
+            <div id="loading" role="status"><div class="lbar"><i id="loadBar"></i></div><span id="loadTxt">Generando el mundo…</span></div>
+          </div>
+        </div>
+      </section>
+      <aside class="lobby-rail" aria-labelledby="modesTitle">
+        <section>
+          <h2 class="rail-title" id="modesTitle">Elegí un modo</h2>
+          <div class="modes" id="modes"></div>
+        </section>
+        <div class="missions" id="missions"></div>
+      </aside>
     </div>
+    <footer class="lobby-foot">
+      <details class="lobby-settings">
+        <summary>Controles y gráficos</summary>
+    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
     <p class="help touchhelp">Joystick a la izquierda para moverte (empujalo hasta el borde para correr) · deslizá a la derecha para mirar · tocá los objetos de abajo para elegirlos</p>
     <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>H</kbd> silbar (escondite) · <kbd>B</kbd> emote · <kbd>R</kbd> volver a la pista (carrera) · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
-    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
-  </div>
-  <div class="avtag"><b id="avName"></b><span id="avRar"></span><span id="avAbil" class="avab"></span></div>
+      </details>
+      <div class="avtag"><b id="avName"></b><span id="avRar"></span><span id="avAbil" class="avab"></span></div>
+    </footer>
+  </main>
 </div>
 
 <div id="shop" class="screen" hidden>
@@ -418,7 +546,7 @@ button.alink:active{transform:none}
     <p id="endS"></p>
     <div class="stats" id="endStats"></div>
     <div class="ecobox"><p id="endEco"></p></div>
-    <div class="endrow"><button id="again">Jugar de nuevo</button><button class="ghost" id="toLobby">Volver al lobby</button></div>
+    <div class="endrow"><button id="ecoNext" hidden>Siguiente misión</button><button id="again">Jugar de nuevo</button><button class="ghost" id="toLobby">Volver al lobby</button></div>
   </div>
 </div>
 

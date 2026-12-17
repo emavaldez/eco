@@ -3,6 +3,7 @@ import * as GX from './gfx.js';
 import { WORLD, ISLAND_R, MINI, POIS, PATHS, CITY, WORLD_KIND, setWorld, terrainH, splatAt, segDist } from './terrain.js';
 import * as SHOP from './shop.js';
 import * as CLOUD from './cloud.js';
+import { ECO_COURSES, ECO_MISSIONS, ECO_OPENERS } from './eco-missions.js';
 
 /* =========================================================
    ECO — juegos sin violencia en una isla (y una ciudad) gigante
@@ -112,6 +113,7 @@ const PHASES = [
 ];
 /* los cinco modos de juego */
 const MODES = {
+  doble: { n: 'Modo Eco', sub: 'Misiones con tu copia', world: 'isla', gad: ['turbo'], build: false, tag: false },
   br: { n: 'Battle Royale', sub: 'Último en brillar', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'radar', 'senuelo', 'capa', 'escudo', 'jetpack', 'alas', 'hielo', 'trampolin', 'nube', 'iman', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'escalera', 'brujula', 'patineta', 'bateria', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: true, tag: true },
   esc: { n: 'Escondite', sub: '100 jugadores en la ciudad', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'senuelo', 'capa', 'disfraz', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'linterna', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: true },
   carrera: { n: 'Carrera de Ecos', sub: 'Aros por toda la isla', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'alas', 'jetpack', 'hielo', 'trampolin', 'globos', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'reloj', 'vallas', 'jabon', 'cohete', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: false, tag: false },
@@ -283,6 +285,7 @@ function rampSurface(s, x, z) {
   return s.baseY + 4 * t;
 }
 function groundHeight(x, z, fy) {
+  if (doble && fy >= ROOM_Y - 1) return ROOM_Y;
   const th = terrainH(x, z), noT = underground(x, z, fy, th);
   let g = noT ? -80 : th < WATER_Y - SWIM_DEPTH ? SWIM_Y : th;
   for (const s of nearSolids(x, z)) {
@@ -384,12 +387,12 @@ const fields = () => [coinF, orbF, boxF];
 /* ---------- mundo ---------- */
 function newBatches() {
   return {
-    plaster: new GX.Batch(GX.M.plaster, { uv: 0.5 }), concrete: new GX.Batch(GX.M.concrete, { uv: 0.5 }), glass: new GX.Batch(GX.M.glass, { cast: false, far: 650 }),
-    paintFlat: new GX.Batch(GX.M.paintFlat, { far: 270 }), wood: new GX.Batch(GX.M.wood, { uv: 0.6, far: 420 }), plastic: new GX.Batch(GX.M.plastic, { far: 210 }),
+    plaster: new GX.Batch(GX.M.plaster, { uv: 0.5 }), interiorPlaster: new GX.Batch(GX.M.interiorPlaster, { uv: 0.5 }), metalSkin: new GX.Batch(GX.M.metalSkin, { far: 410 }), concrete: new GX.Batch(GX.M.concrete, { uv: 0.5 }), glass: new GX.Batch(GX.M.glass, { cast: false, far: 650 }),
+    paintFlat: new GX.Batch(GX.M.paintFlat, { far: 270 }), wood: new GX.Batch(GX.M.wood, { uv: 0.6, far: 420 }), parquet: new GX.Batch(GX.M.parquet, { uv: 0.5, far: 330 }), plastic: new GX.Batch(GX.M.plastic, { far: 210 }),
     carPaint: new GX.Batch(GX.M.carPaint, { far: 520 }), rubber: new GX.Batch(GX.M.rubber, { far: 260 }), chrome: new GX.Batch(GX.M.chrome, { far: 260 }),
     bark: new GX.Batch(GX.M.bark, { uv: 0.8 }), leaves: new GX.Batch(GX.M.leaves),
     tbark: new GX.Batch(GX.M.bark, { uv: 0.8, chunk: GX.TREE_CELL, lod: 'near' }), tleaves: new GX.Batch(GX.M.leaves, { chunk: GX.TREE_CELL, lod: 'near' }), timp: new GX.Batch(GX.M.timp, { cast: false, fc: false }), rock: new GX.Batch(GX.M.rock, { uv: 0.55 }),
-    tiles: new GX.Batch(GX.M.tiles), art: new GX.Batch(GX.M.art, { far: 220 }), asphalt: new GX.Batch(GX.M.asphalt), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), winGlow: new GX.Batch(GX.M.winGlow, { cast: false, recv: false, far: 900 }), lpool: new GX.Batch(GX.M.lpool, { cast: false, recv: false, far: 260 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
+    tiles: new GX.Batch(GX.M.tiles), roof: new GX.Batch(GX.M.roof, { far: 480 }), straw: new GX.Batch(GX.M.straw, { far: 190 }), art: new GX.Batch(GX.M.art, { far: 220 }), asphalt: new GX.Batch(GX.M.asphalt), vereda: new GX.Batch(GX.M.vereda, { uv: 0.625 }), glow: new GX.Batch(GX.M.glowV, { cast: false, far: 460 }), winGlow: new GX.Batch(GX.M.winGlow, { cast: false, recv: false, far: 900 }), lpool: new GX.Batch(GX.M.lpool, { cast: false, recv: false, far: 260 }), glassT: new GX.Batch(GX.M.glassT, { cast: false, recv: false, far: 240 }), hbrick: new GX.Batch(GX.M.hbrick, { uv: 0.83 }), wire: new GX.Batch(GX.M.wire, { recv: false, far: 320 }),
   };
 }
 let bushGrid = new Map(), noGrass = [], yards = [];
@@ -674,7 +677,7 @@ function cityBlock(type, cx, cz, h, top, i, j) {
       if (Math.random() < 0.7) { const q = takeSpot(sp); if (q) addChest(q.x, q.z, 'chest', rand(0, 6.28), randTier(0.6), q.y); }
       for (const q of sp) hideSpots.push({ ...q, kind: 'local' });
     }
-    for (let k = 0; k < 4; k++) { const x = cx + rand(-h + 2, h - 2), z = cz + rand(-1.6, 1.6); GX.addDumpster(B, x, top, z, rand(-0.2, 0.2)); addSolid({ kind: 'box', minX: x - 0.95, maxX: x + 0.95, minZ: z - 0.55, maxZ: z + 0.55, minY: top, maxY: top + 1.35, res: 'metal', hp: 400 }, [proxy(PBOX, x, top + 0.65, z, 1.9, 1.3, 1.1)]); hideSpots.push({ x: x + 1.6, y: top, z, kind: 'contenedor' }); }
+    for (let k = 0; k < 4; k++) { const x = cx + rand(-h + 2, h - 2), z = cz + rand(-1.6, 1.6); const vis = GX.addDumpster(B, x, top, z, rand(-0.2, 0.2)); addSolid({ kind: 'box', minX: x - 0.95, maxX: x + 0.95, minZ: z - 0.55, maxZ: z + 0.55, minY: top, maxY: top + 1.35, res: 'metal', hp: 400, vis }, [proxy(PBOX, x, top + 0.65, z, 1.9, 1.3, 1.1)]); hideSpots.push({ x: x + 1.6, y: top, z, kind: 'contenedor' }); }
     for (let k = 0; k < 5; k++) addCrate(cx + rand(-h + 2, h - 2), cz + rand(-1.5, 1.5), top, 1.1);
     return;
   }
@@ -925,11 +928,10 @@ function buildMansion(p, compact = false) {
   strip(p.x - 5.2, p.x + 5.2, fz - 5.2, fz - 3.6); strip(p.x - 5.2, p.x + 5.2, fz + 3.6, fz + 5.2);
   strip(p.x - 5.2, p.x - 3.6, fz - 3.6, fz + 3.6); strip(p.x + 3.6, p.x + 5.2, fz - 3.6, fz + 3.6);
   B.concrete.add(new THREE.CylinderGeometry(3.2, 3.35, 0.7, 40), GX.mtx(p.x, yF + 0.2, fz), 0xe8e2d6, 0.5);
-  B.glass.add(new THREE.CylinderGeometry(2.95, 2.95, 0.05, 40), GX.mtx(p.x, yF + 0.5, fz));
   B.concrete.add(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 16), GX.mtx(p.x, yF + 1.1, fz), 0xece6da, 0.5);
   B.concrete.add(new THREE.CylinderGeometry(1.3, 0.4, 0.4, 24), GX.mtx(p.x, yF + 2.0, fz), 0xece6da, 0.5);
-  B.glass.add(new THREE.CylinderGeometry(1.2, 1.2, 0.04, 24), GX.mtx(p.x, yF + 2.19, fz));
   B.concrete.add(new THREE.CylinderGeometry(0.12, 0.2, 0.9, 12), GX.mtx(p.x, yF + 2.6, fz), 0xece6da, 0.5);
+  GX.addFountainWater(B, p.x, yF, fz);
   addSolid({ kind: 'circle', x: p.x, z: fz, r: 3.3, top: yF + 0.55, res: null, hp: Infinity }, [proxy(PCYL, p.x, yF + 0.2, fz, 3.3, 0.7, 3.3)]);
   addSolid({ kind: 'circle', x: p.x, z: fz, r: 0.55, top: 999, res: null, hp: Infinity }, [proxy(PCYL, p.x, yF + 1.5, fz, 0.5, 3, 0.5)]);
   for (let zz = fz + 6; zz < Z1 - 1; zz += 1.15) for (const sx of [-1, 1]) GX.addBush(B, p.x + sx * 2.6, yAt(p.x + sx * 2.6, zz), zz, 0.75);
@@ -1500,8 +1502,35 @@ function deviceUsed(c, type) {
 }
 
 /* ---------- 20 objetos nuevos: congelan, rebotan, esconden, empujan suave o ayudan. Ninguno lastima ---------- */
-const ICE_G = new THREE.BoxGeometry(1.25, 2.15, 1.25);
-const ICE_M = new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.5, roughness: 0.06, metalness: 0, envMapIntensity: 1.8, depthWrite: false, emissive: 0x2a6a8a, emissiveIntensity: 0.25 });
+// El borde esmerilado mantiene visible al jugador a través de las caras.
+const ICE_G = (() => {
+  const shape = new THREE.Shape();
+  for (const [i, [x,z]] of [[-.44,-.61],[.38,-.61],[.61,-.39],[.61,.46],[.42,.61],[-.4,.61],[-.61,.38],[-.61,-.46]].entries())
+    i ? shape.lineTo(x,z) : shape.moveTo(x,z);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 1.85, bevelSize: 0.055, bevelThickness: 0.15, bevelSegments: 1, steps: 3 });
+  g.center().rotateX(-Math.PI / 2);
+  const p = g.attributes.position, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const facet = Math.sin(x * 9 + z * 6 + y * 4);
+    p.setXYZ(i, x * (1 + 0.045 * facet), y + 0.035 * facet, z * (1 - 0.04 * facet));
+    const edge = Math.max(Math.abs(y), Math.min(Math.abs(x), Math.abs(z)) * 1.9);
+    const frost = clamp((edge - 0.6) * 2 + facet * 0.08, 0, 1);
+    colors.push(0.09 + frost * 0.74, 0.48 + frost * 0.5, 1);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const ICE_M = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: 0.54, roughness: 0.17, envMapIntensity: 1.25, depthWrite: false, emissive: 0x2a6a8a, emissiveIntensity: 0.25 });
+function showIce(t) {
+  if (!t.ice) {
+    t.ice = new THREE.Mesh(ICE_G, ICE_M);
+    t.ice.position.y = 1.0; t.ice.renderOrder = 2; t.h.root.add(t.ice);
+  }
+  t.ice.visible = true; t.ice.scale.setScalar(0.2);
+}
 const GEL_M = new THREE.MeshStandardMaterial({ color: 0x5ce08a, transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0, envMapIntensity: 1.2, emissive: 0x1a5a2a, emissiveIntensity: 0.3 });
 const HONEY_M = new THREE.MeshStandardMaterial({ color: 0xe8a020, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.2 });
 const SMOKE_CL = [0xff6ab0, 0x6ac8ff, 0xffe06a, 0x8aff9a, 0xc08aff, 0xff9a5a];
@@ -1524,8 +1553,7 @@ function freeze(t, by, dur) {
   dur *= k;
   t.frozenT = Math.max(t.frozenT, dur); t.iceT = dur; t.fly = null; t.grap = null; t.vel.x = t.vel.z = 0; t.emote = null;
   if (t.state === 'glide') { t.state = 'ground'; t.h.glider.visible = false; }
-  if (!t.ice) { t.ice = new THREE.Mesh(ICE_G, ICE_M); t.ice.position.y = 1.0; t.ice.renderOrder = 2; t.h.root.add(t.ice); }
-  t.ice.visible = true; t.ice.scale.setScalar(0.2);
+  showIce(t);
   GX.fx.sparks(V3(t.pos.x, t.pos.y + 1, t.pos.z), 30, 0xcff6ff, 4, 0.09, -2, 0.7);
   if (volAt(t.pos) > 0.05) [1800, 1400, 2200].forEach((f, i) => sTone(f, 0.25, 0.05 * volAt(t.pos), 'sine', f * 0.7, i * 0.04));
   if (t.isPlayer) banner('¡Te congelaron!', 1.6, 'rsb', `${dispName(by)} te tiró el Rayo de Hielo`);
@@ -2234,11 +2262,37 @@ function coronaMove(first) {
     ring.position.y = 0.7; g.add(ring);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 0.5), transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
     beam.position.y = 80; g.add(beam);
-    const crown = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.25, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 0.6), toneMapped: false }));
-    crown.rotation.x = Math.PI / 2; crown.position.y = 9; g.add(crown); corona.crown = crown;
+    // Diadema calada con ocho puntas y engaste continuo.
+    const crown = new THREE.Group();
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffbd37, metalness: 0.73, roughness: 0.26, emissive: 0xc56303, emissiveIntensity: 0.62, side: THREE.DoubleSide });
+    const points = new THREE.CylinderGeometry(1.9, 1.54, 1.35, 32, 1, true);
+    const p = points.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) {
+      const k = i % 4 === 0 ? 1 : i % 2 === 0 ? 0 : 0.18;
+      p.setXYZ(i, p.getX(i) * (0.88 + k * 0.12), -0.24 + k, p.getZ(i) * (0.88 + k * 0.12));
+    }
+    points.computeVertexNormals();
+    crown.add(new THREE.Mesh(points, gold));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.105, 8, 48), gold);
+    rim.rotation.x = Math.PI / 2; rim.position.y = -0.59; crown.add(rim);
+    const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshStandardMaterial({ color: 0xd81235, emissive: 0x97111d, metalness: 0.32, roughness: 0.21 }), 8);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      gems.setMatrixAt(i, GX.mtx(1.75 * Math.sin(a), 0, 1.75 * Math.cos(a), 0, a, 1, 1, 1.52, 0.72));
+    }
+    crown.add(gems); crown.position.y = 9; g.add(crown); corona.crown = crown;
+    corona.ring = ring;
     corona.mesh = g; world.add(g);
   }
   corona.mesh.position.set(corona.zone.x, corona.zone.y, corona.zone.z);
+  // Mantener el borde visual sobre la pendiente sin tocar el radio de captura.
+  const edge = corona.ring.geometry.attributes.position;
+  for (let i = 0; i < edge.count; i++) {
+    const dh = terrainH(q.x + edge.getX(i), q.z + edge.getZ(i)) - corona.zone.y;
+    edge.setY(i, dh + (i < edge.count / 2 ? 0.7 : -0.85));
+  }
+  edge.needsUpdate = true;
+  corona.ring.geometry.computeBoundingSphere();
   corona.move = 60;
   if (!first) { banner('¡La corona se movió!', 2.2, '', `Ahora está en ${corona.zone.name}`); feed(`La corona se movió a <b>${esc(corona.zone.name)}</b>`, true, true); }
 }
@@ -2256,7 +2310,7 @@ function setupCorona() {
 function updateCorona(dt) {
   corona.t -= dt; corona.move -= dt;
   if (corona.move <= 0 && corona.t > 12) coronaMove(false);
-  if (corona.crown) { corona.crown.rotation.z += dt * 1.2; corona.crown.position.y = 9 + Math.sin(time * 2) * 0.6; }
+  if (corona.crown) { corona.crown.rotation.y += dt * 1.2; corona.crown.position.y = 9 + Math.sin(time * 2) * 0.6; }
   const Z = corona.zone;
   for (const c of everyone) {
     if (!real(c) || !c.alive || c.state === 'blimp') { c.inZone = false; continue; }
@@ -2303,13 +2357,26 @@ function thinkCorona(b) {
 
 /* ---------- Mancha Congelada: dos equipos ---------- */
 const TEAM_N = ['Rojo', 'Azul'], TEAM_HEX = [0xff5a5a, 0x4aa8ff], TEAM_CSS = ['#ff7a7a', '#6ab8ff'];
+const TEAM_SYMBOL = ['◆', '●'];
+const TEAM_MARK = [
+  new THREE.TorusGeometry(0.65, 0.065, 6, 4),
+  new THREE.TorusGeometry(0.55, 0.065, 6, 28),
+];
+const TEAM_MARK_MAT = TEAM_HEX.map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), toneMapped: false }));
+const TEAM_MARK_LEGEND = 'rombo rojo · círculo azul';
+function addTeamMark(c) {
+  const mark = new THREE.Mesh(TEAM_MARK[c.team], TEAM_MARK_MAT[c.team]);
+  mark.rotation.x = Math.PI / 2;
+  mark.position.y = 0.07;
+  c.h.root.add(mark);
+  c.teamRing = mark;
+}
 function setupCongelados() {
   cong = { t: 240, left: [50, 50] };
   const all = everyone.filter(real).sort(() => Math.random() - 0.5);
   all.forEach((c, i) => {
     c.team = i % 2; c.iced = false; c.score = 0;
-    const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(TEAM_HEX[c.team]).multiplyScalar(1.6), toneMapped: false }));
-    m.rotation.x = Math.PI / 2; m.position.y = 0.07; c.h.root.add(m); c.teamRing = m;
+    addTeamMark(c);
     const x = (c.team ? 1 : -1) * CITY.P * 1.5 + rand(-3.5, 3.5), z = rand(-CITY.P * 2, CITY.P * 2);
     placeOnGround(c, x, z); c.yaw = c.team ? -Math.PI / 2 : Math.PI / 2; c.protT = 5;
   });
@@ -2318,11 +2385,12 @@ function setupCongelados() {
   yaw = player.yaw; pitch = -0.15; camDist = 4.2;
   bigMap = false; $('mapbox').classList.remove('big');
   banner('Mancha Congelada', 4.5, '', `Sos del equipo ${TEAM_N[player.team]}: tocá rivales para congelarlos y tocá a tus compañeros congelados para salvarlos`);
-  feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · el anillo de los pies muestra el equipo`, true, true);
+  feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · ${TEAM_MARK_LEGEND}`, true, true);
 }
 function iceUp(t, by) {
   if (t.iced || t.escT > 0 || t.protT > 0) return false;
   t.iced = true; t.frozenT = 9999; t.iceT = 9999; t.vel.x = t.vel.z = 0; endDisguise(t);
+  showIce(t);
   GX.fx.sparks(V3(t.pos.x, t.pos.y + 1, t.pos.z), 24, 0x9fe8ff, 6, 0.15, 2, 0.8);
   if (by) { by.score = (by.score || 0) + 1; if (by.isPlayer) { stats.tags++; ecoGain(10); } }
   if (t.isPlayer) banner('¡Te congelaron!', 2.2, '', 'Esperá que alguien de tu equipo te toque');
@@ -2405,9 +2473,26 @@ let papa = null, flag = null, stars = null;
 const cityStreet = () => { const side = randi(0, 3), t = rand(-CITY.P * 2.5, CITY.P * 2.5), o = CITY.P * (randi(0, 2) + 0.5) * (Math.random() < 0.5 ? -1 : 1); return side < 2 ? { x: t, z: o } : { x: o, z: t }; };
 
 /* ---------- Papa Caliente: el que la tiene cuando se quema, queda afuera ---------- */
+const potatoSkin = (() => {
+  const geo = new THREE.SphereGeometry(0.28, 36, 22);
+  const p = geo.attributes.position, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const grain = Math.sin(x * 118 + y * 77) * Math.cos(99 * z - y * 40);
+    const pit = Math.pow(Math.max(0, Math.cos(29 * x + 14 * z) * Math.sin(25 * y - 11 * z)), 7);
+    const k = 1 + 0.07 * Math.sin(x * 16 + y * 8) + 0.04 * Math.cos(z * 22 - y * 7) - pit * 0.075;
+    p.setXYZ(i, x * k, y * k + x * x * 0.37, z * k);
+    const tint = 0.85 + grain * 0.14 - pit * 0.78;
+    colors.push(tint, tint * 0.44, tint * 0.12);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+})();
 function potatoMesh() {
   const g = new THREE.Group();
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshStandardMaterial({ color: 0xc8853a, emissive: 0xff5a10, emissiveIntensity: 0.9, roughness: 0.7 }));
+  const m = new THREE.Mesh(potatoSkin, new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xd49c66, emissive: 0xd53a04, emissiveIntensity: 0.9, roughness: 0.8 }));
+  m.rotation.z = 0.32;
   m.scale.set(1.25, 0.9, 0.9); g.add(m); g.position.y = 2.55; g.userData.m = m;
   return g;
 }
@@ -2484,7 +2569,20 @@ function thinkPapa(b) {
 function flagMesh(team) {
   const g = new THREE.Group(), col = TEAM_HEX[team];
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 0.6, roughness: 0.3 })); pole.position.y = 1.3; g.add(pole);
-  const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.04), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, side: THREE.DoubleSide })); cloth.position.set(0.6, 2.2, 0); g.add(cloth);
+  const fabric = new THREE.PlaneGeometry(1.1, 0.7, 20, 10);
+  const uv = fabric.attributes.uv, colors = [];
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    const hem = u < 0.06 || u > 0.94 || v === 0 || v === 1;
+    const diamond = Math.abs(u - 0.51) * 1.55 + Math.abs(v - 0.5);
+    const shade = diamond < 0.27 && diamond > 0.14 ? 1.9 : hem ? 0.58 : 1;
+    colors.push(shade, shade, shade);
+  }
+  fabric.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const cloth = new THREE.Mesh(fabric, new THREE.MeshStandardMaterial({ color: col, vertexColors: true, emissive: col, emissiveIntensity: 0.16, roughness: 0.88, side: THREE.DoubleSide }));
+  cloth.position.set(0.04, 2.2, 0); cloth.castShadow = true; g.add(cloth);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 6), pole.material);
+  finial.position.y = 1.31; pole.add(finial);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.08, 6, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   g.userData.cloth = cloth; g.userData.ring = ring;
   return g;
@@ -2494,8 +2592,7 @@ function setupBandera() {
   const all = everyone.filter(real).sort(() => Math.random() - 0.5);
   all.forEach((c, i) => {
     c.team = i % 2; c.score = 0; c.flagRole = ['att', 'def', 'att', 'mid', 'att', 'att', 'def'][i % 7];
-    const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(TEAM_HEX[c.team]).multiplyScalar(1.6), toneMapped: false }));
-    m.rotation.x = Math.PI / 2; m.position.y = 0.07; c.h.root.add(m); c.teamRing = m;
+    addTeamMark(c);
   });
   for (const team of [0, 1]) {
     const x = (team ? 1 : -1) * CITY.P * 1.5, z = CITY.P * 0.5, y = groundAt(x, z, 10);
@@ -2510,7 +2607,7 @@ function setupBandera() {
   yaw = player.yaw; pitch = -0.15; camDist = 4.2; bigMap = false; $('mapbox').classList.remove('big');
   banner('Atrapá la Bandera', 4.5, '', `Sos del equipo ${TEAM_N[player.team]}: traé la bandera rival a la zona de tu color. Gana el primero en llegar a 3`);
   feed('Al agarrar la bandera tenés 4 s de turbo y nadie te la puede sacar', true);
-  feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · tocá al que lleva tu bandera para que la suelte`, true, true);
+  feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · ${TEAM_MARK_LEGEND} · tocá al que lleva tu bandera para que la suelte`, true, true);
 }
 function dropFlag(F, by) {
   const c = F.carrier; if (!c) return;
@@ -2542,7 +2639,15 @@ function updateBandera(dt) {
     const own = F.team;
     if (F.carrier) { const c = F.carrier; if (!c.alive) { dropFlag(F, null); continue; } F.pos.set(c.pos.x, c.pos.y + 0.3, c.pos.z); }
     else if (F.dropped) { F.dropT -= dt; if (F.dropT <= 0) { flagHome(F); feed(`La bandera ${TEAM_N[own].toLowerCase()} volvió a su base`); } }
-    F.mesh.position.copy(F.pos); F.mesh.userData.cloth.rotation.y = Math.sin(time * 3) * 0.25;
+    F.mesh.position.copy(F.pos);
+    const fabric = F.mesh.userData.cloth.geometry;
+    const { position, uv } = fabric.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const u = uv.getX(i), v = uv.getY(i), phase = u * 7 - time * 4 + v * 0.88;
+      position.setXYZ(i, u * (1.05 + 0.035 * Math.cos(phase)), (v - 0.5) * 0.7 - 0.08 * u * u + 0.03 * u * Math.sin(phase), u * (0.14 * Math.sin(phase) + 0.04 * Math.sin(phase * 2.3)));
+    }
+    position.needsUpdate = true;
+    fabric.computeVertexNormals();
     F.mesh.userData.ring.visible = !F.carrier;
     if (F.carrier || matchOver) continue;
     for (const c of everyone) {
@@ -2605,9 +2710,29 @@ function thinkBandera(b) {
 }
 
 /* ---------- Lluvia de Estrellas: juntá las estrellas que caen ---------- */
-const STAR_G = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.18 : 0.42; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); })();
+// Dos caras facetadas conservan el destello al girar de canto.
+const STAR_G = (() => {
+  const points = [], colors = [];
+  const edge = (i, side) => {
+    const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.19 : 0.42;
+    return [Math.cos(a) * r, Math.sin(a) * r, 0.04 * side];
+  };
+  for (let i = 0; i < 10; i++) {
+    for (const side of [1, -1]) {
+      points.push(0, 0, side * 0.15, ...edge(i, side), ...edge(i + side, side));
+      colors.push(1, 0.95, 0.54, 1, 0.65, 0.1, 1, 0.65, 0.1);
+    }
+    points.push(...edge(i, 1), ...edge(i, -1), ...edge(i+1, 1), ...edge(i+1, 1), ...edge(i, -1), ...edge(i+1, -1));
+    for (let k = 0; k < 6; k++) colors.push(0.64, 0.31, 0.03);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals(); return g;
+})();
+const STAR_M = [0xffad14, 0xff7814].map(emissive => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.58, emissive, emissiveIntensity: 0.72 }));
 function starMesh(big) {
-  const m = new THREE.Mesh(STAR_G, new THREE.MeshBasicMaterial({ color: big ? new THREE.Color(3, 2.2, 0.6) : new THREE.Color(2.4, 2.1, 0.9), toneMapped: false }));
+  const m = new THREE.Mesh(STAR_G, STAR_M[big ? 1 : 0]);
   m.scale.setScalar(big ? 2.4 : 1); return m;
 }
 function dropStar(x, z, big = false, fromSky = true) {
@@ -2704,19 +2829,23 @@ function placeBuild(c, type) {
     if (fx) { const ex = fx > 0 ? (cx + 1) * G : cx * G; minX = ex - 0.16; maxX = ex + 0.16; minZ = cz * G; maxZ = cz * G + G; key = `w${ex},${cz},x,${lvl}`; }
     else { const ez = fz > 0 ? (cz + 1) * G : cz * G; minZ = ez - 0.16; maxZ = ez + 0.16; minX = cx * G; maxX = cx * G + G; key = `w${cx},${ez},z,${lvl}`; }
     if (pieces.has(key)) return false;
-    obj = new THREE.Mesh(PBOX, GX.buildMat(mi));
-    obj.scale.set(maxX - minX, 4, maxZ - minZ); obj.position.set((minX + maxX) / 2, baseY + 2, (minZ + maxZ) / 2);
-    obj.castShadow = obj.receiveShadow = true;
+    obj = new THREE.Group();
+    obj.position.set((minX + maxX) / 2, baseY + 2, (minZ + maxZ) / 2);
+    obj.rotation.y = fx ? Math.PI / 2 : 0;
+    const panel = new THREE.Mesh(PBOX, GX.buildMat(mi));
+    panel.scale.set(G, 4, 0.32); panel.castShadow = panel.receiveShadow = true;
+    obj.add(panel, GX.buildDetails(mi));
     s = { kind: 'box', minX, maxX, minZ, maxZ, minY: baseY, maxY: baseY + 4, baseY, res: null };
     world.add(obj); obj.updateMatrixWorld(true);
-    addSolid(Object.assign(s, { piece: true, hp: M.hp, maxHp: M.hp, mi, key, obj }), [obj]);
+    addSolid(Object.assign(s, { piece: true, hp: M.hp, maxHp: M.hp, mi, key, obj }), [panel]);
   } else {
     const tcx = cx + fx, tcz = cz + fz;
     key = `r${tcx},${tcz},${lvl}`;
     if (pieces.has(key)) return false;
     obj = new THREE.Group(); obj.position.set(tcx * G + G / 2, baseY + 2, tcz * G + G / 2); obj.rotation.y = Math.atan2(fx, fz);
     const slab = new THREE.Mesh(PBOX, GX.buildMat(mi)); slab.scale.set(G, 0.25, G * Math.SQRT2); slab.rotation.x = -Math.PI / 4; slab.castShadow = slab.receiveShadow = true;
-    obj.add(slab); world.add(obj); obj.updateMatrixWorld(true);
+    const braces = GX.buildDetails(mi, true); braces.rotation.x = slab.rotation.x;
+    obj.add(slab, braces); world.add(obj); obj.updateMatrixWorld(true);
     s = { kind: 'ramp', cx: tcx, cz: tcz, fx, fz, baseY };
     addSolid(Object.assign(s, { piece: true, hp: M.hp, maxHp: M.hp, mi, key, obj }), [slab]);
   }
@@ -3081,6 +3210,7 @@ function updatePlayer(dt) {
   if (p.disg && wl > 0 && p.stillT === 0 && Math.random() < dt * 2) GX.fx.puff(V3(p.pos.x, p.pos.y + 0.2, p.pos.z), 0xd8d0c0, 0.6, 0.5, 0.2, 0.3);
   p.stepT -= dt * Math.hypot(p.vel.x, p.vel.z);
   if (p.onGround && p.stepT <= 0) { p.stepT = 3.2; if (Math.hypot(p.vel.x, p.vel.z) > 9) { const w = splatAt(p.pos.x, p.pos.z); if (w[1] + w[2] > 0.4) GX.fx.puff(V3(p.pos.x, p.pos.y + 0.15, p.pos.z), w[2] > w[1] ? 0xdccaa0 : 0xa8916e, 0.9, 0.7, 0.25, 0.35); } }
+  if (doble) { mouseEdge = false; return; }
   if (mouseEdge) {
     mouseEdge = false;
     const it = held(p);
@@ -3096,6 +3226,11 @@ function updatePlayer(dt) {
   ecoE = Math.min(100, ecoE + dt * 0.5);
 }
 function onKey(code) {
+  if (doble) {
+    if (!matchOver && code === 'KeyE') mountEco();
+    if (!matchOver && (code === 'KeyG' || code === 'KeyR')) resetDoble(false);
+    return;
+  }
   const p = player; if (!p) return;
   if (code === 'Space' && p.state === 'blimp' && blimp && blimp.active) { jumpOut(p); return; }
   if (code === 'KeyM') { bigMap = !bigMap; $('mapbox').classList.toggle('big', bigMap); return; }
@@ -3120,7 +3255,18 @@ function spectateNext() {
 }
 
 /* ---------- Ranura Eco: tu copia te ayuda distinto en cada modo ---------- */
-const ECO_HINT = { br: 'juntá luz y abrí cofres', esc: 'encontrá o esquivá', carrera: 'pasá aros', tesoro: 'juntá monedas', lava: 'juntá materiales' };
+const ECO_HINT = {
+  br: 'juntá luz y abrí cofres',
+  esc: 'encontrá jugadores o abrí cofres',
+  carrera: 'pasá aros',
+  tesoro: 'juntá monedas y pistas',
+  lava: 'abrí cofres y usá objetos',
+  corona: 'quedate dentro de la corona',
+  congelados: 'congelá rivales o salvá compañeros',
+  papa: 'juntá monedas y usá objetos',
+  bandera: 'recuperá tu bandera o anotá un punto',
+  estrellas: 'juntá estrellas',
+};
 function placeRampAt(cx, cz, fx, fz, baseY, mi = 0) {
   const key = `r${cx},${cz},${Math.round(baseY)}`;
   if (pieces.has(key)) return false;
@@ -3557,6 +3703,7 @@ function updateCamera(dt) {
     const k = p.onGround ? clamp(Math.hypot(p.vel.x, p.vel.z) / 7, 0, 1.5) : 0;
     up += Math.sin(p.phase * 2) * 0.035 * k; sh += Math.cos(p.phase) * 0.025 * k;
   }
+  if (doble) { dist = 5.4; sh = 0; up = 0.8; }
   camShake = Math.max(0, camShake - dt * 1.6);
   if (camShake > 0) { const q = camShake * camShake; ax += (Math.random() - 0.5) * q * 0.5; ay += (Math.random() - 0.5) * q * 0.5; az += (Math.random() - 0.5) * q * 0.5; }
   camDist = lerp(camDist, dist, Math.min(1, 10 * dt));
@@ -3570,6 +3717,13 @@ function updateCamera(dt) {
     if (h.length) { const t = Math.max(0.4, h[0].distance - 0.3); cx = anchor.x + dir.x * t; cy = anchor.y + dir.y * t; cz = anchor.z + dir.z * t; }
   }
   const gh = underground(cx, cz, cy) ? -80 : Math.max(terrainH(cx, cz), lavaY) + 0.4; if (cy < gh) cy = gh;
+  if (doble) {
+    cy = Math.max(cy, ROOM_Y + 0.5);
+    if (!doble.course) {
+      const gateZ = doble.mission.gate[1];
+      if (p.pos.z > gateZ) cz = Math.max(cz, gateZ + 0.35);
+    }
+  }
   camPos.set(cx, cy, cz);
   camera.position.copy(camPos);
   camera.lookAt(camPos.x + camFwd.x, camPos.y + camFwd.y, camPos.z + camFwd.z);
@@ -3653,7 +3807,8 @@ function updateHUD(dt) {
   $('lavaTint').style.opacity = lavaNear ? clamp(1 - (p.pos.y - lavaY) / 3, 0.2, 1).toFixed(2) : 0;
   /* vitales */
   let v = '';
-  if (mode === 'br') v = `luz|${Math.ceil(p.luz)}`;
+  if (doble) v = doubleHint();
+  else if (mode === 'br') v = `luz|${Math.ceil(p.luz)}`;
   else if (mode === 'esc') v = `rol|${p.role}`;
   else if (mode === 'lava') v = `lava|${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) : '-'}`;
   else if (mode === 'tesoro') v = `oro|${p.score}`;
@@ -3666,15 +3821,16 @@ function updateHUD(dt) {
   if (v !== lastVitals) {
     lastVitals = v;
     const el = $('vitals');
-    if (mode === 'br') el.innerHTML = `<div class="vlab">LUZ</div><div class="vrow"><b>${Math.max(0, Math.ceil(p.luz))}</b><div class="vbar lz"><i style="width:${clamp(p.luz, 0, LUZ_CAP) / LUZ_CAP * 100}%"></i><span class="cap" style="left:${MAX_LUZ / LUZ_CAP * 100}%"></span></div></div>`;
+    if (doble) el.innerHTML = `<div class="vlab">${esc((doble.course?.name ?? doble.mission.name).toUpperCase())}</div><div class="vsub">${esc(doubleHint())}</div>`;
+    else if (mode === 'br') el.innerHTML = `<div class="vlab">LUZ</div><div class="vrow"><b>${Math.max(0, Math.ceil(p.luz))}</b><div class="vbar lz"><i style="width:${clamp(p.luz, 0, LUZ_CAP) / LUZ_CAP * 100}%"></i><span class="cap" style="left:${MAX_LUZ / LUZ_CAP * 100}%"></span></div></div>`;
     else if (mode === 'esc') el.innerHTML = `<div class="role ${p.role}">${p.role === 'seeker' ? 'BUSCADOR' : 'ESCONDIDO'}</div><div class="vsub">${p.role === 'seeker' ? 'Tocá a los escondidos con clic · los silbidos se ven en el mapa' : 'Que no te encuentren · <kbd>H</kbd> silbar (+15 monedas)'}</div>`;
     else if (mode === 'lava') el.innerHTML = `<div class="vlab">ALTURA SOBRE LA LAVA</div><div class="big">${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) + ' m' : '—'}</div>`;
     else if (mode === 'tesoro') el.innerHTML = `<div class="vlab">TUS MONEDAS</div><div class="big gold">${p.score}</div>`;
     else if (mode === 'corona') el.innerHTML = `<div class="vlab">PUNTOS DE CORONA</div><div class="big gold">${p.score}</div><div class="vsub">${p.inZone ? '👑 ¡Estás adentro! Sumás 1 por segundo' : 'Andá al círculo dorado (mirá el mapa)'}</div>`;
     else if (mode === 'papa') el.innerHTML = p.hot ? '<div class="role seeker">🔥 ¡TENÉS LA PAPA!</div><div class="vsub">Tocá a alguien con clic para pasársela</div>' : '<div class="role hider">SIN PAPA</div><div class="vsub">Alejate de los que tienen la papa</div>';
-    else if (mode === 'bandera') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.carry ? '🚩 ¡Llevás la bandera! Volvé a tu base' : 'Traé la bandera rival a tu base · clic: tocar'}</div>`;
+    else if (mode === 'bandera') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">${TEAM_SYMBOL[p.team]} EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.carry ? '🚩 ¡Llevás la bandera! Volvé a tu base' : 'Traé la bandera rival a tu base · clic: tocar'}</div>`;
     else if (mode === 'estrellas') el.innerHTML = `<div class="vlab">TUS ESTRELLAS</div><div class="big gold">★ ${p.score || 0}</div>`;
-    else if (mode === 'congelados') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.iced ? '🧊 Estás congelado: esperá que te salven' : `Clic: congelar rivales · salvar compañeros · congelaste ${p.score}`}</div>`;
+    else if (mode === 'congelados') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">${TEAM_SYMBOL[p.team]} EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.iced ? '🧊 Estás congelado: esperá que te salven' : `Clic: congelar rivales · salvar compañeros · congelaste ${p.score}`}</div>`;
     else el.innerHTML = `<div class="vlab">AROS</div><div class="big">${p.finishT ? '¡Llegaste!' : `${p.ring} / ${race.rings.length}`}</div>`;
   }
   /* aviso de interacción */
@@ -3711,12 +3867,28 @@ function updateHUD(dt) {
   if (hudT <= 0) {
     hudT = 0.15;
     let a = '', b2 = '', line = '';
-    if (mode === 'br') { a = `Vivos ${aliveCount()}`; b2 = `Robos ${stats.tags}`; line = storm.mode === 'wait' ? `La tormenta se cierra en ${fmtTime(storm.t)}` : storm.mode === 'shrink' ? `La tormenta avanza · ${fmtTime(storm.t)}` : 'Último círculo'; }
+    if (doble) {
+      const record = doble.phase === 'record';
+      a = doble.phase === 'won' ? '¡Listo!' : `${doble.stage}/2 · ${record ? 'Grabación' : 'En equipo'}`;
+      b2 = doble.crossing ? '✓' : doubleClock() + ' s';
+      if (doble.course?.kind === 'sync') line = `Pares ${record ? doble.recordPair : doble.synced} / ${doble.course.pairs.length}`;
+      else if (record && doble.pressed) line = `Placa · ${doble.held.toFixed(1)} / ${doble.course?.hold ?? gateRecordHold(doble.mission)} s`;
+      else if (!record && doble.mission.runnerRelaySeconds && doble.relayLeft > 0) line = `Contacto azul · ${doble.relayLeft.toFixed(1)} s`;
+      else line = TOUCH ? 'Reiniciar para grabar de nuevo' : 'G · Volver a grabar';
+    }
+    else if (mode === 'br') { a = `Vivos ${aliveCount()}`; b2 = `Robos ${stats.tags}`; line = storm.mode === 'wait' ? `La tormenta se cierra en ${fmtTime(storm.t)}` : storm.mode === 'shrink' ? `La tormenta avanza · ${fmtTime(storm.t)}` : 'Último círculo'; }
     else if (mode === 'esc') { const hid = everyone.filter((c) => c.alive && real(c) && c.role === 'hider').length; a = `Escondidos ${hid}`; b2 = `Buscan ${everyone.filter((c) => real(c) && c.role === 'seeker').length}`; line = hs.phase === 'hide' ? `Los buscadores salen en ${fmtTime(hs.t)}` : `Tiempo para encontrar · ${fmtTime(hs.t)}`; }
     else if (mode === 'carrera') { a = race.phase === 'count' ? 'Largada' : `Puesto ${placeOf(p)}º`; b2 = `${race.finished} llegaron`; line = race.phase === 'count' ? `Largamos en ${Math.ceil(race.t)}` : `Tiempo ${fmtTime(time - race.t0)} · límite ${fmtTime(race.limit - (time - race.t0))}`; }
     else if (mode === 'corona') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} pts`; line = `Quedan ${fmtTime(corona.t)} · la corona se mueve en ${Math.max(0, Math.ceil(corona.move))} s`; }
     else if (mode === 'papa') { a = `Vivos ${aliveCount()}`; b2 = `Ronda ${papa.round}`; line = `La papa se quema en ${Math.max(0, Math.ceil(papa.t))} s`; }
-    else if (mode === 'bandera') { a = `Rojo ${flag.score[0]}`; b2 = `Azul ${flag.score[1]}`; line = `Quedan ${fmtTime(flag.t)} · primero a 3 · ${flag.f[p.team].carrier ? '¡Se llevan tu bandera!' : flag.f[1 - p.team].carrier ? `Bandera rival: la lleva ${flag.f[1 - p.team].carrier.isPlayer ? 'vos' : esc(flag.f[1 - p.team].carrier.name)}` : 'Banderas en su lugar'}`; }
+    else if (mode === 'bandera') {
+      a = `Rojo ${flag.score[0]}`;
+      b2 = `Azul ${flag.score[1]}`;
+      const own = flag.f[p.team], rival = flag.f[1 - p.team];
+      const ownStatus = own.carrier ? '¡Se llevan tu bandera!' : own.dropped ? 'Tu bandera está suelta' : 'Tu bandera está en base';
+      const rivalStatus = rival.carrier?.isPlayer ? 'Llevás la bandera rival' : rival.carrier ? `${rival.carrier.name} lleva la bandera rival` : rival.dropped ? 'La bandera rival está suelta' : 'La bandera rival está en base';
+      line = `Quedan ${fmtTime(flag.t)} · primero a 3 · ${ownStatus} · ${rivalStatus}`;
+    }
     else if (mode === 'estrellas') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score || 0} ★`; line = `Quedan ${fmtTime(stars.t)} · Estrella Gigante en ${Math.max(0, Math.ceil(stars.bigT))} s`; }
     else if (mode === 'congelados') { a = `Rojo ${cong.left[0]}`; b2 = `Azul ${cong.left[1]}`; line = `Quedan ${fmtTime(cong.t)} · libres: rojos ${cong.left[0]} / azules ${cong.left[1]}`; }
     else if (mode === 'tesoro') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} monedas`; line = `Quedan ${fmtTime(tesoro.t)}${tesoro.gran && tesoro.gran.alive ? ' · ¡Gran Tesoro en el mapa!' : ` · Gran Tesoro en ${fmtTime(tesoro.next)}`}`; }
@@ -3729,8 +3901,7 @@ function updateHUD(dt) {
       if (html !== lastBoard) { $('board').innerHTML = `<div class="bt">${mode === 'esc' ? 'Mejores buscadores' : mode === 'congelados' ? 'Más congelados' : 'Posiciones'}</div>` + html; lastBoard = html; }
       $('board').hidden = mode === 'esc' && !everyone.some((c) => c.score > 0);
     } else $('board').hidden = true;
-    drawMap();
-    renderSlotsEco();
+    if (!doble) { drawMap(); renderSlotsEco(); }
     if (feedItems.length && time - feedItems[0].t > 8) { feedItems.shift(); renderFeed(); }
     $('mats').hidden = !MODES[mode].build;
   }
@@ -4011,24 +4182,52 @@ function updateRace(dt) {
 }
 
 /* --- lava: balsas de roca que flotan y cosas que caen del cielo --- */
-const RAFT_M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
 const RAFT_RING = (() => { const g = new THREE.RingGeometry(0.88, 1.22, 30); g.rotateX(-Math.PI / 2); return g; })();
 const MARK_G = (() => { const g = new THREE.RingGeometry(1.6, 2.1, 32); g.rotateX(-Math.PI / 2); return g; })();
 const BALLOON_C = [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xc84ab8, 0xff8a3a];
+// Una sola malla compartida para las vetas incandescentes de cada balsa.
+const RAFT_CRACKS = (() => {
+  const vertices = [];
+  for (let j = 0; j < 6; j++) {
+    const a = j * Math.PI / 3 + 0.23 * Math.sin(j * 9), c = Math.cos(a), s = Math.sin(a);
+    let prev;
+    for (let i = 0; i <= 8; i++) {
+      const d = i * (0.086 + 0.014 * Math.cos(j)), bend = Math.sin(i * 8.6 + j) * 0.05;
+      const w = (i === 0 || i === 8) ? 0 : 0.008 + 0.005 * Math.cos(i * 4 + j);
+      const point = offset => [c * d - s * (bend + offset), 0.382, s * d + c * (bend + offset)];
+      const pair = [point(-w), point(w)];
+      if (prev) vertices.push(...prev[0], ...prev[1], ...pair[0], ...prev[1], ...pair[1], ...pair[0]);
+      prev = pair;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  return g;
+})();
 function raftGeo(r) {
-  const g = new THREE.CylinderGeometry(r, r * 0.8, 0.7, 11, 1), p = g.attributes.position, sd = rand(0, 100);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + Math.sin(a * 3 + sd) * 0.09 + Math.sin(a * 5 + sd * 2) * 0.05; p.setX(i, x * k); p.setZ(i, z * k); if (p.getY(i) > 0) p.setY(i, 0.35 + (x * z ? Math.sin(a * 4 + sd) * 0.03 : 0)); }
-  const col = new Float32Array(p.count * 3), cA = new THREE.Color(0x6a625b), cB = new THREE.Color(0x2e2624), tmp = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { tmp.copy(p.getY(i) > 0 ? cA : cB).multiplyScalar(0.85 + Math.random() * 0.3); col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
+  const g = new THREE.CylinderGeometry(r, r * 0.8, 0.7, 24, 2);
+  const { position: p, uv, normal } = g.attributes, sd = rand(0, 100);
+  const col = new Float32Array(p.count * 3), tint = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x);
+    const ridge = Math.sin(a * 3 + sd) * 0.07 + Math.sin(a * 5 + sd * 2) * 0.05 + Math.sin(a * 11 + sd) * 0.04;
+    const k = 1 + ridge + (Math.abs(y) < 0.1 ? 0.12 : 0);
+    p.setXYZ(i, x * k, y + (x || z ? Math.sin(a * 4 + sd) * 0.03 : 0), z * k);
+    if (Math.abs(normal.getY(i)) > 0.8) uv.setXY(i, x * 0.41 + sd, z * 0.41);
+    else uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 0.42);
+    tint.setHex(y > 0 ? 0xb8aaa1 : 0x675047).multiplyScalar(0.92 + ridge);
+    tint.toArray(col, i * 3);
+  }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals(); return g;
 }
 function makeRaft(x, z, r, opt = {}) {
   const R = { x, z, r, r2: (r * 0.9) ** 2, vx: 0, vz: 0, base: -50, top: -50, float: false, life: opt.life ?? rand(75, 140), sink: 0, ph: rand(0, 6.28), cur: rand(0, 6.28), fall: opt.fall || 0, warned: false };
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(raftGeo(r), RAFT_M); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
+  const rock = new THREE.Mesh(raftGeo(r), GX.M.rock); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
   R.glow = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
-  for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(BOXG, R.glow); const a = rand(0, 6.28), o = rand(0, r * 0.4); c.scale.set(0.07, 0.02, rand(r * 0.5, r * 1.1)); c.position.set(Math.cos(a) * o, 0.37, Math.sin(a) * o); c.rotation.y = rand(0, 6.28); g.add(c); }
+  const fissures = new THREE.Mesh(RAFT_CRACKS, R.glow);
+  fissures.scale.set(r, 1, r); fissures.rotation.y = R.ph; g.add(fissures);
   R.ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   R.ring = new THREE.Mesh(RAFT_RING, R.ringM); R.ring.scale.setScalar(r); R.ring.renderOrder = 3; g.add(R.ring);
   R.mesh = g; world.add(g); rafts.push(R); return R;
@@ -4296,11 +4495,379 @@ function updateLava(dt) {
 
 
 /* ---------- partida ---------- */
+/* ---------- Modo Eco · misiones de cooperación con tu grabación ---------- */
+const ROOM_Y = 65;
+const ECO_HEIGHT = 1.65, ECO_RIDE_DELAY = 2.8;
+const ECO_PROGRESS_KEY = 'eco-salas-v2';
+const ECO_STEP_GEO = new THREE.CylinderGeometry(0.7, 0.58, 0.07, 28);
+const ECO_STEP_MAT = new THREE.MeshStandardMaterial({
+  color: 0x8fe2d6, emissive: 0x258a7b, emissiveIntensity: 0.75,
+  roughness: 0.42, transparent: true, opacity: 0.65,
+});
+const ecoCompleted = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(ECO_PROGRESS_KEY));
+  if (Array.isArray(saved)) for (const m of ECO_MISSIONS) if (saved.includes(m.id)) ecoCompleted.add(m.id);
+} catch { /* el modo puede jugarse sin almacenamiento */ }
+let ecoMissionIndex = Math.max(0, ECO_MISSIONS.findIndex((m) => !ecoCompleted.has(m.id)));
+let doble = null;
+
+function setupDoble() {
+  GX.storm.set(0, 0, 9999, false);
+  stormFogK = 0; GX.setStormFog(0);
+  const mission = ECO_MISSIONS[ecoMissionIndex];
+  const course = ECO_OPENERS[mission.id] ?? null;
+  const room = course ? GX.makeEcoCourseRoom(course) : GX.makeDoubleRoom(mission);
+  room.root.position.set(0, ROOM_Y, 0);
+  world.add(room.root);
+  const eco = makeChar({ name: 'Eco', isClone: true, owner: player, pal: player.pal });
+  eco.state = 'ground';
+  const deck = new THREE.Mesh(ECO_STEP_GEO, ECO_STEP_MAT);
+  deck.position.y = ECO_HEIGHT - 0.035;
+  deck.visible = false;
+  eco.h.root.add(deck);
+  doble = { room, mission, eco, deck, stage: 1, course, frames: [], attempts: 0, firstRecording: 0 };
+  bigMap = false;
+  $('mapbox').classList.remove('big');
+  resetDoble(false);
+}
+function clearDoble() {
+  if (!doble) return;
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouseDown = mouseEdge = false;
+  doble.room.dispose();
+  doble = null;
+  delete document.body.dataset.ecoTask;
+  delete document.body.dataset.ecoPhase;
+  document.querySelector('.te').innerHTML = 'Abrir<br>tomar';
+}
+function resetDoble(replay) {
+  const d = doble, p = player, route = d.course ?? d.mission;
+  Object.assign(d, {
+    phase: replay ? 'replay' : 'record',
+    t: 0, index: 0, held: 0, pressed: false, openness: 0, crossing: false,
+    echoReady: !d.mission.echoRelay, relayLeft: d.mission.runnerRelay ? 0 : Infinity,
+    riding: false, carried: false, synced: 0, syncTime: 0, recordPair: 0, armed: false,
+  });
+  document.body.dataset.ecoTask = d.course?.kind ?? 'gate';
+  document.body.dataset.ecoPhase = d.phase;
+  document.querySelector('.te').textContent = d.course ? 'Subir Eco' : 'Abrir';
+  p.state = 'ground'; p.onGround = true;
+  const offset = replay && d.course?.kind === 'bridge' ? 1.0 : 0;
+  p.pos.set(route.start[0] - offset, ROOM_Y, route.start[1]); p.vel.set(0, 0, 0);
+  p.yaw = yaw = Math.PI; pitch = -0.29; camDist = 5.4;
+  p.phase = 0; p.stepT = 0;
+  d.eco.h.root.visible = replay;
+  d.deck.visible = replay && Boolean(d.course && d.course.kind !== 'sync');
+  if (replay) {
+    d.attempts++;
+    d.eco.phase = 0;
+    positionEcho(d);
+    sfxEco();
+  } else {
+    d.frames.length = 0;
+    recordFrame(d);
+  }
+  for (const key of Object.keys(keys)) keys[key] = false;
+  if (TOUCH) touchReset();
+  d.room.update(0, d);
+  bannerTimer = 0; bannerEl.className = ''; hudT = 0;
+}
+function recordFrame(d) {
+  const p = player;
+  d.frames.push({ t: d.t, pos: p.pos.clone(), vel: p.vel.clone(), yaw: p.yaw, onGround: p.onGround, pressed: d.pressed, echoReady: d.echoReady });
+}
+function positionEcho(d, clock = d.t) {
+  // Reproducir por tiempo de simulación, incluidas las entradas y salidas de la placa.
+  const f = d.frames, c = d.eco;
+  while (d.index + 1 < f.length && f[d.index + 1].t <= clock) d.index++;
+  const a = f[d.index], b = f[d.index + 1] || a;
+  const k = a === b ? 0 : (clock - a.t) / (b.t - a.t);
+  c.pos.lerpVectors(a.pos, b.pos, k);
+  c.vel.lerpVectors(a.vel, b.vel, k);
+  c.yaw = a.yaw + angDiff(a.yaw, b.yaw) * k;
+  c.onGround = a.onGround;
+  d.pressed = a.pressed;
+  d.echoReady = a.echoReady;
+}
+
+function inEcoRelay(p, relay) {
+  return relay && p.onGround && Math.hypot(p.pos.x - relay.x, p.pos.z - relay.z) <= relay.r;
+}
+function ecoMoveAxis(p, axis, other, limit, dimensions, dt) {
+  const from = p.pos[axis];
+  let to = clamp(from + p.vel[axis] * dt, limit[0], limit[1]);
+  for (const wall of doble.mission.barriers) {
+    if (p.pos.y >= ROOM_Y + wall.h - 0.015 || Math.abs(p.pos[other] - wall[other]) >= wall[dimensions[1]] / 2 + 0.32) continue;
+    const half = wall[dimensions[0]] / 2 + 0.32, a = wall[axis] - half, b = wall[axis] + half;
+    if (from <= a && to > a) to = a;
+    else if (from >= b && to < b) to = b;
+  }
+  if (to !== from + p.vel[axis] * dt) p.vel[axis] = 0;
+  p.pos[axis] = to;
+}
+function updateDoble(dt) {
+  const d = doble, p = player, m = d.mission;
+  if (d.phase === 'won') return;
+  if (d.course) { updateEcoCourse(dt); return; }
+  updatePlayer(dt);
+  const gateStop = m.gate[1] + 0.75;
+  const priorY = p.pos.y;
+  p.vel.y -= GRAV * dt;
+  p.pos.y += p.vel.y * dt;
+  ecoMoveAxis(p, 'x', 'z', [-10.55, 10.55], ['w', 'depth'], dt);
+  ecoMoveAxis(p, 'z', 'x', [-14.55, 12.55], ['depth', 'w'], dt);
+  const onPlate = Math.hypot(p.pos.x - m.plate[0], p.pos.z - m.plate[1]) <= m.plateRadius;
+  let floorY = ROOM_Y + (onPlate ? (d.phase === 'record' || d.pressed ? 0.143 : 0.183) : 0);
+  for (const wall of m.barriers) {
+    const top = ROOM_Y + wall.h;
+    if (priorY >= top - 0.015 && Math.abs(p.pos.x - wall.x) <= wall.w / 2 && Math.abs(p.pos.z - wall.z) <= wall.depth / 2) floorY = Math.max(floorY, top);
+  }
+  p.onGround = p.pos.y <= floorY;
+  if (p.onGround) { p.pos.y = floorY; p.vel.y = 0; }
+  if (d.phase === 'record') {
+    if (p.pos.z < gateStop) { p.pos.z = gateStop; p.vel.z = 0; }
+    if (!d.echoReady && inEcoRelay(p, m.echoRelay)) { d.echoReady = true; sfxRing(); }
+    const pressed = p.onGround && onPlate && d.echoReady;
+    if (pressed && !d.pressed) sfxRing();
+    d.pressed = pressed;
+    d.held = pressed ? d.held + dt : 0;
+    if (d.t || p.pos.distanceToSquared(d.frames[0].pos) > 0.00001) {
+      d.t += dt;
+      recordFrame(d);
+    }
+    if (d.held >= gateRecordHold(m) - 1e-8) {
+      resetDoble(true);
+      banner('¡Ahora cruzá!', 1.4, 'eco', 'Tu Eco va a pisar la placa');
+    } else if (d.t >= m.limit - 1e-8) {
+      resetDoble(false);
+      banner('Volvé a grabar', 1.6, '', doubleHint());
+    }
+  } else {
+    d.t += dt;
+    positionEcho(d);
+    if (inEcoRelay(p, m.runnerRelay)) {
+      if (d.relayLeft <= 0) sfxRing();
+      d.relayLeft = m.runnerRelaySeconds ?? Infinity;
+    } else d.relayLeft = Math.max(0, d.relayLeft - dt);
+    const gatePowered = d.pressed && d.relayLeft > 0;
+    d.openness = clamp(d.openness + dt * (gatePowered || d.crossing ? 2 : -2), 0, 1);
+    if (p.pos.z < gateStop && !d.crossing) {
+      if (gatePowered && d.openness >= 0.9 && Math.abs(p.pos.x - m.gate[0]) <= 1.55) d.crossing = true;
+      else { p.pos.z = gateStop; p.vel.z = 0; }
+    }
+    if (d.crossing) {
+      if (p.pos.z > gateStop) d.crossing = false;
+      else p.pos.x = clamp(p.pos.x, m.gate[0] - 1.55, m.gate[0] + 1.55);
+    }
+    if (d.crossing && p.pos.z <= m.gate[1] - 2) {
+      advanceEcoCourse();
+      return;
+    } else if (!d.crossing && d.t >= gateReplayLimit(d)) {
+      resetDoble(true);
+      banner('Otra oportunidad', 1.4, 'eco', doubleHint());
+    }
+  }
+  d.room.update(dt, d);
+  animChar(p, dt);
+  if (d.phase !== 'record') animChar(d.eco, dt);
+}
+
+const gateRecordHold = (mission) => mission.id === 'doble-turno' ? mission.hold : 1.15;
+const gateReplayLimit = (d) => d.frames.at(-1).t + d.mission.hold - gateRecordHold(d.mission);
+
+function advanceEcoCourse() {
+  const d = doble;
+  d.firstRecording = d.frames.at(-1).t;
+  d.room.dispose();
+  d.stage = 2;
+  d.course = ECO_COURSES[d.mission.id];
+  const backdrop = d.course.backdrop ?? 'isla';
+  if (builtKind !== backdrop) {
+    buildWorld(backdrop);
+    worldUsed = true;
+    world.add(player.h.root, d.eco.h.root);
+  }
+  d.room = GX.makeEcoCourseRoom(d.course);
+  d.room.root.position.set(0, ROOM_Y, 0);
+  world.add(d.room.root);
+  resetDoble(false);
+  updateCamera(1);
+  banner(d.course.name, 2.2, 'eco', 'Segundo tramo');
+  sfxRing();
+}
+
+function mountEco() {
+  const d = doble, p = player;
+  if (!d?.course || d.course.kind === 'sync' || d.phase !== 'replay' || d.riding) return;
+  const echo = d.eco.pos;
+  if (Math.hypot(p.pos.x - echo.x, p.pos.z - echo.z) > 2.05 || Math.abs(p.pos.y - echo.y) > 2.15) return;
+  p.pos.copy(echo);
+  p.pos.y += ECO_HEIGHT;
+  p.vel.set(0, 0, 0);
+  p.onGround = d.riding = true;
+  sfxRing();
+}
+
+function courseReplayLimit(d) {
+  const extra = { lift: 20, bridge: 14, sync: 17 };
+  return (d.frames.at(-1)?.t ?? 0) + extra[d.course.kind];
+}
+
+function stepEcoCoursePlayer(d, dt) {
+  const c = d.course, p = player, echo = d.eco.pos;
+  if (d.phase === 'replay') {
+    const oldX = echo.x, oldY = echo.y, oldZ = echo.z;
+    const lag = c.kind === 'bridge' ? ECO_RIDE_DELAY : 0;
+    positionEcho(d, Math.max(0, d.t - lag));
+    if (d.riding) {
+      p.pos.x += echo.x - oldX;
+      p.pos.y += echo.y - oldY;
+      p.pos.z += echo.z - oldZ;
+    }
+  }
+  const wasGrounded = p.onGround, prevY = p.pos.y;
+  updatePlayer(dt);
+  if (c.kind !== 'sync' && wasGrounded && p.vel.y > 0) p.vel.y = Math.max(10.7, p.vel.y);
+  p.vel.y -= GRAV * dt;
+  p.pos.addScaledVector(p.vel, dt);
+  p.pos.x = clamp(p.pos.x, -10.55, 10.55);
+  p.pos.z = clamp(p.pos.z, -14.25, 12.4);
+  let floor = ROOM_Y;
+  if (c.kind === 'bridge' && p.pos.z < c.nearBank && p.pos.z > c.farBank &&
+    !(d.phase === 'record' && Math.abs(p.pos.x - c.routeX) <= 1.25)) floor = -Infinity;
+  if (c.kind === 'lift' && p.pos.z <= c.platformZ) {
+    const top = ROOM_Y + c.platformH;
+    if (prevY >= top - 0.035 || p.pos.y >= top) floor = top;
+    else { p.pos.z = c.platformZ + 0.08; p.vel.z = Math.max(0, p.vel.z); }
+  }
+  const deckY = echo.y + ECO_HEIGHT;
+  const close = Math.hypot(p.pos.x - echo.x, p.pos.z - echo.z) <= 0.73;
+  d.riding = d.phase === 'replay' && c.kind !== 'sync' && close &&
+    p.vel.y <= 0 && prevY >= deckY - 0.065 && p.pos.y <= deckY && deckY > floor;
+  if (d.riding) {
+    floor = deckY;
+    if (c.kind === 'bridge' && echo.z < -2 && echo.z > c.farBank) d.carried = true;
+  }
+  p.onGround = p.pos.y <= floor;
+  if (p.onGround) { p.pos.y = floor; p.vel.y = 0; }
+}
+
+function recordEcoCourse(d, dt) {
+  const c = d.course, p = player;
+  const active = d.t > 0 || p.pos.distanceToSquared(d.frames[0].pos) > 0.00001;
+  if (!active) return false;
+  d.t += dt;
+  if (c.kind === 'lift') {
+    d.pressed = p.onGround && Math.hypot(p.pos.x - c.plate[0], p.pos.z - c.plate[1]) <= 1.45;
+    d.held = d.pressed ? d.held + dt : 0;
+    recordFrame(d);
+    return d.held >= c.hold - 1e-8;
+  }
+  if (c.kind === 'bridge') {
+    recordFrame(d);
+    return p.onGround && Math.hypot(p.pos.x - c.recordGoal[0], p.pos.z - c.recordGoal[1]) <= 1.6;
+  }
+  const pair = c.pairs[d.recordPair];
+  d.pressed = Boolean(pair && inEcoRelay(p, pair.echo));
+  d.held = d.pressed ? d.held + dt : 0;
+  if (d.held >= c.hold - 1e-8) {
+    d.recordPair++;
+    d.held = 0;
+    sfxRing();
+  }
+  recordFrame(d);
+  return d.recordPair === c.pairs.length;
+}
+
+function resolveEcoCourse(d, dt) {
+  const c = d.course, p = player;
+  if (c.kind === 'sync') {
+    const pair = c.pairs[d.synced];
+    if (pair) {
+      const matched = inEcoRelay(d.eco, pair.echo) && inEcoRelay(p, pair.player);
+      d.syncTime = matched ? d.syncTime + dt : 0;
+      if (d.syncTime >= 0.24) { d.synced++; d.syncTime = 0; sfxRing(); }
+    }
+    d.armed = d.synced === c.pairs.length;
+  } else if (c.kind === 'bridge') d.armed = d.carried;
+  else d.armed = p.pos.y >= ROOM_Y + c.platformH - 0.02;
+  if (d.armed && p.onGround && Math.hypot(p.pos.x - c.goal[0], p.pos.z - c.goal[1]) <= 1.6) {
+    if (d.stage === 1) { advanceEcoCourse(); return; }
+    d.phase = 'won'; matchOver = true; endTimer = 1.45;
+    document.body.dataset.ecoPhase = d.phase;
+    p.vel.set(0, 0, 0);
+    result = { duration: time, attempts: d.attempts, recording: d.firstRecording + d.frames.at(-1).t, crossing: d.t };
+    ecoCompleted.add(d.mission.id);
+    try { localStorage.setItem(ECO_PROGRESS_KEY, JSON.stringify([...ecoCompleted])); } catch { /* sigue en memoria */ }
+    banner('¡Lo lograron!', 1.45, 'eco'); sfxChest(3);
+    GX.fx.sparks(p.pos.clone().add(V3(0, 1, 0)), 45, 0x46f2e2, 5, 0.1, 2, 0.9);
+  } else if (d.t >= courseReplayLimit(d)) {
+    resetDoble(true);
+    banner('Otra oportunidad', 1.4, 'eco', courseHint(d));
+  }
+}
+
+function updateEcoCourse(dt) {
+  const d = doble, p = player;
+  if (d.phase === 'replay') d.t += dt;
+  stepEcoCoursePlayer(d, dt);
+  if (p.pos.y < ROOM_Y - 2.8) {
+    resetDoble(d.phase === 'replay');
+    banner('Volvé al inicio del tramo', 1.3, 'eco', courseHint(d));
+  } else if (d.phase === 'record') {
+    if (recordEcoCourse(d, dt)) {
+      resetDoble(true);
+      banner('Ahora resolvelo en equipo', 1.7, 'eco', courseHint(d));
+    } else if (d.t >= d.course.limit) {
+      resetDoble(false);
+      banner('Volvé a grabar', 1.4, '', courseHint(d));
+    }
+  } else resolveEcoCourse(d, dt);
+  d.room.update(dt, d);
+  animChar(p, dt);
+  if (d.phase !== 'record') animChar(d.eco, dt);
+}
+
+function courseHint(d) {
+  const c = d.course;
+  if (d.phase === 'record') {
+    if (c.kind === 'lift') return d.pressed ? 'Quedate sobre la placa' : 'Grabá hasta la placa al pie de la cornisa';
+    if (c.kind === 'bridge') return 'Grabá el cruce por la pasarela hasta el muelle';
+    return `Grabá el sensor ámbar ${d.recordPair + 1}. Quedate ahí ${c.hold} s`;
+  }
+  if (c.kind === 'sync') return d.armed ? 'Circuito activo. Andá a la salida' : `Pisá el contacto azul ${d.synced + 1} a la vez que tu Eco`;
+  if (c.kind === 'bridge' && d.carried) return 'Bajá en la otra orilla y seguí hasta la salida';
+  if (c.kind === 'lift' && d.armed) return 'Seguí por arriba hasta la salida';
+  if (d.riding) return c.kind === 'lift' ? 'Saltá desde tu Eco hacia la cornisa' : 'Mantené el equilibrio hasta la otra orilla';
+  return TOUCH ? 'Saltá sobre tu Eco o tocá Subir Eco de cerca' : 'Saltá sobre tu Eco o acercate y apretá E';
+}
+
+function doubleClock() {
+  const d = doble;
+  const limit = d.phase === 'record' ? (d.course ?? d.mission).limit : d.course ? courseReplayLimit(d) : gateReplayLimit(d);
+  return Math.max(0, Math.ceil(limit - d.t));
+}
+function doubleHint() {
+  const d = doble;
+  if (d.phase === 'won') return '¡Sala completa!';
+  if (d.course) return courseHint(d);
+  if (d.phase === 'record') {
+    if (!d.echoReady) return 'Pisá el sensor ámbar antes de ir a la placa';
+    return d.pressed ? 'Quedate sobre la placa' : `Sostené la placa ámbar durante ${gateRecordHold(d.mission)} s`;
+  }
+  if (d.crossing || d.openness >= 0.9) return '¡Portón abierto! Cruzá hasta la marca';
+  if (d.relayLeft <= 0) return 'Pisá el contacto azul para habilitar el portón';
+  return d.pressed ? 'El portón se está abriendo' : 'Avanzá hacia el portón del centro';
+}
+
 function clearChars() { for (const c of everyone) if (c.h.root.parent) c.h.root.parent.remove(c.h.root); everyone = []; bots = []; clones = []; decoys = []; }
 function startMatch(m = mode) {
+  const reuseBackdrop = Boolean(doble) && m === 'doble';
+  clearDoble();
   mode = m;
   const kind = m === 'carrera' ? (raceTrack === 'ciudad' ? 'ciudad' : 'isla') : MODES[m].world;
-  if (worldUsed || builtKind !== kind) buildWorld(kind);
+  if ((!reuseBackdrop && worldUsed) || builtKind !== kind) buildWorld(kind);
   worldUsed = true;
   removeLobbyAvatar();
   clearChars();
@@ -4311,16 +4878,16 @@ function startMatch(m = mode) {
   storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; corona = null; cong = null; papa = null; flag = null; stars = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
   blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0);
   player = makeChar({ name: 'Vos', isPlayer: true, avatar: SHOP.equipped() });
-  for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
-  ({ br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava, corona: setupCorona, congelados: setupCongelados, papa: setupPapa, bandera: setupBandera, estrellas: setupEstrellas })[m]();
+  if (m !== 'doble') for (let i = 0; i < N_BOTS; i++) { const pers = PERS[PERS_ORDER[i % PERS_ORDER.length]]; const b = makeChar({ name: NAMES[i], pers }); b.ai = newAI(pers); bots.push(b); }
+  ({ doble: setupDoble, br: setupBR, esc: setupEsc, carrera: setupRace, tesoro: setupTreasure, lava: setupLava, corona: setupCorona, congelados: setupCongelados, papa: setupPapa, bandera: setupBandera, estrellas: setupEstrellas })[m]();
   GX.setGrade(m); document.body.dataset.mode = m;
-  if (TOUCH) { touchReset(); $('touch').hidden = false; }
+  if (TOUCH) { touchReset(); document.querySelector('.tg').textContent = m === 'doble' ? 'Reiniciar' : 'Eco'; $('touch').hidden = false; }
   state = 'playing'; paused = false;
   $('menu').hidden = true; $('shop').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   $('hud').dataset.mode = m;
   lastVitals = ''; lastPrompt = ''; lastEcoShown = -1; lastBoard = ''; lastClue = '-'; $('clue').hidden = true;
   renderSlots(); renderMats();
-  SHOP.countGame();
+  if (m !== 'doble') SHOP.countGame();
 }
 function reward() {
   const p = player, r = result || {};
@@ -4350,7 +4917,8 @@ function showEnd() {
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* nada */ }
   const p = player, r = result || {};
   let title = '', sub = '';
-  if (mode === 'br') { title = p.alive ? '¡Último en brillar!' : `Te apagaste · puesto #${r.place || '?'}`; sub = p.alive ? `Brillaste más que ${N_BOTS} Ecos y que la tormenta.` : r.why === 'storm' ? 'La tormenta te dejó sin luz.' : r.why === 'dark' ? 'Se te terminó la luz: juntá orbes seguido.' : `${esc(r.by || 'Un rival')} te robó la última luz.`; }
+  if (doble) { title = '¡Misión completa!'; sub = esc(doble.mission.name) + ' · Completaste los dos tramos con tu Eco.'; }
+  else if (mode === 'br') { title = p.alive ? '¡Último en brillar!' : `Te apagaste · puesto #${r.place || '?'}`; sub = p.alive ? `Brillaste más que ${N_BOTS} Ecos y que la tormenta.` : r.why === 'storm' ? 'La tormenta te dejó sin luz.' : r.why === 'dark' ? 'Se te terminó la luz: juntá orbes seguido.' : `${esc(r.by || 'Un rival')} te robó la última luz.`; }
   else if (mode === 'esc') { const won = p.role === 'hider'; title = won ? '¡Nadie te encontró!' : r.seekersWin ? '¡Encontraron a todos!' : `Ganaron los ${r.left} escondidos`; sub = won ? 'Ganaste el escondite.' : p.score ? `Encontraste a ${p.score} jugador${p.score === 1 ? '' : 'es'}.` : 'Esta vez no encontraste a nadie.'; }
   else if (mode === 'carrera') { title = p.finishT ? `¡Llegaste ${p.place}º!` : `Puesto ${r.place}º`; sub = p.finishT ? `Tu tiempo: ${fmtTime(p.finishT)}.${race.newRecord ? ' ¡Nuevo récord! La próxima corrés contra este fantasma.' : ''}` : `Pasaste ${p.ring - 1} de ${race.rings.length - 1} aros.`; }
   else if (mode === 'tesoro') { title = r.place === 1 ? '¡El mayor tesoro es tuyo!' : `Puesto ${r.place}º`; sub = `Juntaste ${p.score} monedas.`; }
@@ -4360,12 +4928,15 @@ function showEnd() {
   else if (mode === 'estrellas') { title = r.place === 1 ? '¡Juntaste más estrellas que nadie!' : `Puesto ${r.place}º`; sub = `Terminaste con ${p.score} estrellas.`; }
   else if (mode === 'congelados') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Congelaste a ${stats.tags} y salvaste a ${stats.outs}. Quedaron libres ${r.left[0]} rojos y ${r.left[1]} azules.`; }
   else { title = p.alive ? '¡Sobreviviste a la lava!' : `Te alcanzó la lava · puesto #${p.place}`; sub = p.alive ? (r.survivors > 1 ? `Junto con ${r.survivors - 1} más.` : 'Fuiste el último en pie.') : 'La próxima, buscá altura antes.'; }
-  const R = reward(); SHOP.addCoins(R.total);
-  { const place = mode === 'esc' ? (p.role === 'hider' ? 1 : 50) : mode === 'congelados' || mode === 'bandera' ? (r.win === p.team ? 1 : 50) : mode === 'br' || mode === 'lava' || mode === 'papa' ? (p.alive ? 1 : p.place || r.place) : r.place || placeOf(p);
+  const R = doble ? { total: 0 } : reward();
+  if (!doble) {
+    SHOP.addCoins(R.total);
+    const place = mode === 'esc' ? (p.role === 'hider' ? 1 : 50) : mode === 'congelados' || mode === 'bandera' ? (r.win === p.team ? 1 : 50) : mode === 'br' || mode === 'lava' || mode === 'papa' ? (p.alive ? 1 : p.place || r.place) : r.place || placeOf(p);
     R.missions = SHOP.missionProgress({ mode, chests: stats.chests, gadgets: stats.gadgets, coins: stats.coins, tags: stats.tags + (mode === 'esc' ? p.score : 0), builds: stats.builds, place, win: place === 1 });
     cloudMatch({ mode, place: place && place < 50 ? place : null, win: place === 1, coins: R.total, mission: (R.missions || []).reduce((s, M) => s + M.r, 0), dur: Math.round(time), stats: { tags: stats.tags, chests: stats.chests, gadgets: stats.gadgets, outs: stats.outs, builds: stats.builds, score: p.score || 0 } }); }
   $('endT').textContent = title; $('endS').innerHTML = sub;
-  const tiles = mode === 'br' ? [['Luz robada', stats.tags], ['Apagaste', stats.outs], ['Cofres', stats.chests], ['Tiempo', fmtTime(time)]]
+  const tiles = doble ? [['Grabación', r.recording.toFixed(1) + ' s'], ['Cruce', r.crossing.toFixed(1) + ' s'], ['Intentos', r.attempts], ['Tiempo total', fmtTime(r.duration)]]
+    : mode === 'br' ? [['Luz robada', stats.tags], ['Apagaste', stats.outs], ['Cofres', stats.chests], ['Tiempo', fmtTime(time)]]
     : mode === 'esc' ? [['Rol', p.role === 'seeker' ? 'Buscador' : 'Escondido'], ['Atrapados', p.score], ['Objetos', stats.gadgets], ['Tiempo', fmtTime(time)]]
     : mode === 'carrera' ? [['Aros', p.ring - 1], ['Puesto', r.place || p.place], ['Objetos', stats.gadgets], ['Tiempo', p.finishT ? fmtTime(p.finishT) : '—']]
     : mode === 'tesoro' ? [['Monedas', p.score], ['Puesto', r.place], ['Cofres', stats.chests], ['Objetos', stats.gadgets]]
@@ -4377,8 +4948,10 @@ function showEnd() {
     : [['Altura', p.alive ? Math.round(p.pos.y - lavaY) + ' m' : '—'], ['Puesto', p.alive ? 1 : p.place], ['Objetos', stats.gadgets], ['Tiempo', fmtTime(time)]];
   $('endStats').innerHTML = tiles.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
   const un = stats.unlocked.map((id) => SHOP.byId(id).name);
-  $('endEco').innerHTML = `<b class="gold">+${R.total} monedas</b> <span class="mini">${esc(R.why)}: ${R.base}${R.coins ? ` · juntadas: ${R.coins}` : ''}${R.bonus ? ` · cofres especiales: ${R.bonus}` : ''}</span>${un.length ? `<br><b class="rq">Desbloqueaste: ${esc(un.join(', '))}</b>` : ''}<br><span class="mini">Ahora tenés <b>${SHOP.coins()}</b> monedas para la tienda.</span>`;
+  if (!doble) $('endEco').innerHTML = `<b class="gold">+${R.total} monedas</b> <span class="mini">${esc(R.why)}: ${R.base}${R.coins ? ` · juntadas: ${R.coins}` : ''}${R.bonus ? ` · cofres especiales: ${R.bonus}` : ''}</span>${un.length ? `<br><b class="rq">Desbloqueaste: ${esc(un.join(', '))}</b>` : ''}<br><span class="mini">Ahora tenés <b>${SHOP.coins()}</b> monedas para la tienda.</span>`;
+  else $('endEco').textContent = `${ecoCompleted.size} / ${ECO_MISSIONS.length} misiones Eco completadas`;
   if (R.missions && R.missions.length) $('endEco').innerHTML += R.missions.map((M) => `<br><b class="gold">✅ Misión cumplida: ${esc(M.t)} · +${M.r}</b>`).join('');
+  $('ecoNext').hidden = !doble || ecoMissionIndex >= ECO_MISSIONS.length - 1;
   $('hud').hidden = true; $('end').hidden = false;
 }
 function checkEnd(dt) {
@@ -4423,12 +4996,14 @@ function updateLobby(dt) {
   for (const f of lobbyFriends) { GX.setHeld(f.H, null, false); GX.poseHumanoid(f.H, { dt, near: true, dist: 7, swim: false, phase: 0, speed: 0, t: renderTime + f.ph, idle: true, state: 'ground', dead: 0, tool: false, swing: 0, emote: { id: f.dance, age: renderTime + f.ph } }); }
 }
 function goLobby() {
+  clearDoble();
   state = 'menu'; paused = false;
   clearChars(); clearLavaExtras(); player = null; blimpMesh.visible = false; GX.setLava(false); GX.setHeat(0); GX.setGrade('lobby'); $('touch').hidden = true; delete document.body.dataset.mode; lavaY = -99; storm = null;
   $('hud').hidden = true; $('end').hidden = true; $('pause').hidden = true; $('menu').hidden = false; $('shop').hidden = true;
   showLobbyAvatar(SHOP.wallet().eq); renderMenu();
 }
 const MODE_INFO = {
+  doble: ['Modo Eco', `${ECO_MISSIONS.length} misiones con tu copia`, 'Grabá un recorrido y cooperá con tu Eco.'],
   br: ['Battle Royale', 'Último en brillar', 'Saltá del dirigible con 99 Ecos. Tu luz se gasta de a poco: juntá orbes, abrí cofres y robale luz a los demás con un toque. Si te quedás sin luz, quedás afuera. Afuera de la zona, la tormenta te apaga más rápido.'],
   esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
   carrera: ['Carrera de Ecos', 'Dos pistas: isla o ciudad', 'Una carrera de 100 jugadores, por los caminos de la isla o por las calles de la ciudad. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas. Tu mejor tiempo queda guardado como un fantasma que corre con vos.'],
@@ -4440,20 +5015,62 @@ const MODE_INFO = {
   estrellas: ['Lluvia de Estrellas', 'Nuevo · juntá las que caen', 'Del cielo caen estrellas por toda la isla, y cada 30 segundos una Estrella Gigante que vale 10. Juntá todas las que puedas. Con clic empujás a los demás y se les caen algunas estrellas. Gana el que más tiene a los 4 minutos.'],
   lava: ['El Piso es Lava', 'Gana el último en pie', 'La lava sube desde el mar. Buscá los cerros, construí rampas, subite a las balsas de roca que flotan y agarrá lo que cae del cielo: jetpacks, burbujas, alas. La lava no para nunca: gana el último que queda vivo.'],
 };
+const MODE_LOCATIONS = {
+  doble: { name: 'Pabellón costero', art: 'doble' },
+  isla: { name: 'Isla', art: 'isla-real' },
+  ciudad: { name: 'Ciudad', art: 'ciudad-real' },
+  lava: { name: 'Isla volcánica', art: 'lava-real' },
+};
+function renderModePreview() {
+  const [name, , description] = MODE_INFO[mode];
+  const mission = mode === 'doble' ? ECO_MISSIONS[ecoMissionIndex] : null;
+  const opener = mission && ECO_OPENERS[mission.id];
+  $('modeTitle').textContent = name;
+  $('modeDesc').textContent = opener ? (opener.kind === 'lift'
+    ? 'Usá a tu Eco como escalón y alcanzá la cornisa para seguir al próximo escenario.'
+    : 'Grabá el cruce por la pasarela. Subite a tu Eco para pasar al otro lado cuando la pasarela desaparezca.')
+    : mission?.brief ?? description;
+  const location = mode === 'doble' ? 'doble' : mode === 'lava' ? 'lava' : mode === 'carrera' ? raceTrack : MODES[mode].world;
+  const { name: locationName, art: filename } = MODE_LOCATIONS[location];
+  const path = `assets/modes/${filename}.webp`;
+  const art = $('modeArt');
+  if (art.getAttribute('src') !== path) art.src = path;
+  $('modeFigure').dataset.location = location;
+  $('modeLocation').textContent = mission ? `Dos tramos · ${opener?.name ?? locationName}` : locationName;
+}
+function renderEcoMissionPicker() {
+  const picker = $('ecoMission');
+  picker.replaceChildren(...ECO_MISSIONS.map((mission, index) => {
+    const completed = ecoCompleted.has(mission.id);
+    return new Option(`${index + 1}. ${mission.name}${completed ? ' ✓' : ''}`, String(index));
+  }));
+  picker.value = String(ecoMissionIndex);
+  $('ecoProgress').textContent = `${ecoCompleted.size} / ${ECO_MISSIONS.length} completadas`;
+  $('ecoMissionRow').hidden = mode !== 'doble';
+}
 function renderMenu() {
   $('coinN').textContent = SHOP.coins();
   const av = SHOP.byId(SHOP.wallet().eq);
   $('avName').textContent = av.name; $('avRar').textContent = SHOP.RARS[av.rar].n; $('avRar').style.color = SHOP.RARS[av.rar].c;
   { const AB = SHOP.abilityOf(av); $('avAbil').textContent = `${AB.i} ${AB.n}: ${AB.d}`; }
-  $('modes').innerHTML = Object.entries(MODE_INFO).map(([k, [n, s]]) => `<button class="mode ${k === mode ? 'on' : ''}" data-m="${k}"><b>${esc(n)}</b><span>${esc(s)}</span></button>`).join('');
-  const I = MODE_INFO[mode];
-  $('modeDesc').innerHTML = `<b>${esc(I[0])}</b> · ${esc(I[2])}`;
+  const modes = $('modes');
+  if (!modes.children.length) {
+    modes.innerHTML = Object.entries(MODE_INFO).map(([k, [n, s]]) => `<button class="mode" data-m="${k}"><b>${esc(n)}</b>${k === 'doble' ? `<span>${esc(s)}</span>` : ''}</button>`).join('');
+  }
+  for (const button of modes.children) {
+    const selected = button.dataset.m === mode;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  renderModePreview();
+  renderEcoMissionPicker();
   $('missions').innerHTML = '<div class="mt">Misiones del día</div>' + SHOP.missions().map((M) => `<div class="mi ${M.done ? 'ok' : ''}"><span>${M.done ? '✅' : '🎯'} ${esc(M.t)}</span><i><b style="width:${Math.round(M.p / M.n * 100)}%"></b></i><em>${M.done ? 'Listo' : `${M.p}/${M.n} · +${M.r}`}</em></div>`).join('');
   $('escRow').hidden = mode !== 'esc'; $('raceRow').hidden = mode !== 'carrera'; $('raceTrack').value = raceTrack;
   $('owned').textContent = `${SHOP.wallet().owned.length - 1} / ${SHOP.SHOP_COUNT}`;
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'); if (!b) return; mode = b.dataset.m; renderMenu(); });
-$('raceTrack').addEventListener('change', (e) => { raceTrack = e.target.value; });
+$('raceTrack').addEventListener('change', (e) => { raceTrack = e.target.value; renderModePreview(); });
+$('ecoMission').addEventListener('change', (e) => { ecoMissionIndex = Number(e.target.value); renderModePreview(); });
 function setHora(k, save = true) { GX.setTimeOfDay(k); $('hora').value = GX.todName; if (save) { try { localStorage.setItem('eco-hora', GX.todName); } catch (e) { /* sin almacenamiento */ } } }
 $('hora').addEventListener('change', (e) => setHora(e.target.value));
 /* tienda */
@@ -4592,6 +5209,11 @@ let stormFogK = 0, renderTime = 0, ready = false, autoQ = null;
 const MENU_FOCUS = V3(0, 5, 0);
 function update(dt) {
   time += dt;
+  if (doble) {
+    updateDoble(dt);
+    updateCamera(dt); updateHUD(dt); checkEnd(dt);
+    return;
+  }
   if (blimp) updateBlimp(dt);
   if (storm) updateStorm(dt);
   if (mode === 'esc' && hs) updateEsc(dt);
@@ -4675,6 +5297,7 @@ function frame(now) {
 const GAME_KEYS = new Set(['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyH', 'KeyM', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'ShiftLeft', 'ShiftRight']);
 addEventListener('keydown', (e) => {
   if (state !== 'playing') return;
+  if (doble && e.repeat) { if (GAME_KEYS.has(e.code)) e.preventDefault(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!locked) { paused ? resume() : pause(); } return; }
   if (paused) return;
   if (GAME_KEYS.has(e.code)) e.preventDefault();
@@ -4759,6 +5382,11 @@ function resume() { paused = false; $('pause').hidden = true; last = performance
 function play() { if (!ready) return; initAudio(); if (TOUCH) goFullscreen(); startMatch(mode); if (!TOUCH) requestLock(); canvas.focus(); }
 $('play').addEventListener('click', play);
 $('again').addEventListener('click', play);
+$('ecoNext').addEventListener('click', () => {
+  if (!doble || ecoMissionIndex >= ECO_MISSIONS.length - 1) return;
+  ecoMissionIndex++;
+  play();
+});
 $('toLobby').addEventListener('click', goLobby);
 $('quit').addEventListener('click', () => { goLobby(); });
 $('resume').addEventListener('click', resume);
@@ -4791,6 +5419,7 @@ for (const id of ['quality', 'quality2']) $(id).addEventListener('change', (e) =
   $('loading').hidden = true; $('play').disabled = false;
   if (!saved) autoQ = { t: 0, n: 0, sum: 0 };
   showLobbyAvatar(SHOP.wallet().eq);
+  mode = 'doble';
   renderMenu();
   queueThumbs(SHOP.AVATARS.filter((a) => SHOP.owns(a.id)));
 })();
@@ -4798,6 +5427,8 @@ requestAnimationFrame(frame);
 
 /* gancho para pruebas automáticas */
 window.__eco = {
+  get doble() { return doble; },
+  get ecoMissions() { return ECO_MISSIONS; },
   measure() { const I = GX.renderer.info; I.autoReset = false; I.reset(); window.__eco.frame(1 / 60); const r = { calls: I.render.calls, tris: I.render.triangles }; I.autoReset = true; return r; }, setLod: (v) => { GX.Q.lod = v; },
   get state() { return state; }, get touch() { return TOUCH; }, get touchMove() { return touchMove; }, get lobbyFriends() { return lobbyFriends; }, emote: (id) => startEmote(player, id), get player() { return player; }, get bots() { return bots; }, get everyone() { return everyone; }, get storm() { return storm; }, get time() { return time; },
   get chests() { return chests; }, get flag() { return flag; }, get loot() { return loot; }, get clones() { return clones; }, get decoys() { return decoys; }, get ready() { return ready; }, keys,
@@ -4805,7 +5436,13 @@ window.__eco = {
   get hideSpots() { return hideSpots; }, get yards() { return yards.filter((q) => q.built); }, get bushSpots() { return bushSpots; }, get lobby() { return lobby; }, get fields() { return { coin: coinF, orb: orbF, box: boxF }; },
   start: (m) => { startMatch(m || mode); fallbackLook = true; },
   setRole: (r) => { escRole = r; }, setTrack: (t) => { raceTrack = t; }, ghostOf: (t) => loadGhost(t),
-  step: (sec, dt = 1 / 30) => { for (let t = 0; t < sec && state === 'playing'; t += dt) update(dt); GX.fx.update(dt); if (window.__camO) { camera.position.fromArray(window.__camO[0]); camera.lookAt(...window.__camO[1]); } GX.render(dt, renderTime += dt, player ? player.pos : MENU_FOCUS); },
+  step: (sec, dt = 1 / 30, draw = true) => {
+    for (let t = 0; t < sec && state === 'playing'; t += dt) update(dt);
+    if (!draw) return;
+    GX.fx.update(dt);
+    if (window.__camO) { camera.position.fromArray(window.__camO[0]); camera.lookAt(...window.__camO[1]); }
+    GX.render(dt, renderTime += dt, player ? player.pos : MENU_FOCUS);
+  },
   frame: (dt = 1 / 30) => { if (state === 'menu') { updateCamera(dt); updateLobby(dt); } GX.fx.update(dt); GX.render(dt, renderTime += dt, state === 'menu' && lobby ? V3(lobby.x, lobby.y, lobby.z) : player ? player.pos : MENU_FOCUS); },
   cam: (pos, look) => { window.__camO = pos ? [pos, look] : null; },
   key: (code) => onKey(code), click: () => { mouseEdge = true; },
