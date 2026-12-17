@@ -5467,8 +5467,8 @@ function cloudQueue(fn) { cloudChain = cloudChain.then(fn).catch((e) => { consol
 function refreshCoinViews() { if ($('menu') && !$('menu').hidden) renderMenu(); if ($('shopCoins')) $('shopCoins').textContent = SHOP.coins(); }
 function acctChip() {
   const b = $('acctBtn'); if (!b) return;
-  b.hidden = !CLOUD.enabled();
-  $('acctName').textContent = cloudOn && acct ? (acct.profile.name || 'Mi cuenta') : 'Entrar';
+  const accountName = cloudOn && acct ? acct.profile.name || 'Mi cuenta' : 'Entrar';
+  $('acctName').textContent = CLOUD.enabled() && CLOUD.hostOk() ? accountName : 'Cuenta';
   b.classList.toggle('on', cloudOn);
 }
 SHOP.onWalletChange(() => {
@@ -5549,6 +5549,11 @@ function histRow(m) {
 function renderAcct() {
   const B = $('acctBody'); if (!B) return;
   const msg = acctMsg ? `<p class="amsg ${/ok:/.test(acctMsg) ? 'good' : ''}">${esc(acctMsg.replace(/^ok:/, ''))}</p>` : '';
+  if (!CLOUD.enabled()) {
+    $('acctT').textContent = 'Cuenta';
+    B.innerHTML = '<p>El inicio de sesión no está disponible en esta versión. Podés seguir jugando y el progreso de invitado se guarda en este navegador.</p>';
+    return;
+  }
   if (!CLOUD.hostOk()) {
     $('acctT').textContent = 'Cuentas';
     B.innerHTML = `<p>Las cuentas funcionan en la página del juego: <a href="${esc(CLOUD.home())}" target="_blank" rel="noopener">${esc(CLOUD.home().replace(/^https:\/\//, ''))}</a>. Acá podés seguir jugando y se guarda en este navegador.</p>`;
@@ -5598,7 +5603,7 @@ async function loadRank() {
 }
 function openAcct() {
   acctMsg = ''; delArm = false;
-  if (!cloudOn && CLOUD.loggedIn()) { acctMsg = 'Conectando con tu cuenta…'; cloudQueue(cloudBoot).then(() => { acctMsg = ''; if (!$('acct').hidden) renderAcct(); }); }
+  if (!cloudOn && CLOUD.enabled() && CLOUD.hostOk() && CLOUD.loggedIn()) { acctMsg = 'Conectando con tu cuenta…'; cloudQueue(cloudBoot).then(() => { acctMsg = ''; if (!$('acct').hidden) renderAcct(); }); }
   $('menu').hidden = true; $('acct').hidden = false; renderAcct();
   const f = $('acct').querySelector('input'); if (f && !f.value) f.focus();
 }
