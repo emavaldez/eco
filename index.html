@@ -179,13 +179,11 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 .lobby-grid{display:grid;grid-template-columns:minmax(0,2.13fr) minmax(270px,1fr);gap:clamp(16px,2.2vw,34px);align-items:start}
 .mode-preview{min-height:clamp(470px,67vh,660px);position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;border-radius:14px;background:#172f35;color:#fff}
 .mode-art{position:absolute;inset:0;z-index:-2;margin:0}
-.mode-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:68% 43%}
-.mode-art[data-location="lava"] img{object-position:60% 35%}
-.mode-art[data-location="doble"] img{object-position:65% 47%}
-.mode-illustration-label{position:absolute;top:12px;right:12px;margin:0;padding:3px 7px;border-radius:4px;background:#152630;color:#e7f2f4;font-size:10px;font-weight:800}
-.mode-preview::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(9,18,23,.86),rgba(9,18,23,.57) 40%,transparent 76%),linear-gradient(0deg,rgba(9,18,23,.98),rgba(9,18,23,.2) 66%,transparent 86%)}
+.mode-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:64% 45%}
+.mode-art-label{position:absolute;top:12px;right:12px;margin:0;padding:3px 7px;border-radius:4px;background:#152630;color:#e7f2f4;font-size:10px;font-weight:800}
+.mode-preview::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(74% 96% at 0 100%,rgba(9,18,23,.92),rgba(9,18,23,.84) 42%,rgba(9,18,23,.42) 72%,transparent),linear-gradient(0deg,rgba(9,18,23,.6),transparent 34%)}
 .feature-content{padding:clamp(22px,3.4vw,50px);width:100%;max-width:600px}
-#modeTitle{font-size:clamp(44px,6vw,91px);line-height:.94;letter-spacing:-.025em;text-wrap:balance;margin:0 0 10px}
+#modeTitle{text-shadow:0 2px 18px rgba(9,18,23,.55);font-size:clamp(44px,6vw,91px);line-height:.94;letter-spacing:-.025em;text-wrap:balance;margin:0 0 10px}
 .mode-context{display:flex;align-items:center;gap:11px;flex-wrap:wrap;color:#dce9e8;font-size:13px;font-weight:900;margin:0 0 9px}
 .mode-context::before{content:'';width:23px;height:2px;background:var(--eco);opacity:.9}
 .mdesc{margin:0;color:#eef5f4;font-size:clamp(13px,1.2vw,16px);line-height:1.43;max-width:42ch;text-wrap:pretty}
@@ -236,6 +234,7 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 @media (max-width:760px) and (min-height:521px){
   .lobby-grid{grid-template-columns:1fr}
   .mode-preview{min-height:430px}
+  .mode-preview::before{background:linear-gradient(0deg,rgba(9,18,23,.94),rgba(9,18,23,.8) 58%,rgba(9,18,23,.12) 92%)}
 }
 @media (max-height:620px) and (min-width:600px){
   #menu{padding:0 12px 12px}
@@ -246,6 +245,7 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
   #menu .coins{font-size:15px;padding:4px 8px}
   .lobby-grid{grid-template-columns:minmax(0,1.75fr) minmax(220px,1fr);gap:13px}
   .mode-preview{min-height:calc(100dvh - 104px);border-radius:9px}
+  .mode-preview::before{background:radial-gradient(84% 112% at 0 100%,rgba(9,18,23,.94),rgba(9,18,23,.86) 56%,rgba(9,18,23,.4) 80%,transparent),linear-gradient(0deg,rgba(9,18,23,.5),transparent 34%)}
   .feature-content{padding:15px 16px}
   #modeTitle{font-size:clamp(32px,5.1vw,48px);margin-bottom:6px}
   .mode-context{font-size:11px;margin-bottom:6px}
@@ -483,10 +483,10 @@ button.alink:active{transform:none}
     </header>
     <div class="lobby-grid">
       <section class="mode-preview" aria-labelledby="modeTitle">
-        <figure class="mode-art" id="modeFigure" data-location="isla">
-          <img id="modeArt" src="assets/modes/isla-real.webp" width="720" height="480" alt="" decoding="async">
+        <figure class="mode-art">
+          <img id="modeArt" src="assets/modes/juego-br.webp" width="1440" height="960" alt="Captura del juego: Battle Royale" decoding="async">
         </figure>
-        <p class="mode-illustration-label">Ilustración</p>
+        <p class="mode-art-label">Imagen del juego</p>
         <div class="feature-content">
           <h2 id="modeTitle">Battle Royale</h2>
           <p class="mode-context" id="modeLocation">Isla</p>

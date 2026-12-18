@@ -5015,12 +5015,12 @@ const MODE_INFO = {
   lava: ['El Piso es Lava', 'Gana el último en pie', 'La lava sube desde el mar. Buscá los cerros, construí rampas, subite a las balsas de roca que flotan y agarrá lo que cae del cielo: jetpacks, burbujas, alas. La lava no para nunca: gana el último que queda vivo.'],
   doble: ['Modo Eco', `${ECO_MISSIONS.length} misiones con tu copia`, 'Grabá un recorrido y cooperá con tu Eco.'],
 };
-const MODE_LOCATIONS = {
-  doble: { name: 'Pabellón costero', art: 'doble' },
-  isla: { name: 'Isla', art: 'isla-real' },
-  ciudad: { name: 'Ciudad', art: 'ciudad-real' },
-  lava: { name: 'Isla volcánica', art: 'lava-real' },
-};
+const MODE_LOCATIONS = { doble: 'Pabellón costero', isla: 'Isla', ciudad: 'Ciudad', lava: 'Isla volcánica' };
+/* portadas: capturas del juego, una por modo (la carrera tiene una por pista) */
+const modeArtPath = (m, track = raceTrack) => `assets/modes/juego-${m === 'carrera' ? `carrera-${track}` : m}.webp`;
+function preloadModeArt() {
+  for (const m of Object.keys(MODE_INFO)) for (const track of m === 'carrera' ? ['isla', 'ciudad'] : ['']) new Image().src = modeArtPath(m, track);
+}
 function renderModePreview() {
   const [name, , description] = MODE_INFO[mode];
   const mission = mode === 'doble' ? ECO_MISSIONS[ecoMissionIndex] : null;
@@ -5031,11 +5031,9 @@ function renderModePreview() {
     : 'Grabá el cruce por la pasarela. Subite a tu Eco para pasar al otro lado cuando la pasarela desaparezca.')
     : mission?.brief ?? description;
   const location = mode === 'doble' ? 'doble' : mode === 'lava' ? 'lava' : mode === 'carrera' ? raceTrack : MODES[mode].world;
-  const { name: locationName, art: filename } = MODE_LOCATIONS[location];
-  const path = `assets/modes/${filename}.webp`;
-  const art = $('modeArt');
+  const locationName = MODE_LOCATIONS[location], path = modeArtPath(mode), art = $('modeArt');
   if (art.getAttribute('src') !== path) art.src = path;
-  $('modeFigure').dataset.location = location;
+  art.alt = `Captura del juego: ${name}`;
   $('modeLocation').textContent = mission ? `Dos tramos · ${opener?.name ?? locationName}` : locationName;
 }
 function renderEcoMissionPicker() {
@@ -5420,6 +5418,7 @@ for (const id of ['quality', 'quality2']) $(id).addEventListener('change', (e) =
   if (!saved) autoQ = { t: 0, n: 0, sum: 0 };
   showLobbyAvatar(SHOP.wallet().eq);
   renderMenu();
+  preloadModeArt();
   queueThumbs(SHOP.AVATARS.filter((a) => SHOP.owns(a.id)));
 })();
 requestAnimationFrame(frame);
