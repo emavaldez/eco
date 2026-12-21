@@ -109,3 +109,95 @@ export const ECO_OPENERS = {
   contrapeso: bridge('Cruce de carga', 'cantera', -3.5),
   circuito: lift('El acceso a los viveros', 'faro', 0),
 };
+
+/* ---------- 100 niveles: las 10 salas de arriba, sus variantes y salas donde hay que usar objetos ---------- */
+const BASE = ECO_MISSIONS.slice();
+const flip = ([x, z]) => [-x, z];
+const flipStation = (s) => s && { ...s, x: -s.x };
+function mirrorMission(m) {
+  return {
+    ...m, start: flip(m.start), gate: flip(m.gate), plate: flip(m.plate), route: m.route.map(flip),
+    barriers: m.barriers.map((b) => ({ ...b, x: -b.x })), echoRelay: flipStation(m.echoRelay), runnerRelay: flipStation(m.runnerRelay),
+  };
+}
+function mirrorCourse(c) {
+  if (!c) return c;
+  if (c.kind === 'lift') return { ...c, start: flip(c.start), plate: flip(c.plate), goal: flip(c.goal) };
+  if (c.kind === 'bridge') return { ...c, start: flip(c.start), routeX: -c.routeX, recordGoal: flip(c.recordGoal), goal: flip(c.goal) };
+  return { ...c, start: flip(c.start), goal: flip(c.goal), pairs: c.pairs.map((p) => ({ echo: flipStation(p.echo), player: flipStation(p.player) })) };
+}
+/* más difícil: menos tiempo para grabar, la placa aguanta menos y el contacto azul se apaga antes */
+function harder(m, k) {
+  const out = { ...m, limit: Math.round(m.limit * (k === 2 ? 0.8 : 0.88) * 10) / 10, hold: Math.max(2.5, m.hold - (k === 2 ? 3 : 1.5)) };
+  if (m.runnerRelaySeconds) out.runnerRelaySeconds = Math.max(Math.min(2, m.runnerRelaySeconds), Math.round(m.runnerRelaySeconds * (k === 2 ? 0.75 : 0.85) * 10) / 10);
+  return out;
+}
+const VARIANTS = [
+  { tag: 'al revés', mirror: true, hard: 0 }, { tag: 'rápido', mirror: false, hard: 1 }, { tag: 'al revés y rápido', mirror: true, hard: 1 },
+  { tag: 'desafío', mirror: false, hard: 2 }, { tag: 'al revés y desafío', mirror: true, hard: 2 }, { tag: 'revancha', mirror: false, hard: 0 },
+];
+const ITEM_NAME = { botas: 'Botas Saltarinas', impulso: 'Resorte', turbo: 'Zapatillas Turbo' };
+/* salas con objeto: el objeto se entrega en cada intento, al grabar y al repetir */
+const ITEM_ROOMS = [
+  mission({
+    id: 'muro-alto', name: 'Muro alto', start: [0, 9], plate: [-5, -4], gate: [5, -10], hold: 7, limit: 15, items: ['botas'],
+    brief: 'Te damos Botas Saltarinas: usalas (clic) y saltá el muro para llegar a la placa. En la repetición vas a tener que saltarlo otra vez.',
+    route: [[0, 9], [-2, 3], [-5, -4]], barriers: [barrier(0, 1.2, 22, 0.9, 2.4)],
+  }),
+  mission({
+    id: 'muro-porton', name: 'Muro del portón', start: [0, 9], plate: [-6, 4], gate: [3, -10], hold: 8, limit: 12, items: ['botas'],
+    brief: 'La placa está de tu lado, pero el portón queda detrás de un muro alto. Cuando tu Eco pise la placa, usá las Botas Saltarinas y saltá.',
+    route: [[0, 9], [-6, 4]], barriers: [barrier(0, -3.5, 22, 0.9, 2.4)],
+  }),
+  mission({
+    id: 'muro-gigante', name: 'Muro gigante', start: [0, 9], plate: [5, -4], gate: [-5, -10], hold: 8, limit: 15, items: ['impulso'],
+    brief: 'Este muro es demasiado alto hasta para las botas. Usá el Resorte para pasarlo por arriba, al grabar y al repetir.',
+    route: [[0, 9], [2, 3], [5, -4]], barriers: [barrier(0, 1, 22, 1.1, 5)],
+  }),
+  mission({
+    id: 'torre-porton', name: 'Torre del portón', start: [0, 9], plate: [6, 4], gate: [-3, -10], hold: 8, limit: 12, items: ['impulso'],
+    brief: 'Grabá hasta la placa. Después, con tu Eco en la placa, usá el Resorte para saltar el muro gigante y salir por el portón.',
+    route: [[0, 9], [6, 4]], barriers: [barrier(0, -3.5, 22, 1.1, 5)],
+  }),
+  mission({
+    id: 'contacto-lejano', name: 'Contacto lejano', start: [6, 9], plate: [-6, 3], gate: [-8, -12], hold: 9, limit: 14, items: ['turbo'],
+    runnerRelay: station(9, 11), runnerRelaySeconds: 2,
+    brief: 'El contacto azul está lejísimo del portón y se apaga a los 2 s. Con tu Eco en la placa, usá las Zapatillas Turbo, pisá el contacto y corré con Shift.',
+    route: [[6, 9], [-6, 3]],
+  }),
+  mission({
+    id: 'doble-muro', name: 'Doble muro', start: [-6, 10], plate: [6, -7], gate: [-5, -11], hold: 8, limit: 18, items: ['botas'],
+    brief: 'Dos muros altos en zigzag. Las Botas Saltarinas duran 15 s: usalas y saltá los dos para llegar a la placa.',
+    route: [[-6, 10], [-6, 6], [6, 1], [6, -7]], barriers: [barrier(-3, 4, 16, 0.9, 2.4), barrier(3, -2, 16, 0.9, 2.4)],
+  }),
+];
+/* el segundo tramo de cada nivel nuevo sale de los diez de arriba, a veces dado vuelta */
+const COURSE_POOL = BASE.map((m) => ECO_COURSES[m.id]);
+const NEW_LEVELS = [];
+let made = 0;
+const addLevel = (base, v, n) => {
+  let m = v.mirror ? mirrorMission(base) : { ...base };
+  if (v.hard) m = harder(m, v.hard);
+  const id = `${base.id}--${v.tag.replace(/ /g, '-').normalize('NFD').replace(/[^a-z-]/g, '')}`;
+  m = { ...m, id, name: `${base.name} · ${v.tag}`, recordHold: base.id === 'doble-turno' ? m.hold : base.recordHold };
+  const c = COURSE_POOL[(n * 3 + 1) % COURSE_POOL.length];
+  ECO_COURSES[id] = n % 2 ? mirrorCourse(c) : c;
+  if (ECO_OPENERS[base.id]) ECO_OPENERS[id] = v.mirror ? mirrorCourse(ECO_OPENERS[base.id]) : ECO_OPENERS[base.id];
+  NEW_LEVELS.push(m); made++;
+};
+/* las salas con objeto también tienen su primera versión, sin sufijo */
+ITEM_ROOMS.forEach((m, i) => { const c = COURSE_POOL[(i * 7 + 4) % COURSE_POOL.length]; ECO_COURSES[m.id] = i % 2 ? mirrorCourse(c) : c; });
+const itemQueue = [];
+ITEM_ROOMS.forEach((m) => itemQueue.push([m, null]));
+for (const v of VARIANTS.slice(0, 4)) ITEM_ROOMS.forEach((m) => itemQueue.push([m, v]));
+const baseQueue = [];
+for (const v of VARIANTS) BASE.forEach((m) => baseQueue.push([m, v]));
+/* cada tres niveles, uno con objeto */
+for (let n = 0; NEW_LEVELS.length < 90; n++) {
+  const q = n % 3 === 2 && itemQueue.length ? itemQueue.shift() : baseQueue.shift() || itemQueue.shift();
+  if (!q) break;
+  const [m, v] = q;
+  if (v) addLevel(m, v, n); else { NEW_LEVELS.push(m); made++; }
+}
+ECO_MISSIONS.push(...NEW_LEVELS);
+export const ECO_ITEM_NAME = ITEM_NAME;

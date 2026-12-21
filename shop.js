@@ -82,12 +82,12 @@ for (let i = 0; GEN.length < 125 && i < 2000; i++) {
   const fit = A[2].split(' ');
   if (rar >= 4 && !fit.includes('aura')) fit.push('aura');
   if (rar >= 5 && !fit.includes('orbes')) fit.push('orbes');
-  GEN.push({ name, p: C[1], s: C[2], a: C[3], acc: A[3], rar, metal: !!C[5] || rar >= 5, st: [A[1], fit.join(' '), C[4]] });
+  GEN.push({ name, arch: A[0], p: C[1], s: C[2], a: C[3], acc: A[3], rar, metal: !!C[5] || rar >= 5, st: [A[1], fit.join(' '), C[4]] });
 }
 for (const T of GEN) {
   for (const [body, bn] of BODIES) {
     const id = ('g-' + T.name + '-' + body).toLowerCase().normalize('NFD').replace(/[^a-z0-9-]/g, '');
-    AVATARS.push({ id, name: `${T.name} · ${bn}`, theme: T.name, st: T.st, body, rar: T.rar, price: RARS[T.rar].price, pal: { body, primary: T.p, secondary: T.s, accent: T.a, acc: T.acc, metal: T.metal, glider: T.a === 0xffffff ? T.p : T.a } });
+    AVATARS.push({ id, name: `${T.name} · ${bn}`, theme: T.name, arch: T.arch, st: T.st, body, rar: T.rar, price: RARS[T.rar].price, pal: { body, primary: T.p, secondary: T.s, accent: T.a, acc: T.acc, metal: T.metal, glider: T.a === 0xffffff ? T.p : T.a } });
   }
 }
 /* exclusivos: 20 SECRETO y 5 ??? (solo salen de sus cofres) */
@@ -123,8 +123,8 @@ AVATARS.push(...EXCLUSIVE);
 
 /* ---------- estilo de cada skin: ropa distinta, estampado y habilidad ---------- */
 /* slots: espalda, columna, cuello, cintura, hombros, pecho, manos, pies, cola, efecto */
-export const PIECE_SLOT = { capa: 'esp', mochila: 'esp', alas: 'esp', jetpack: 'esp', aleta: 'esp', pinchos: 'col', bufanda: 'cue', corbata: 'cue', cinturon: 'cin', falda: 'cin', hombreras: 'hom', pechera: 'pec', guantes: 'man', botitas: 'pie', cola: 'cola', aura: 'fx', orbes: 'fx2' };
-export const PIECE_NAME = { capa: 'Capa', mochila: 'Mochila', alas: 'Alas', jetpack: 'Mochila cohete', aleta: 'Aleta', pinchos: 'Púas', bufanda: 'Bufanda', corbata: 'Moño', cinturon: 'Cinturón', falda: 'Pollera', hombreras: 'Hombreras', pechera: 'Pechera', guantes: 'Guantes', botitas: 'Botas', cola: 'Cola', aura: 'Aura', orbes: 'Orbes' };
+export const PIECE_SLOT = { capa: 'esp', mochila: 'esp', alas: 'esp', jetpack: 'esp', aleta: 'esp', pinchos: 'col', bufanda: 'cue', corbata: 'cue', cinturon: 'cin', falda: 'cin', hombreras: 'hom', pechera: 'pec', guantes: 'man', botitas: 'pie', cola: 'cola', aura: 'fx', orbes: 'fx2' , armadura: 'pec', inflado: 'pec', chaleco: 'pec', delantal: 'pec', overol: 'pec', tunica: 'cin', gabardina: 'cin', gorguera: 'cue' };
+export const PIECE_NAME = { capa: 'Capa', mochila: 'Mochila', alas: 'Alas', jetpack: 'Mochila cohete', aleta: 'Aleta', pinchos: 'Púas', bufanda: 'Bufanda', corbata: 'Moño', cinturon: 'Cinturón', falda: 'Pollera', hombreras: 'Hombreras', pechera: 'Pechera', guantes: 'Guantes', botitas: 'Botas', cola: 'Cola', aura: 'Aura', orbes: 'Orbes' , armadura: 'Armadura', inflado: 'Campera inflada', tunica: 'Túnica', gabardina: 'Gabardina', chaleco: 'Chaleco', delantal: 'Delantal', overol: 'Overol', gorguera: 'Gorguera' };
 export const PAT_NAME = { rayas: 'rayas', puntos: 'lunares', cuadros: 'cuadros', camuflaje: 'manchas', degrade: 'degradé', zigzag: 'zigzag' };
 const STYLE = {
   Arena: ['velocidad', 'bufanda', ''], Pizarra: ['construir', 'mochila', 'cuadros'], Musgo: ['sigilo', 'capa', 'camuflaje'], Ladrillo: ['construir', 'cinturon botitas', ''],
@@ -153,6 +153,68 @@ AVATARS.forEach((a, i) => {
   a.pal.fit = fit;
   a.pal.pat = a.theme && !a.only && bi === 2 && !st[2] ? ALT_PAT[i % ALT_PAT.length] : st[2];
   a.ab = st[0];
+});
+/* ---------- looks: disfraz de cabeza, contextura, cara y ropa de torso, para que no sean todas iguales ---------- */
+export const HEAD_NAME = { oso: 'Oso', gato: 'Gato', rana: 'Rana', dino: 'Dino', pulpo: 'Pulpo', calabaza: 'Calabaza', tele: 'Tele', escafandra: 'Escafandra', astronauta: 'Casco espacial', yelmo: 'Yelmo', pollito: 'Pollito', panda: 'Panda', zorro: 'Zorro', buho: 'Búho', tiburon: 'Tiburón', unicornio: 'Unicornio', hongo: 'Hongo', abeja: 'Abeja', pinguino: 'Pingüino', estrella: 'Estrella', cubo: 'Cubo', yeti: 'Yeti' };
+export const SIL_NAME = { fornido: 'fornido', flaco: 'flaco', petiso: 'bajito', alto: 'alto', panzon: 'panzón', gigante: 'gigante' };
+const ARCH_LOOK = {
+  Pirata: { sil: 'fornido', face: 'parche', add: 'chaleco' }, Ninja: { sil: 'flaco', face: 'mascara' }, Chef: { sil: 'panzon', face: 'bigote', add: 'delantal' },
+  Buzo: { head: 'escafandra' }, Vikingo: { sil: 'gigante', face: 'barba', add: 'chaleco' }, Mago: { sil: 'alto', face: 'barba', add: 'tunica', hair: 0xe8e8ea },
+  Caballero: { head: 'yelmo', sil: 'fornido', add: 'armadura' }, Surfista: { sil: 'flaco' }, Esquiador: { add: 'inflado' },
+  Rockero: { sil: 'flaco', add: 'chaleco' }, DJ: { add: 'inflado', face: 'antifaz' }, Detective: { add: 'gabardina', face: 'bigote' },
+  Vaquero: { sil: 'alto', face: 'bigote', add: 'chaleco' }, Piloto: { add: 'inflado' }, Abeja: { head: 'abeja', sil: 'petiso' },
+  Gato: { head: 'gato' }, Zorro: { head: 'zorro', sil: 'flaco' }, Dino: { head: 'dino', sil: 'fornido' },
+  Mariposa: { sil: 'flaco', face: 'antifaz' }, Robot: { head: 'tele' }, Monarca: { sil: 'alto', add: 'tunica' },
+  Polar: { head: 'pinguino', sil: 'petiso' }, Bombero: { sil: 'fornido', face: 'bigote', add: 'inflado' }, Jardinero: { sil: 'panzon', face: 'barba', add: 'overol' },
+  Patinador: { sil: 'flaco' }, Payaso: { sil: 'panzon', face: 'nariz', add: 'gorguera' }, Científico: { add: 'gabardina' },
+  Guardaparque: { face: 'barba', add: 'chaleco' }, Duende: { sil: 'petiso', face: 'barba' }, Tiburón: { head: 'tiburon' },
+  Búho: { head: 'buho', sil: 'petiso' }, Cartero: { face: 'bigote', add: 'chaleco' }, Oso: { head: 'oso', sil: 'panzon' },
+  Yeti: { head: 'yeti', sil: 'gigante' }, Explorador: { add: 'chaleco' }, Bailarín: { sil: 'flaco' },
+  Hechicero: { sil: 'alto', add: 'tunica' }, Ciclista: { sil: 'flaco' }, Granjero: { face: 'barba', add: 'overol' },
+};
+/* cada tema tiene una versión disfrazada (cuál de los tres cuerpos va rotando) */
+const THEME_HEAD = {
+  Arena: 'cubo', Pizarra: 'tele', Musgo: 'hongo', Ladrillo: 'calabaza', Cielo: 'pollito', Menta: 'panda', Durazno: 'gato', Lavanda: 'unicornio',
+  Carbón: 'yelmo', Nieve: 'yeti', Mostaza: 'abeja', Vino: 'buho', Océano: 'pulpo', Cacao: 'oso', Limón: 'pollito', Chicle: 'unicornio',
+  Turquesa: 'tiburon', Fuego: 'zorro', Selva: 'rana', Uva: 'pulpo', Cobre: 'escafandra', Glaciar: 'pinguino', Atardecer: 'zorro', Noche: 'buho',
+  Neón: 'tele', Galaxia: 'estrella', Magma: 'calabaza', Zafiro: 'estrella', Esmeralda: 'rana', Corsario: 'tiburon', Astronauta: 'astronauta',
+  Dragón: 'dino', Tormenta: 'cubo', Sombra: 'gato', Shogun: 'yelmo', Hada: 'hongo', 'Oro Real': 'estrella', Cromo: 'tele', Ángel: 'unicornio', 'Eco Puro': 'astronauta',
+};
+const EX_LOOK = {
+  carmesi: { sil: 'gigante' }, eclipse: { sil: 'alto', add: 'gabardina' }, fenix: { sil: 'flaco' }, abismo: { head: 'escafandra' }, nebula: { face: 'antifaz' },
+  vortice: { add: 'inflado' }, espectro: { sil: 'alto', add: 'tunica' }, obsidiana: { sil: 'gigante', add: 'armadura' }, cometa: { head: 'astronauta' },
+  brasa: { head: 'calabaza' }, cuervo: { head: 'buho' }, quimera: { head: 'dino', sil: 'fornido' }, umbra: { sil: 'flaco', face: 'mascara' },
+  relampago: { sil: 'flaco', face: 'antifaz' }, faraon: { sil: 'alto', add: 'tunica' }, centinela: { head: 'yelmo', add: 'armadura', sil: 'fornido' },
+  rubinegro: { face: 'antifaz', add: 'gabardina' }, kraken: { head: 'pulpo', sil: 'fornido' }, medusa: { sil: 'flaco' }, tormentaroja: { sil: 'gigante', add: 'inflado' },
+  prisma: { head: 'estrella' }, arcoiris: { head: 'unicornio' }, holograma: { head: 'tele' }, infinito: { sil: 'alto', add: 'tunica' }, caleidoscopio: { head: 'cubo', sil: 'petiso' },
+};
+const SIL_ROT = ['fornido', 'flaco', 'alto', 'panzon', null, 'petiso', 'gigante', 'flaco', null, 'fornido', 'alto'];
+const FACE_ROT = { s: ['barba', null, 'bigote', 'parche', 'antifaz', null, 'mascara', 'nariz'], m: ['antifaz', null, 'parche', 'mascara', null, 'nariz'], x: ['bigote', null, 'antifaz', 'parche', null, 'mascara', 'nariz'] };
+const TORSO_ROT = ['chaleco', 'inflado', null, 'armadura', 'gabardina', 'tunica', null, 'delantal', 'overol', 'gorguera', 'chaleco', 'inflado'];
+const TORSO_DROP = { armadura: ['pechera', 'hombreras'], inflado: ['pechera', 'hombreras', 'bufanda'], tunica: ['falda', 'cinturon'], gabardina: ['capa', 'falda'], delantal: ['pechera'], overol: ['pechera', 'corbata'], chaleco: ['pechera'], gorguera: ['bufanda', 'corbata'] };
+const HAT_ON_COSTUME = new Set(['corona', 'halo', 'tiara', 'sombrero', 'galera', 'conico', 'gorra', 'chef', 'beanie']);
+let themeN = 0; const themeIdx = new Map();
+AVATARS.forEach((a, i) => {
+  if (a.id === 'base') return;
+  const bi = ['s', 'm', 'x'].indexOf(a.body);
+  let L;
+  if (a.only) L = EX_LOOK[a.id];
+  else if (a.arch) L = ARCH_LOOK[a.arch];
+  else if (a.theme) {
+    if (!themeIdx.has(a.theme)) themeIdx.set(a.theme, themeN++);
+    const t = themeIdx.get(a.theme), headBody = t % 3, k = t * 3 + bi;
+    if (bi === headBody && THEME_HEAD[a.theme]) L = { head: THEME_HEAD[a.theme], sil: k % 4 === 0 ? 'petiso' : null };
+    else {
+      const fr = FACE_ROT[a.body] || FACE_ROT.s;
+      L = { sil: SIL_ROT[k % SIL_ROT.length], face: fr[(t + bi * 2) % fr.length], add: TORSO_ROT[(t * 2 + bi) % TORSO_ROT.length] };
+    }
+  }
+  if (!L) return;
+  if (L.add) { const drop = TORSO_DROP[L.add] || []; a.pal.fit = a.pal.fit.filter((f) => !drop.includes(f) && !['armadura', 'inflado', 'tunica', 'gabardina', 'delantal', 'overol', 'chaleco'].includes(f)); a.pal.fit.push(L.add); }
+  a.pal.look = { head: L.head || null, sil: L.sil || null, face: L.head ? null : L.face || null, hair: L.hair };
+  if (L.head && a.pal.acc && !HAT_ON_COSTUME.has(a.pal.acc)) a.pal.acc = null;
+  /* la versión disfrazada de un tema se llama como el disfraz */
+  if (L.head && a.theme && !a.arch && !a.only) a.name = `${a.theme} · ${HEAD_NAME[L.head]}`;
 });
 /* habilidades: chiquitas, y mejores cuanto más rara la skin */
 const pct = (v) => Math.round(v * 100) + '%';
@@ -222,7 +284,10 @@ PICKS.push(
   XP('x-prisma', 'Abanico Prisma', 'u-prisma', 7, 0xffffff, 0xff5cf0, 0x34c6ff), XP('x-arcoiris', 'Cetro Arcoíris', 'u-arcoiris', 7, 0xffffff, 0xff5c5c, 0x5cff9a),
   XP('x-holograma', 'Mazo Holograma', 'u-holograma', 7, 0x0a2a3a, 0x46f2e2, 0xffffff), XP('x-infinito', 'Báculo Infinito', 'u-infinito', 7, 0x2a1a4a, 0xffd23f, 0xb48aff),
   XP('x-caleidoscopio', 'Estrella Caleidoscopio', 'u-caleido', 7, 0x1a1a1a, 0xff9a2a, 0x5cd8ff),
+  XP('x-hacha-espacio', 'Hacha Espacio-Temporal', 'u-espacio', 7, 0x14102a, 0x6a3ab8, 0x46f2e2),
 );
+/* Lanza Serpiente: épica, se compra en la tienda */
+PICKS.push({ id: 'lanza-serpiente', name: 'Lanza Serpiente', shape: 'lanza-serpiente', rar: 3, price: Math.round(RARS[3].price * 0.4 / 50) * 50, h: 0x2f7a3a, m: 0x4fae4a, a: 0xe0b040, glow: true, glowHead: false, rainbow: false });
 for (const pk of PICKS) { pk.pow = PICK_POWER[pk.rar]; pk.size = PICK_SIZE[pk.rar]; }
 export const pickById = (id) => PICKS.find((p) => p.id === id) || PICKS[0];
 export const randomPick = () => { const L = PICKS.filter((p) => !p.only); return L[(Math.random() * L.length) | 0]; };

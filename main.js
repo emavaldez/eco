@@ -3,7 +3,7 @@ import * as GX from './gfx.js';
 import { WORLD, ISLAND_R, MINI, POIS, PATHS, CITY, WORLD_KIND, setWorld, terrainH, splatAt, segDist } from './terrain.js';
 import * as SHOP from './shop.js';
 import * as CLOUD from './cloud.js';
-import { ECO_COURSES, ECO_MISSIONS, ECO_OPENERS } from './eco-missions.js';
+import { ECO_COURSES, ECO_MISSIONS, ECO_OPENERS, ECO_ITEM_NAME } from './eco-missions.js';
 
 /* =========================================================
    ECO — juegos sin violencia en una isla (y una ciudad) gigante
@@ -53,7 +53,7 @@ const GADGETS = {
   alas: { n: 'Alas de Eco', s: 'Alas', rar: 5, uses: 1, dur: 16, d: 'Vuelo libre 16 s: Espacio sube, Shift acelera' },
   hielo: { n: 'Rayo de Hielo', s: 'Hielo', rar: 3, uses: 3, d: 'Apuntá a otro jugador y lo congelás 5 s (no lastima)' },
   trampolin: { n: 'Trampolín', s: 'Trampolín', rar: 1, uses: 2, d: 'Lo apoyás en el piso: el que salta arriba sale volando' },
-  portal: { n: 'Portales', s: 'Portal', rar: 6, uses: 2, d: 'Dos tiros: el primero pone el portal naranja donde apuntás y el segundo el azul. Entrás por uno y salís por el otro, ida y vuelta, durante 30 s' },
+  portal: { n: 'Portales', s: 'Portal', rar: 6, uses: 2, d: 'Dos tiros: el primero pone el portal naranja donde apuntás y el segundo el azul. Entrás por uno y salís por el otro, ida y vuelta, durante 30 s. Solo vos podés entrar' },
   nube: { n: 'Nube Saltarina', s: 'Nube', rar: 2, uses: 2, d: 'Una nube te levanta 9 metros y te sostiene un rato' },
   iman: { n: 'Imán de Monedas', s: 'Imán', rar: 2, uses: 1, dur: 12, d: 'Las monedas cercanas vuelan hacia vos durante 12 s' },
   globos: { n: 'Globos', s: 'Globos', rar: 1, uses: 2, dur: 6, d: 'Te elevan despacio 6 s y después planeás' },
@@ -92,6 +92,10 @@ const GADGETS = {
   /* ???: solo sale del cofre ??? */
   gigante: { n: 'Hongo Gigante', s: 'Gigante', rar: 7, uses: 1, dur: 12, d: 'Durante 12 s sos gigante: corrés y saltás más y apartás a todos al pasar' },
   estrella: { n: 'Estrella Prisma', s: 'Estrella', rar: 7, uses: 1, dur: 10, d: '10 s de estrella: corrés más, nada te congela ni te atrapa, y empujás a todos los que tocás' },
+  libros: { n: 'Huevo del Gigante de Libros', s: 'Huevo', rar: 7, uses: 1, d: 'Ponés el huevo y a los 3 s sale un gigante hecho de libros que persigue a 5 personas. En el Battle Royale las deja afuera (sin luz); en los otros modos las encierra 6 s en una pila de libros' },
+  lunar: { n: 'Rayo Lunar', s: 'Lunar', rar: 7, uses: 2, d: 'Levitás mientras se carga la energía de la luna y lanzás un rayo enorme hacia donde apuntás: manda lejos a todos los que toca (en el Battle Royale les saca 35 de luz)' },
+  /* raro */
+  balde: { n: 'Balde de Luz', s: 'Balde', rar: 2, uses: 1, d: 'Te tomás el líquido celeste y te carga 25 de luz (en otros modos, un turbo corto)' },
 };
 const GKEYS = Object.keys(GADGETS);
 const MATS = [
@@ -114,12 +118,12 @@ const PHASES = [
 /* los cinco modos de juego */
 const MODES = {
   doble: { n: 'Modo Eco', sub: 'Misiones con tu copia', world: 'isla', gad: ['turbo'], build: false, tag: false },
-  br: { n: 'Battle Royale', sub: 'Último en brillar', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'radar', 'senuelo', 'capa', 'escudo', 'jetpack', 'alas', 'hielo', 'trampolin', 'nube', 'iman', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'escalera', 'brujula', 'patineta', 'bateria', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: true, tag: true },
+  br: { n: 'Battle Royale', sub: 'Último en brillar', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'radar', 'senuelo', 'capa', 'escudo', 'jetpack', 'alas', 'hielo', 'trampolin', 'nube', 'iman', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'escalera', 'brujula', 'patineta', 'bateria', 'balde', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: true, tag: true },
   esc: { n: 'Escondite', sub: '100 jugadores en la ciudad', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'senuelo', 'capa', 'disfraz', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'linterna', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: true },
   carrera: { n: 'Carrera de Ecos', sub: 'Aros por toda la isla', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'alas', 'jetpack', 'hielo', 'trampolin', 'globos', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'reloj', 'vallas', 'jabon', 'cohete', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: false, tag: false },
   tesoro: { n: 'Caza del Tesoro', sub: 'El que junta más monedas', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'radar', 'jetpack', 'alas', 'capa', 'hielo', 'trampolin', 'nube', 'iman', 'globos', 'humo', 'soplador', 'paraguas', 'hongo', 'botas', 'teletransporte', 'brujula', 'patineta', 'reloj', 'vallas', 'jabon', 'cohete', 'aspiradora', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: false, tag: false },
   lava: { n: 'El Piso es Lava', sub: 'Subí o te quemás los pies', world: 'isla', gad: ['impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'turbo', 'hielo', 'trampolin', 'nube', 'globos', 'soplador', 'paraguas', 'botas', 'teletransporte', 'escalera', 'patineta', 'gelatina', 'reloj', 'vallas', 'cohete', 'pogo', 'silbato', 'sorpresa', 'puente', 'rebobinar', 'pelota'], build: true, tag: false },
-  corona: { n: 'La Corona', sub: 'Quedate en el círculo', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
+  corona: { n: 'La Corona', sub: 'Quedate en los círculos', world: 'isla', gad: ['turbo', 'impulso', 'garfio', 'jetpack', 'alas', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'paraguas', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
   congelados: { n: 'Mancha Congelada', sub: 'Rojos contra azules', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'capa', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'camaleon', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
   papa: { n: 'Papa Caliente', sub: 'Pasala antes de que se queme', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'capa', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
   bandera: { n: 'Atrapá la Bandera', sub: 'Rojos contra azules', world: 'ciudad', gad: ['turbo', 'impulso', 'garfio', 'radar', 'capa', 'escudo', 'hielo', 'trampolin', 'globos', 'humo', 'miel', 'banana', 'soplador', 'botas', 'teletransporte', 'patineta', 'gelatina', 'reloj', 'vallas', 'jabon', 'cohete', 'burbujas', 'pogo', 'silbato', 'sorpresa', 'rebobinar', 'pelota'], build: false, tag: false },
@@ -1163,6 +1167,19 @@ function sfxBoom(p, kind) {
 const sfxChest = (tier = 0) => { const k = 1 + tier * 0.125; [523, 659, 784, 1046, ...(tier >= 2 ? [1318] : []), ...(tier >= 3 ? [1568] : []), ...(tier >= 4 ? [2093, 2637] : [])].forEach((f, i) => sTone(f * k, 0.2, 0.08, 'triangle', null, i * 0.06)); };
 const sfxPick = () => sTone(660, 0.08, 0.08, 'triangle', 990);
 const sfxSecret = () => { [220, 277, 330, 440, 554, 659].forEach((f, i) => sTone(f, 0.5, 0.07, 'sawtooth', f * 1.01, i * 0.09)); sNoise(0.4, 0.8, 500); };
+/* aviso grande cuando un cofre te da una skin o un pico */
+function rewardToast(kind, name, rar) {
+  const box = $('rewards'); if (!box) return;
+  const el = document.createElement('div'), r = RAR[rar] || RAR[0];
+  el.className = 'reward' + (rar === 7 ? ' rw7' : rar === 6 ? ' rw6' : '');
+  el.style.setProperty('--rc', r.c);
+  el.innerHTML = `<b class="rk">${kind === 'skin' ? '¡SKIN NUEVA!' : '¡PICO NUEVO!'}</b><span class="rn">${rarSpan(rar, esc(name))}</span><span class="rr">${esc(r.n)} · ${kind === 'skin' ? 'ya está en tu Vestuario' : 'ya está en Picos, en la tienda'}</span>`;
+  el.addEventListener('pointerdown', () => el.remove());
+  box.appendChild(el);
+  feed(`${kind === 'skin' ? 'Conseguiste la skin' : 'Conseguiste el pico'} ${rarSpan(rar, esc(name))}`, true, true);
+  [784, 988, 1175, 1568].forEach((f, i) => sTone(f, 0.5, 0.07, 'triangle', f * 1.01, 0.5 + i * 0.12));
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 7000);
+}
 const sfxMythic = () => { const ch = [523, 659, 784, 988, 1175, 1319, 1568, 2093]; ch.forEach((f, i) => { sTone(f, 1.4, 0.06, 'triangle', f * 1.005, i * 0.07); sTone(f / 2, 1.8, 0.04, 'sine', null, i * 0.07); }); sTone(65, 1.6, 0.25, 'sine', 32); sNoise(0.5, 1.6, 900); };
 const sfxRumble = () => { sNoise(0.35, 3.2, 180); sTone(48, 3, 0.18, 'sine', 30); };
 const sfxBuild = () => sNoise(0.25, 0.1, 700);
@@ -1441,13 +1458,14 @@ function knockOut(c, by, why) {
   else if (why === 'storm') line = c.isPlayer ? 'La tormenta te apagó' : `${esc(dispName(c))} se apagó en la tormenta`;
   else if (why === 'papa') line = c.isPlayer ? 'Se te quemó la papa' : `${esc(dispName(c))} se quemó con la papa`;
   else if (why === 'dark') line = c.isPlayer ? 'Se te terminó la luz' : `${esc(dispName(c))} se quedó sin luz`;
+  else if (why === 'libros') line = c.isPlayer ? 'Te atrapó el Gigante de Libros' : `El Gigante de Libros${by ? ' de ' + esc(dispName(by)) : ''} atrapó a ${esc(dispName(c))}`;
   else line = by && by.isPlayer ? `Le sacaste la última luz a ${esc(dispName(c))}` : c.isPlayer ? `${esc(dispName(by))} te sacó la última luz` : `${esc(dispName(by))} apagó a ${esc(dispName(c))}`;
   feed(line, c.isPlayer || (by && by.isPlayer), true);
   if (by && by.isPlayer) { stats.outs++; ecoGain(30); }
   if (c.isPlayer) {
     matchOver = true; endTimer = 3;
     result = { win: false, place: n + 1, why, by: by ? dispName(by) : null };
-    banner(why === 'lava' ? '¡Tocaste la lava!' : why === 'papa' ? '¡Se te quemó la papa!' : '¡Te quedaste sin luz!', 3, 'rsb', `Puesto #${n + 1}`);
+    banner(why === 'lava' ? '¡Tocaste la lava!' : why === 'papa' ? '¡Se te quemó la papa!' : why === 'libros' ? '¡Te atrapó el Gigante de Libros!' : '¡Te quedaste sin luz!', 3, 'rsb', `Puesto #${n + 1}`);
   }
   if (player && player.alive && [25, 10, 5, 3, 2].includes(n) && !aliveAnnounced[n]) { aliveAnnounced[n] = true; banner(n === 2 ? '¡Quedan 2!' : `Quedan ${n}`, 2); }
 }
@@ -1819,6 +1837,13 @@ function useNewGadget(c, type, G0) {
     case 'remolino': return confettiWave(c);
     case 'gigante': c.bigT = G0.dur; c.frozenT = 0; c.iceT = 0; if (c.isPlayer) { banner('¡GIGANTE!', 1.8, 'rqb', '12 s enorme'); sfxMythic(); } GX.fx.ring(V3(c.pos.x, c.pos.y + 0.2, c.pos.z), 5, 0xff5cf0, 0.6, true); return true;
     case 'ventisca': return blizzard(c);
+    case 'libros': return layBookEgg(c);
+    case 'lunar': return startMoonRay(c);
+    case 'balde':
+      if (mode === 'br') { c.luz = Math.min(LUZ_CAP, (c.luz || 0) + 25); if (c.isPlayer) dmgNumber(V3(c.pos.x, c.pos.y + 2, c.pos.z), '+25 luz', 'heal'); } else c.turboT = Math.max(c.turboT, 2.5);
+      GX.fx.sparks(V3(c.pos.x, c.pos.y + 1.2, c.pos.z), 24, 0x7fd8ff, 2.5, 0.08, 1, 0.6); GX.fx.ring(V3(c.pos.x, c.pos.y + 0.1, c.pos.z), 1.6, 0x7fd8ff, 0.4, true);
+      if (volAt(c.pos) > 0.05) [520, 660, 820].forEach((f, i) => sTone(f, 0.12, 0.05 * volAt(c.pos), 'sine', f * 1.3, i * 0.08));
+      return true;
     case 'antigravedad': c.agT = G0.dur; GX.fx.ring(V3(c.pos.x, c.pos.y + 0.1, c.pos.z), 3, 0xb48aff, 0.6, true); if (c.onGround) { c.vel.y = 8; c.onGround = false; } return true;
     case 'estrella': c.starT = G0.dur; c.escT = Math.max(c.escT, G0.dur); c.frozenT = 0; c.iceT = 0; if (c.isPlayer) { banner('¡ESTRELLA PRISMA!', 2, 'rqb', '10 s imparable'); sfxMythic(); } GX.fx.sparks(V3(c.pos.x, c.pos.y + 1, c.pos.z), 50, 0xff5cf0, 10, 0.2, 4, 1); return true;
   }
@@ -1874,7 +1899,8 @@ function updateGadgetsWorld(dt) {
     } else if (P.type === 'portal') {
       P.mesh.children[1].rotation.z += dt * 2; P.mesh.children[0].scale.setScalar(1 + Math.sin(time * 5) * 0.04);
       for (const c of everyone) {
-        if (!P.to || !c.alive || c.state === 'blimp' || c.portCd > 0) continue;
+        /* solo entra el que puso los portales */
+        if (!P.to || !c.alive || c.state === 'blimp' || c.portCd > 0 || (P.owner && c !== P.owner)) continue;
         if (Math.hypot(c.pos.x - P.x, c.pos.z - P.z) < P.r && Math.abs(c.pos.y - P.y) < 1.8) {
           const T = P.to, a = Math.atan2(T.x - P.x, T.z - P.z);
           c.pos.set(T.x + Math.sin(a) * 1.8, T.y + 0.1, T.z + Math.cos(a) * 1.8); c.vel.set(0, 0, 0); c.portCd = 1.6; c.nav = null;
@@ -1935,6 +1961,9 @@ function botGadgets(b) {
   { const thr = near((o) => (o.ai ? o.ai.chase === b : o.isPlayer) || (mode === 'esc' && b.role === 'hider' && o.role === 'seeker') || (mode === 'congelados' && o.team !== undefined && o.team !== b.team), 12);
     const crowd = near(() => true, 10);
     if (has('sorpresa')) { use('sorpresa'); return; }
+    if (has('balde') && (mode === 'br' ? b.luz < 70 : thr)) { use('balde'); return; }
+    if (has('libros')) { const o = near(() => true, 45); if (o) { use('libros', { face: o }); return; } }
+    if (has('lunar') && !b.moon) { const o = near(() => true, 38); if (o && los(b, o)) { use('lunar', { t: o, face: o }); return; } }
     if (has('aspiradora') && b.vacT <= 0 && coinF && coinF.nearest(b.pos.x, b.pos.z, 18)) { use('aspiradora'); return; }
     if (has('rebobinar') && (b.swimming || (lava && lava.on && b.pos.y - lavaY < 1.5))) { use('rebobinar'); return; }
     if (has('cohete') && lava && lava.on && b.pos.y - lavaY < 4) { use('cohete'); return; }
@@ -2087,6 +2116,205 @@ function updateSecretGadgets(dt) {
       const dx = t.pos.x - c.pos.x, dz = t.pos.z - c.pos.z, d = Math.hypot(dx, dz);
       if (d < 1.6 && Math.abs(t.pos.y - c.pos.y) < 2) knock(t, V3(dx / (d || 1), 0, dz / (d || 1)), 14, 6);
     }
+  }
+}
+
+/* ---------- Huevo del Gigante de Libros (???): lo ponés y a los 3 s sale un gigante hecho de libros ---------- */
+const GIANT_SPEED = 10.6, GIANT_CATCHES = 5;
+function layBookEgg(c) {
+  const f = fwd(c, 2.4), x = c.pos.x + f.x, z = c.pos.z + f.z, y = groundAt(x, z, c.pos.y);
+  if (Math.abs(y - c.pos.y) > 3) return false;
+  const g = GX.makeBookEgg(); g.position.set(x, y, z); g.rotation.y = c.yaw;
+  addProp({ type: 'bookegg', x, y, z, life: 1e9, hatch: 3, mesh: g, owner: c });
+  sayUse(c, '¡Pusiste el huevo! Sale en 3 segundos');
+  if (!c.isPlayer && player && Math.hypot(player.pos.x - x, player.pos.z - z) < 60) feed(`${esc(dispName(c))} puso un huevo raro…`, false, true);
+  return true;
+}
+function sfxGiant(p, kind) {
+  const v = volAt(p); if (v < 0.03) return;
+  if (kind === 'step') { sTone(55, 0.28, 0.14 * v, 'sine', 38); sNoise(0.05 * v, 0.12, 260); }
+  else if (kind === 'hatch') { sNoise(0.22 * v, 0.5, 2600); [300, 220, 160].forEach((f, i) => sTone(f, 0.35, 0.1 * v, 'sawtooth', f * 0.6, i * 0.12)); }
+  else if (kind === 'catch') { sNoise(0.2 * v, 0.45, 3200); sTone(700, 0.2, 0.05 * v, 'triangle', 300); }
+  else if (kind === 'fall') { sNoise(0.25 * v, 0.9, 1600); sTone(120, 0.8, 0.1 * v, 'sine', 50); }
+}
+/* a quién puede atrapar: nadie del dueño, nadie con burbuja ni invisible, y a cada uno una sola vez */
+function giantOk(Gi, t) {
+  return t && t !== Gi.owner && t.alive && t.state !== 'blimp' && !(t.isClone && !t.decoy) && !friendly(Gi.owner, t) && !(t.capaT > 0) && !Gi.caught.has(t) && !((Gi.bounce.get(t) || 0) > time) && !(t.bookT > 0);
+}
+function hatchGiant(E) {
+  const g = GX.makeBookGiant(1 + ((Math.random() * 4) | 0));
+  g.position.set(E.x, E.y, E.z); g.rotation.y = E.owner.yaw; g.scale.setScalar(0.1);
+  const p = V3(E.x, E.y + 1, E.z);
+  GX.fx.puff(p, 0xf6f0e0, 4, 1.2, 1, 0.7); GX.fx.sparks(p, 70, 0xf6f0e0, 9, 0.14, 3, 1.2); GX.fx.ring(V3(E.x, E.y + 0.2, E.z), 7, 0xff5cf0, 0.8, true);
+  sfxGiant(p, 'hatch');
+  addProp({ type: 'bookgiant', x: E.x, y: E.y, z: E.z, yaw: E.owner.yaw, life: 60, mesh: g, owner: E.owner, left: GIANT_CATCHES, grow: 0, tgt: null, retgt: 0, step: 0, lastStep: 0, idle: 0, caught: new Set(), bounce: new Map(), warned: null });
+  if (E.owner.isPlayer) banner('¡Salió el Gigante de Libros!', 2, 'rqb', `Persigue a ${GIANT_CATCHES} personas`);
+  else if (player && Math.hypot(player.pos.x - E.x, player.pos.z - E.z) < 70) banner('¡Un Gigante de Libros!', 2, 'rqb', '¡Corré!');
+}
+/* pila de libros que encierra 6 s (en los modos sin luz) */
+function bookCage(t, dur) {
+  t.frozenT = Math.max(t.frozenT || 0, dur); t.bookT = dur; t.fly = null; t.grap = null; t.vel.x = t.vel.z = 0; t.emote = null;
+  if (t.state === 'glide') { t.state = 'ground'; t.h.glider.visible = false; }
+  const g = new THREE.Group(); g.add(GX.makeBookPile());
+  g.position.set(t.pos.x, t.pos.y, t.pos.z);
+  addProp({ type: 'bookcage', x: t.pos.x, y: t.pos.y, z: t.pos.z, life: dur, mesh: g, t });
+}
+function catchByGiant(Gi, T) {
+  const p = V3(T.pos.x, T.pos.y + 1.2, T.pos.z);
+  if (T.decoy) { popDecoy(T, Gi.owner); Gi.tgt = null; return; }
+  if (T.escT > 0) { knock(T, V3(T.pos.x - Gi.x, 0, T.pos.z - Gi.z).normalize(), 14, 6); Gi.bounce.set(T, time + 4); Gi.tgt = null; GX.fx.ring(p, 2, 0xff5cf0, 0.4); return; }
+  Gi.caught.add(T); Gi.left--; Gi.tgt = null;
+  GX.fx.sparks(p, 40, 0xf6f0e0, 6, 0.12, 2, 0.9); GX.fx.puff(p, 0xe8dcc0, 2.2, 0.8, 0.4, 0.5); sfxGiant(p, 'catch');
+  if (mode === 'br') { T.luz = 0; knockOut(T, Gi.owner, 'libros'); }
+  else {
+    if (mode === 'congelados' && T.team !== undefined) iceUp(T, Gi.owner); else bookCage(T, 6);
+    if (T.isPlayer) banner('¡Te atrapó el Gigante de Libros!', 1.8, 'rsb', '6 segundos encerrado');
+    if (Gi.owner.isPlayer || T.isPlayer) feed(`El Gigante de Libros${Gi.owner.isPlayer ? '' : ' de ' + esc(dispName(Gi.owner))} atrapó a ${esc(dispName(T))}`, true, true);
+  }
+  if (Gi.owner.isPlayer) stats.tags++;
+  if (Gi.left <= 0) giantDone(Gi);
+}
+function giantDone(Gi) {
+  if (Gi.done) return;
+  Gi.done = true; Gi.fall = 0; Gi.life = 1.6;
+  GX.fx.sparks(V3(Gi.x, Gi.y + 4, Gi.z), 80, 0xf6f0e0, 8, 0.16, 3, 1.4); sfxGiant(V3(Gi.x, Gi.y + 2, Gi.z), 'fall');
+  if (Gi.owner.isPlayer) feed('El Gigante de Libros se desarmó', true);
+}
+function stepGiant(Gi, dt) {
+  const parts = Gi.mesh.userData.parts;
+  if (Gi.done) {
+    Gi.fall += dt; const k = Math.min(1, Gi.fall / 1.4);
+    Gi.mesh.rotation.x = -k * 1.35; Gi.mesh.position.y = Gi.y - k * 1.5; Gi.mesh.scale.setScalar(Math.max(0.05, 1 - k * 0.6));
+    if (Math.random() < dt * 40) GX.fx.sparks(V3(Gi.x + rand(-2, 2), Gi.y + rand(0, 4), Gi.z + rand(-2, 2)), 3, 0xf6f0e0, 4, 0.12, 3, 0.8);
+    return;
+  }
+  if (Gi.life < 1.7) { giantDone(Gi); return; }
+  parts.orbit.rotation.y += dt * 1.4;
+  if (Gi.grow < 1) { Gi.grow = Math.min(1, Gi.grow + dt * 1.25); Gi.mesh.scale.setScalar(0.1 + 0.9 * (1 - (1 - Gi.grow) ** 3)); return; }
+  if (!giantOk(Gi, Gi.tgt) || time > Gi.retgt) {
+    let best = null, bd = 220;
+    for (const t of everyone) { if (!giantOk(Gi, t)) continue; const d = Math.hypot(t.pos.x - Gi.x, t.pos.z - Gi.z); if (d < bd) { bd = d; best = t; } }
+    Gi.tgt = best; Gi.retgt = time + 2;
+    if (best && best.isPlayer && Gi.warned !== best) { Gi.warned = best; banner('¡El Gigante de Libros te persigue!', 1.8, 'rsb', 'Corré, usá un objeto o escondete'); }
+  }
+  const T = Gi.tgt;
+  if (!T) { Gi.idle += dt; parts.armL.rotation.x = parts.armR.rotation.x = 0; if (Gi.idle > 4) giantDone(Gi); return; }
+  Gi.idle = 0;
+  const dx = T.pos.x - Gi.x, dz = T.pos.z - Gi.z, d = Math.hypot(dx, dz) || 1;
+  let da = Math.atan2(dx, dz) - Gi.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
+  Gi.yaw += clamp(da, -dt * 3.4, dt * 3.4);
+  const sp = GIANT_SPEED * (Math.abs(da) > 1.2 ? 0.5 : 1);
+  Gi.x += Math.sin(Gi.yaw) * sp * dt; Gi.z += Math.cos(Gi.yaw) * sp * dt;
+  const rr = Math.hypot(Gi.x, Gi.z), RB = WORLD / 2 - 14; if (rr > RB) { Gi.x *= RB / rr; Gi.z *= RB / rr; }
+  Gi.y = lerp(Gi.y, Math.max(terrainH(Gi.x, Gi.z), WATER_Y - 1.4), Math.min(1, dt * 8));
+  Gi.mesh.position.set(Gi.x, Gi.y, Gi.z); Gi.mesh.rotation.y = Gi.yaw;
+  /* caminar: piernas y brazos se balancean; de cerca estira los brazos para agarrar */
+  Gi.step += dt * sp * 0.62;
+  const sw = Math.sin(Gi.step);
+  parts.legL.rotation.x = sw * 0.5; parts.legR.rotation.x = -sw * 0.5;
+  const reach = d < 14 ? -1.25 : 0;
+  parts.armL.rotation.x = reach - sw * (reach ? 0.12 : 0.45); parts.armR.rotation.x = reach + sw * (reach ? 0.12 : 0.45);
+  parts.body.position.y = 3.0 + Math.abs(Math.cos(Gi.step)) * 0.18; parts.body.rotation.z = sw * 0.04;
+  if (Math.floor(Gi.step / Math.PI) !== Gi.lastStep) {
+    Gi.lastStep = Math.floor(Gi.step / Math.PI);
+    sfxGiant(V3(Gi.x, Gi.y, Gi.z), 'step');
+    GX.fx.puff(V3(Gi.x + Math.cos(Gi.yaw) * (Gi.lastStep % 2 ? 0.6 : -0.6), Gi.y + 0.2, Gi.z - Math.sin(Gi.yaw) * (Gi.lastStep % 2 ? 0.6 : -0.6)), 0xc8b89a, 1.6, 0.6, 0.2, 0.35);
+    if (player) { const pd = Math.hypot(player.pos.x - Gi.x, player.pos.z - Gi.z); if (pd < 40) camShake = Math.max(camShake, 0.25 * (1 - pd / 40)); }
+  }
+  /* los bots perseguidos se escapan como pueden */
+  if (T.ai && d < 45) {
+    goalTo(T.ai, T.pos.x + (dx / d) * 30, T.pos.z + (dz / d) * 30, undefined, 'move', null, 1.5); T.ai.sprint = true;
+    if (Math.random() < dt * 0.6) botUse(T, 'escudo') || botUse(T, 'turbo') || botUse(T, 'teletransporte') || botUse(T, 'capa') || botUse(T, 'patineta');
+  }
+  if (d < 2.6 && Math.abs(T.pos.y - Gi.y) < 7.5) catchByGiant(Gi, T);
+}
+function updateBookGiants(dt) {
+  for (const P of gprops) {
+    if (P.type === 'bookegg' && P.life > 0) {
+      P.hatch -= dt;
+      const k = 1 - Math.max(0, P.hatch) / 3;
+      P.mesh.rotation.z = Math.sin(time * (10 + k * 30)) * 0.07 * k; P.mesh.rotation.x = Math.cos(time * (9 + k * 25)) * 0.05 * k;
+      if (Math.random() < dt * (4 + k * 22)) GX.fx.sparks(V3(P.x, P.y + 0.9, P.z), 3, 0xf6f0e0, 2, 0.06, 2, 0.4);
+      if (P.hatch <= 0) { P.life = 0; hatchGiant(P); }
+    } else if (P.type === 'bookgiant' && P.life > 0) stepGiant(P, dt);
+    else if (P.type === 'bookcage' && P.life > 0) { P.mesh.position.set(P.t.pos.x, P.t.pos.y, P.t.pos.z); P.mesh.rotation.y += dt * 0.4; if (!P.t.alive) P.life = 0; }
+  }
+}
+
+/* ---------- Rayo Lunar (???): levitás cargando la energía de la luna y lanzás un rayo enorme ---------- */
+function startMoonRay(c) {
+  if (c.moon || c.state === 'blimp' || c.swimming) return false;
+  c.moon = { t: 0, charge: 1.3, tgt: c._gT && c._gT.alive ? c._gT : null };
+  c.fly = { kind: 'lunar', t: 3, dur: 3, y0: c.pos.y }; c.grap = null; c.state = 'ground'; c.h.glider.visible = false; c.onGround = false; c.vel.y = Math.max(c.vel.y, 4); c.emote = null;
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.7, 2.4), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  world.add(aura); c.moon.aura = aura;
+  const v = volAt(c.pos); if (v > 0.03) { sTone(220, 1.3, 0.07 * v, 'sine', 880); sTone(330, 1.3, 0.04 * v, 'triangle', 1320); }
+  sayUse(c, '¡Rayo Lunar! Cargando…');
+  return true;
+}
+function endMoon(c) {
+  const M = c.moon; if (!M) return;
+  if (M.aura) { if (M.aura.parent) M.aura.parent.remove(M.aura); M.aura.geometry.dispose(); M.aura.material.dispose(); }
+  c.moon = null;
+  /* después del rayo baja flotando despacio (sin paraguas) */
+  if (c.fly && c.fly.kind === 'lunar') { c.fly.down = true; c.fly.t = Math.min(c.fly.t, 4); }
+}
+/* ayuda de puntería: la cámara va por encima del hombro; si la mira pasa cerca de alguien válido, se apunta a su centro */
+function assistAim(a, range, maxOff, ok) {
+  let best = null, bd = maxOff;
+  for (const t of everyone) {
+    if (!t.alive || t.isPlayer || t.state === 'blimp' || !ok(t)) continue;
+    const vx = t.pos.x - a.o.x, vy = t.pos.y + 1 - a.o.y, vz = t.pos.z - a.o.z, k = vx * a.d.x + vy * a.d.y + vz * a.d.z;
+    if (k < 2 || k > range) continue;
+    const off = Math.hypot(vx - a.d.x * k, vy - a.d.y * k, vz - a.d.z * k);
+    if (off < bd * (0.6 + 0.4 * k / range)) { bd = off; best = t; }
+  }
+  return best;
+}
+function fireMoonRay(c, tip) {
+  let o = tip.clone(), d;
+  if (c.isPlayer) { const a = aimRay(), T = assistAim(a, 80, 3.5, (t) => !friendly(c, t) && !(t.isClone && !t.decoy) && t.capaT <= 0); if (T) d = V3(T.pos.x - tip.x, T.pos.y + 1 - tip.y, T.pos.z - tip.z).normalize(); else { o = a.o; d = a.d; } }
+  else { const T = c.moon.tgt; d = T && T.alive ? V3(T.pos.x - tip.x, T.pos.y + 1 - tip.y, T.pos.z - tip.z).normalize() : botAim(c).d; }
+  const hit = castRay(o, d, 80, c, false);
+  const end = hit && hit.point ? hit.point.clone() : o.clone().addScaledVector(d, 80);
+  GX.fx.beam(tip, end, 0xbfd6ff, 0.55, 0.7); GX.fx.beam(tip, end, 0xffffff, 0.18, 0.7);
+  GX.fx.boom(end, 4, 0xd8e6ff, 'wave'); GX.fx.sparks(end, 50, 0xeaf2ff, 10, 0.15, 2, 1);
+  const seg = end.clone().sub(tip), L2 = Math.max(1, seg.lengthSq());
+  for (let i = 1; i < 14; i++) GX.fx.sparks(tip.clone().addScaledVector(seg, i / 14), 3, 0xdfe8ff, 2, 0.08, 0, 0.6);
+  let n = 0;
+  for (const t of everyone) {
+    if (t === c || !t.alive || t.state === 'blimp' || friendly(c, t) || (t.isClone && !t.decoy)) continue;
+    const p = V3(t.pos.x, t.pos.y + 1, t.pos.z), u = clamp(p.clone().sub(tip).dot(seg) / L2, 0, 1);
+    if (p.distanceTo(tip.clone().addScaledVector(seg, u)) > 2.4) continue;
+    if (t.decoy) { popDecoy(t, c); continue; }
+    if (t.escT > 0) { GX.fx.ring(p, 1.6, 0xcfe0ff, 0.4); continue; }
+    n++;
+    knock(t, V3(seg.x, 0, seg.z).normalize(), 26, 10);
+    if (mode === 'br') {
+      t.luz = Math.max(0, (t.luz || 0) - 35);
+      if (c.isPlayer) dmgNumber(V3(t.pos.x, t.pos.y + 2.3, t.pos.z), '-35 luz', 'h');
+      if (t.isPlayer) hurtFlash = Math.min(1, hurtFlash + 0.6);
+      if (t.luz <= 0) knockOut(t, c, 'lunar');
+    }
+    if (t.isPlayer && t.alive) banner(`¡Te dio el Rayo Lunar de ${esc(dispName(c))}!`, 1.4);
+  }
+  if (c.isPlayer) { camShake = Math.max(camShake, 0.6); feed(n ? `Tu Rayo Lunar le dio a ${n}` : 'Tu Rayo Lunar no le dio a nadie', true); }
+  else if (player && Math.hypot(player.pos.x - c.pos.x, player.pos.z - c.pos.z) < 80) camShake = Math.max(camShake, 0.3);
+  const v = volAt(c.pos); if (v > 0.03) { sNoise(0.28 * v, 0.6, 1800); sTone(900, 0.5, 0.08 * v, 'sawtooth', 200); }
+  c.recoilT = 1;
+  endMoon(c);
+}
+function updateMoonRays(dt) {
+  for (const c of everyone) {
+    const M = c.moon; if (!M) continue;
+    if (!c.alive || c.frozenT > 0 || !c.fly || c.fly.kind !== 'lunar') { endMoon(c); continue; }
+    M.t += dt;
+    const tip = GX.deviceTip(c.h, 'lunar') || V3(c.pos.x + Math.sin(c.yaw) * 0.6, c.pos.y + 1.5, c.pos.z + Math.cos(c.yaw) * 0.6);
+    const k = Math.min(1, M.t / M.charge);
+    M.aura.position.copy(tip); M.aura.scale.setScalar(0.12 + k * 0.5 + Math.sin(time * 30) * 0.03); M.aura.material.opacity = 0.2 + k * 0.5;
+    if (Math.random() < dt * 45) { const a = rand(0, 6.28), r = 1.7 - k * 1.2; GX.fx.sparks(V3(tip.x + Math.cos(a) * r, tip.y + rand(-0.7, 0.7) * (1 - k), tip.z + Math.sin(a) * r), 1, 0xd8e6ff, 0.6, 0.06, 0, 0.3); }
+    if (Math.random() < dt * 3.5) GX.fx.ring(V3(c.pos.x, c.pos.y - 0.2, c.pos.z), 2.4 - k, 0xcfe0ff, 0.5, true);
+    if (M.t >= M.charge) fireMoonRay(c, tip);
   }
 }
 
@@ -2250,71 +2478,87 @@ function updateMoreGadgets(dt) {
 /* ================= MODOS NUEVOS ================= */
 /* ---------- La Corona: quedate en el círculo dorado ---------- */
 let corona = null, cong = null;
+/* La Corona: tres círculos dorados a la vez; estar adentro de cualquiera suma un punto por segundo */
+const CORONA_N = 3, CORONA_R = 21;
+function coronaVisual() {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(CORONA_R, CORONA_R, 1.4, 72, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.6), transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  ring.position.y = 0.7; g.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 0.5), transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  beam.position.y = 80; g.add(beam);
+  // Diadema calada con ocho puntas y engaste continuo.
+  const crown = new THREE.Group();
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffbd37, metalness: 0.73, roughness: 0.26, emissive: 0xc56303, emissiveIntensity: 0.62, side: THREE.DoubleSide });
+  const points = new THREE.CylinderGeometry(1.9, 1.54, 1.35, 32, 1, true);
+  const p = points.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) {
+    const k = i % 4 === 0 ? 1 : i % 2 === 0 ? 0 : 0.18;
+    p.setXYZ(i, p.getX(i) * (0.88 + k * 0.12), -0.24 + k, p.getZ(i) * (0.88 + k * 0.12));
+  }
+  points.computeVertexNormals();
+  crown.add(new THREE.Mesh(points, gold));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.105, 8, 48), gold);
+  rim.rotation.x = Math.PI / 2; rim.position.y = -0.59; crown.add(rim);
+  const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshStandardMaterial({ color: 0xd81235, emissive: 0x97111d, metalness: 0.32, roughness: 0.21 }), 8);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    gems.setMatrixAt(i, GX.mtx(1.75 * Math.sin(a), 0, 1.75 * Math.cos(a), 0, a, 1, 1, 1.52, 0.72));
+  }
+  crown.add(gems); crown.position.y = 9; g.add(crown);
+  world.add(g);
+  return { g, ring, crown };
+}
 function coronaMove(first) {
-  const cands = POIS.filter((q) => !q.island && !q.mansion), Z0 = corona.zone;
-  const near = Z0 ? cands.filter((q) => q.n !== Z0.name).sort((a, b) => Math.hypot(a.x - Z0.x, a.z - Z0.z) - Math.hypot(b.x - Z0.x, b.z - Z0.z)).slice(0, 4) : cands;
-  const P = pick(near.length ? near : cands);
-  const q = randomLand(P.x, P.z, Math.max(8, (P.r || 20) * 0.6));
-  corona.zone = { x: q.x, z: q.z, y: terrainH(q.x, q.z), name: P.n };
-  if (!corona.mesh) {
-    const g = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(corona.R, corona.R, 1.4, 64, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.6), transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-    ring.position.y = 0.7; g.add(ring);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 0.5), transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-    beam.position.y = 80; g.add(beam);
-    // Diadema calada con ocho puntas y engaste continuo.
-    const crown = new THREE.Group();
-    const gold = new THREE.MeshStandardMaterial({ color: 0xffbd37, metalness: 0.73, roughness: 0.26, emissive: 0xc56303, emissiveIntensity: 0.62, side: THREE.DoubleSide });
-    const points = new THREE.CylinderGeometry(1.9, 1.54, 1.35, 32, 1, true);
-    const p = points.attributes.position;
-    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) {
-      const k = i % 4 === 0 ? 1 : i % 2 === 0 ? 0 : 0.18;
-      p.setXYZ(i, p.getX(i) * (0.88 + k * 0.12), -0.24 + k, p.getZ(i) * (0.88 + k * 0.12));
+  const cands = POIS.filter((q) => !q.island && !q.mansion), olds = corona.zones.slice(), used = [];
+  const far = (q) => used.every((u) => Math.hypot(u.x - q.x, u.z - q.z) > CORONA_R * 3 && u.n !== q.n);
+  for (let i = 0; i < CORONA_N; i++) {
+    const Z0 = olds[i];
+    let pool = cands.filter(far);
+    if (Z0) { const nb = pool.filter((q) => q.n !== Z0.name).sort((a, b) => Math.hypot(a.x - Z0.x, a.z - Z0.z) - Math.hypot(b.x - Z0.x, b.z - Z0.z)).slice(0, 4); if (nb.length) pool = nb; }
+    if (!pool.length) pool = cands.filter((q) => !used.includes(q));
+    const P = pick(pool.length ? pool : cands); used.push(P);
+    const q = randomLand(P.x, P.z, Math.max(8, (P.r || 20) * 0.6));
+    const Z = { x: q.x, z: q.z, y: terrainH(q.x, q.z), name: P.n };
+    corona.zones[i] = Z;
+    const V = corona.vis[i] || (corona.vis[i] = coronaVisual());
+    V.g.position.set(Z.x, Z.y, Z.z);
+    // Mantener el borde visual sobre la pendiente sin tocar el radio de captura.
+    const edge = V.ring.geometry.attributes.position;
+    for (let k = 0; k < edge.count; k++) {
+      const dh = terrainH(q.x + edge.getX(k), q.z + edge.getZ(k)) - Z.y;
+      edge.setY(k, dh + (k < edge.count / 2 ? 0.7 : -0.85));
     }
-    points.computeVertexNormals();
-    crown.add(new THREE.Mesh(points, gold));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.105, 8, 48), gold);
-    rim.rotation.x = Math.PI / 2; rim.position.y = -0.59; crown.add(rim);
-    const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshStandardMaterial({ color: 0xd81235, emissive: 0x97111d, metalness: 0.32, roughness: 0.21 }), 8);
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4;
-      gems.setMatrixAt(i, GX.mtx(1.75 * Math.sin(a), 0, 1.75 * Math.cos(a), 0, a, 1, 1, 1.52, 0.72));
-    }
-    crown.add(gems); crown.position.y = 9; g.add(crown); corona.crown = crown;
-    corona.ring = ring;
-    corona.mesh = g; world.add(g);
+    edge.needsUpdate = true;
+    V.ring.geometry.computeBoundingSphere();
   }
-  corona.mesh.position.set(corona.zone.x, corona.zone.y, corona.zone.z);
-  // Mantener el borde visual sobre la pendiente sin tocar el radio de captura.
-  const edge = corona.ring.geometry.attributes.position;
-  for (let i = 0; i < edge.count; i++) {
-    const dh = terrainH(q.x + edge.getX(i), q.z + edge.getZ(i)) - corona.zone.y;
-    edge.setY(i, dh + (i < edge.count / 2 ? 0.7 : -0.85));
-  }
-  edge.needsUpdate = true;
-  corona.ring.geometry.computeBoundingSphere();
-  corona.move = 60;
-  if (!first) { banner('¡La corona se movió!', 2.2, '', `Ahora está en ${corona.zone.name}`); feed(`La corona se movió a <b>${esc(corona.zone.name)}</b>`, true, true); }
+  corona.zone = corona.zones[0];
+  corona.move = 60; corona.gen++;
+  if (!first) { banner('¡Las coronas se movieron!', 2.2, '', corona.zones.map((Z) => Z.name).join(' · ')); feed(`Los círculos se movieron a <b>${corona.zones.map((Z) => esc(Z.name)).join('</b>, <b>')}</b>`, true, true); }
 }
 function setupCorona() {
-  corona = { t: 240, move: 60, zone: null, mesh: null, R: 16 };
+  corona = { t: 240, move: 60, zones: [], vis: [], zone: null, gen: 0, R: CORONA_R };
   coronaMove(true);
   scatterOrbsCoins(0, 140);
   placeSpecials();
   for (const c of everyone) { const P = pick(POIS.filter((q) => !q.island)); const q = randomLand(P.x, P.z, (P.r || 20) + 20); placeOnGround(c, q.x, q.z); c.yaw = rand(0, 6.28); c.score = 0; c.cAcc = 0; }
   yaw = player.yaw; pitch = -0.15; camDist = 4.2;
   bigMap = false; $('mapbox').classList.remove('big');
-  banner('La Corona', 4, '', 'Quedate adentro del círculo dorado: sumás un punto por segundo');
-  feed('El círculo se mueve cada minuto a un lugar cercano · con clic empujás a los demás (sin lastimar)', true);
+  banner('La Corona', 4, '', 'Hay 3 círculos dorados: adentro de cualquiera sumás un punto por segundo');
+  feed('Los círculos se mudan cada minuto a lugares cercanos · con clic empujás a los demás (sin lastimar)', true);
+}
+/* el círculo más cercano a un jugador (para el mapa, los bots y el HUD) */
+function coronaNearest(c) {
+  let best = corona.zones[0], bd = 1e9;
+  for (const Z of corona.zones) { const d = Math.hypot(Z.x - c.pos.x, Z.z - c.pos.z); if (d < bd) { bd = d; best = Z; } }
+  return best;
 }
 function updateCorona(dt) {
   corona.t -= dt; corona.move -= dt;
   if (corona.move <= 0 && corona.t > 12) coronaMove(false);
-  if (corona.crown) { corona.crown.rotation.y += dt * 1.2; corona.crown.position.y = 9 + Math.sin(time * 2) * 0.6; }
-  const Z = corona.zone;
+  for (const V of corona.vis) { V.crown.rotation.y += dt * 1.2; V.crown.position.y = 9 + Math.sin(time * 2) * 0.6; }
   for (const c of everyone) {
     if (!real(c) || !c.alive || c.state === 'blimp') { c.inZone = false; continue; }
-    c.inZone = Math.hypot(c.pos.x - Z.x, c.pos.z - Z.z) < corona.R && Math.abs(c.pos.y - Z.y) < 14;
+    c.inZone = corona.zones.some((Z) => Math.hypot(c.pos.x - Z.x, c.pos.z - Z.z) < corona.R && Math.abs(c.pos.y - Z.y) < 14);
     if (c.inZone) { c.cAcc = (c.cAcc || 0) + dt; if (c.cAcc >= 1) { c.cAcc -= 1; c.score++; if (c.isPlayer) ecoGain(1); } }
   }
   if (corona.t <= 0 && !matchOver) { matchOver = true; endTimer = 1.5; result = { place: placeOf(player) }; banner('¡Tiempo!', 2); }
@@ -2341,7 +2585,10 @@ function shove(c) {
   return true;
 }
 function thinkCorona(b) {
-  const ai = b.ai, Z = corona.zone;
+  const ai = b.ai;
+  /* cada bot elige un círculo (casi siempre el más cercano) y lo cambia cuando se mudan */
+  if (ai.cGen !== corona.gen || !corona.zones[ai.cz]) { ai.cGen = corona.gen; const nz = corona.zones.indexOf(coronaNearest(b)); ai.cz = Math.random() < 0.7 ? nz : Math.floor(Math.random() * corona.zones.length); ai.goal = null; }
+  const Z = corona.zones[ai.cz];
   grabNear(b);
   const d = Math.hypot(Z.x - b.pos.x, Z.z - b.pos.z);
   if (d > corona.R * 0.75 || !ai.goal || ai.arrived || time > ai.goalExp) { const a = rand(0, 6.28), r = rand(0, corona.R * 0.6); goalTo(ai, Z.x + Math.cos(a) * r, Z.z + Math.sin(a) * r, undefined, 'move', null, d > 40 ? 25 : 4); }
@@ -2365,73 +2612,187 @@ const TEAM_MARK = [
 const TEAM_MARK_MAT = TEAM_HEX.map((color) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), toneMapped: false }));
 const TEAM_MARK_LEGEND = 'rombo rojo · círculo azul';
 function addTeamMark(c) {
+  for (const g of TEAM_MARK) g.userData.shared = true;
   const mark = new THREE.Mesh(TEAM_MARK[c.team], TEAM_MARK_MAT[c.team]);
   mark.rotation.x = Math.PI / 2;
   mark.position.y = 0.07;
   c.h.root.add(mark);
   c.teamRing = mark;
 }
+/* Mancha Congelada: mantené el clic 2 s para armar una bola de nieve; al soltar, si le pega a un rival lo congela 10 s.
+   Para salvar a un compañero: mantené clic derecho (o E) 2 s y tirale calor. Los escudos de nieve aguantan 3 tiros. */
+const CONG_CHARGE = 2, CONG_ICE = 10, CONG_SHIELD = 3, BALL_SPEED = 34, BALL_G = 9;
+let mouseRight = false;
+/* bola de nieve apretada a mano: irregular, con terrones */
+const BALL_GEO = (() => { const g = new THREE.IcosahedronGeometry(0.2, 3), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 41) * Math.sin(v.y * 37 + 1.3) * Math.sin(v.z * 43 + 2.1), k = 1 + n * 0.07 + Math.sin(v.x * 13 + v.z * 9) * 0.035; p.setXYZ(i, v.x * k, v.y * k * 0.96, v.z * k); } g.computeVertexNormals(); g.userData.shared = true; return g; })();
+const SNOW_MAT = new THREE.MeshStandardMaterial({ color: 0xeef3f7, roughness: 0.93, metalness: 0, emissive: 0x2a3e4c, emissiveIntensity: 0.18, flatShading: false });
+const HEAT_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.55, 0.45), toneMapped: false });
+const SHIELD_GEO = new THREE.SphereGeometry(1.05, 22, 16); SHIELD_GEO.userData.shared = true;
 function setupCongelados() {
-  cong = { t: 240, left: [50, 50] };
+  cong = { t: 240, left: [50, 50], pts: [0, 0], balls: [], shields: [] };
   const all = everyone.filter(real).sort(() => Math.random() - 0.5);
   all.forEach((c, i) => {
-    c.team = i % 2; c.iced = false; c.score = 0;
+    c.team = i % 2; c.iced = false; c.score = 0; c.snowShield = 0; c.chg = null; c.iceLeft = 0;
     addTeamMark(c);
     const x = (c.team ? 1 : -1) * CITY.P * 1.5 + rand(-3.5, 3.5), z = rand(-CITY.P * 2, CITY.P * 2);
     placeOnGround(c, x, z); c.yaw = c.team ? -Math.PI / 2 : Math.PI / 2; c.protT = 5;
   });
   for (let i = 0; i < 160; i++) { const q = pick(Math.random() < 0.5 ? hideSpots : bushSpots); if (q) coinF.add(q.x + rand(-1, 1), q.y, q.z + rand(-1, 1), 1); }
+  for (let i = 0; i < 14; i++) spawnSnowShield();
   placeSpecials();
   yaw = player.yaw; pitch = -0.15; camDist = 4.2;
   bigMap = false; $('mapbox').classList.remove('big');
-  banner('Mancha Congelada', 4.5, '', `Sos del equipo ${TEAM_N[player.team]}: tocá rivales para congelarlos y tocá a tus compañeros congelados para salvarlos`);
+  document.querySelector('.te').innerHTML = 'Calor<br>mantener';
+  banner('Mancha Congelada', 5, '', `Equipo ${TEAM_N[player.team]} · Mantené el clic 2 s y soltá: la bola de nieve congela 10 s`);
   feed(`Tu equipo: <b style="color:${TEAM_CSS[player.team]}">${TEAM_N[player.team]}</b> · ${TEAM_MARK_LEGEND}`, true, true);
+  feed(`Para salvar a un compañero congelado: mantené <b>clic derecho</b> (o <b>E</b>) 2 s y tirale calor · Los escudos de nieve aguantan ${CONG_SHIELD} tiros`, true, true);
+}
+let ICE_SHIELD = null;
+function spawnSnowShield(S) {
+  const q = cityStreet(), y = groundHeight(q.x, q.z, terrainH(q.x, q.z) + 2) + 1.1;
+  if (!S) {
+    /* escudo redondo de hielo: disco translúcido, borde escarchado, umbo y un copo grabado */
+    const g = new THREE.Group();
+    if (!ICE_SHIELD) ICE_SHIELD = {
+      ice: new THREE.MeshStandardMaterial({ color: 0xcfeefa, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.72, emissive: 0x2a6a8a, emissiveIntensity: 0.25 }),
+      frost: new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: 0.9 }),
+      disc: new THREE.CylinderGeometry(0.5, 0.5, 0.07, 40), rim: new THREE.TorusGeometry(0.5, 0.045, 10, 40), boss: new THREE.SphereGeometry(0.11, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), arm: new THREE.BoxGeometry(0.03, 0.012, 0.66),
+    };
+    const I = ICE_SHIELD, face = new THREE.Group(); face.rotation.x = Math.PI / 2; g.add(face);
+    face.add(new THREE.Mesh(I.disc, I.ice)); const rim = new THREE.Mesh(I.rim, I.frost); rim.rotation.x = Math.PI / 2; face.add(rim);
+    const boss = new THREE.Mesh(I.boss, I.frost); boss.position.y = 0.035; face.add(boss);
+    for (let k = 0; k < 3; k++) { const arm = new THREE.Mesh(I.arm, I.frost); arm.position.y = 0.04; arm.rotation.y = k * Math.PI / 3; face.add(arm); }
+    for (const m of [I.disc, I.rim, I.boss, I.arm]) m.userData.shared = true;
+    world.add(g);
+    S = { g, cd: 0 }; cong.shields.push(S);
+  }
+  S.x = q.x; S.y = y; S.z = q.z; S.cd = 0; S.g.visible = true; S.g.position.set(q.x, y, q.z);
+  return S;
+}
+function setShieldLook(c) {
+  if (!(c.snowShield > 0)) { if (c.shieldMesh) { c.h.root.remove(c.shieldMesh); c.shieldMesh.material.dispose(); c.shieldMesh = null; } return; }
+  if (!c.shieldMesh) { c.shieldMesh = new THREE.Mesh(SHIELD_GEO, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 1.6, 2.2), transparent: true, depthWrite: false, toneMapped: false })); c.shieldMesh.position.y = 1.0; c.h.root.add(c.shieldMesh); }
+  c.shieldMesh.material.opacity = 0.08 + 0.06 * c.snowShield;
+}
+function shieldHit(t) {
+  t.snowShield--; setShieldLook(t);
+  GX.fx.sparks(V3(t.pos.x, t.pos.y + 1.1, t.pos.z), 30, 0xcff6ff, 6, 0.1, 2, 0.6); GX.fx.ring(V3(t.pos.x, t.pos.y + 1, t.pos.z), 1.4, 0x9fe8ff, 0.4);
+  if (t.isPlayer) banner(t.snowShield ? `Tu escudo frenó la bola · le quedan ${t.snowShield}` : 'Se rompió tu escudo', 1.4);
 }
 function iceUp(t, by) {
   if (t.iced || t.escT > 0 || t.protT > 0) return false;
-  t.iced = true; t.frozenT = 9999; t.iceT = 9999; t.vel.x = t.vel.z = 0; endDisguise(t);
+  if (t.snowShield > 0) { shieldHit(t); return false; }
+  t.iced = true; t.iceLeft = CONG_ICE; t.frozenT = 9999; t.iceT = 9999; t.vel.x = t.vel.z = 0; endDisguise(t); endCharge(t);
   showIce(t);
   GX.fx.sparks(V3(t.pos.x, t.pos.y + 1, t.pos.z), 24, 0x9fe8ff, 6, 0.15, 2, 0.8);
-  if (by) { by.score = (by.score || 0) + 1; if (by.isPlayer) { stats.tags++; ecoGain(10); } }
-  if (t.isPlayer) banner('¡Te congelaron!', 2.2, '', 'Esperá que alguien de tu equipo te toque');
+  if (by) { by.score = (by.score || 0) + 1; if (cong && by.team !== undefined) cong.pts[by.team]++; if (by.isPlayer) { stats.tags++; ecoGain(10); } }
+  if (t.isPlayer) banner('¡Te congelaron!', 2.2, '', `En ${CONG_ICE} s te descongelás solo, o antes si un compañero te tira calor`);
   if (by && (by.isPlayer || t.isPlayer)) feed(`${dispName(by)} congeló a ${dispName(t)}`);
   return true;
 }
 function thaw(t, by) {
   if (!t.iced) return false;
-  t.iced = false; t.frozenT = 0; t.iceT = 0; t.protT = 3;
+  t.iced = false; t.iceLeft = 0; t.frozenT = 0; t.iceT = 0; t.protT = 3;
   GX.fx.ring(V3(t.pos.x, t.pos.y + 0.2, t.pos.z), 2, 0xfff0a0, 0.5, true);
   if (by && by.isPlayer) { stats.outs++; ecoGain(12); banner(`¡Salvaste a ${esc(dispName(t))}!`, 1.4); }
-  if (t.isPlayer) banner('¡Te descongelaron!', 1.6, '', by ? `Gracias, ${esc(dispName(by))}` : '');
+  if (t.isPlayer) banner(by ? '¡Te descongelaron!' : '¡Ya te descongelaste!', 1.6, '', by ? `Gracias, ${esc(dispName(by))}` : 'Tenés 3 s de protección');
   return true;
 }
-function touchFreeze(c) {
-  if (c.tagCd > 0 || c.iced || c.frozenT > 0) return false;
-  c.swingT = c.swingDur = 0.32; c.tagCd = 0.5;
-  const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), R = TAG_R + 0.4 + abilV(c, 'atrapar');
-  let best = null, bd = R;
-  for (const t of everyone) {
-    if (t === c || !t.alive || !real(t) || t.team === undefined) continue;
-    const foe = t.team !== c.team;
-    if (foe ? t.iced || t.escT > 0 || t.protT > 0 || (!c.isPlayer && t.capaT > 0) : !t.iced) continue;
-    const dx = t.pos.x - c.pos.x, dz = t.pos.z - c.pos.z, d = Math.hypot(dx, dz);
-    if (d > bd || Math.abs(t.pos.y - c.pos.y) > 2.2 || ((dx * fx + dz * fz) / (d || 1) < 0.1 && d > 1.3)) continue;
-    bd = d; best = t;
+function startCharge(c, kind) { endCharge(c); const m = new THREE.Mesh(BALL_GEO, kind === 'nieve' ? SNOW_MAT : HEAT_MAT); m.scale.setScalar(0.3); world.add(m); c.chg = { kind, t: 0, mesh: m }; }
+function endCharge(c) { if (c.chg) { if (c.chg.mesh.parent) c.chg.mesh.parent.remove(c.chg.mesh); c.chg = null; } }
+function chargeLook(c) {
+  const k = Math.min(1, c.chg.t / CONG_CHARGE), f = fwd(c, 0.45), rx = -Math.cos(c.yaw) * 0.3, rz = Math.sin(c.yaw) * 0.3;
+  const m = c.chg.mesh; m.position.set(c.pos.x + f.x + rx, c.pos.y + 1.35 + Math.sin(time * 6) * 0.02, c.pos.z + f.z + rz); m.scale.setScalar(0.3 + 0.7 * k);
+  if (k >= 1 && Math.random() < 0.25) GX.fx.sparks(m.position.clone(), 1, c.chg.kind === 'nieve' ? 0xeaffff : 0xffe28a, 1, 0.05, 0, 0.25);
+}
+/* tira la bola: el jugador hacia la mira; los bots hacia donde va a estar el otro (con un poco de error) */
+function throwSnow(c, kind, T) {
+  const f = fwd(c, 0.6), from = V3(c.pos.x + f.x, c.pos.y + 1.5, c.pos.z + f.z);
+  let aim;
+  if (c.isPlayer) {
+    const a = aimRay(), A = assistAim(a, 45, 2.2, (t) => real(t) && t.team !== undefined && (kind === 'nieve' ? t.team !== c.team && !t.iced : t.team === c.team && t.iced));
+    if (A) { const tt = Math.hypot(A.pos.x - from.x, A.pos.z - from.z) / BALL_SPEED; aim = V3(A.pos.x + A.vel.x * tt, A.pos.y + 1, A.pos.z + A.vel.z * tt); }
+    else { const h = castRay(a.o, a.d, 70, c, false); aim = h && h.point ? h.point.clone() : a.o.clone().addScaledVector(a.d, 60); }
   }
-  if (!best) return false;
-  const ok = best.team !== c.team ? iceUp(best, c) : thaw(best, c);
-  if (ok) c.tagCd = 1.2;
-  return ok;
+  else {
+    const d0 = Math.hypot(T.pos.x - from.x, T.pos.z - from.z), tt = d0 / BALL_SPEED, err = (0.6 + (1 - (c.pers ? c.pers.tag : 0.5)) * 1.8) * Math.min(1, d0 / 20);
+    aim = V3(T.pos.x + T.vel.x * tt + rand(-err, err), T.pos.y + 1, T.pos.z + T.vel.z * tt + rand(-err, err));
+  }
+  const dv = aim.clone().sub(from), L = Math.max(1, dv.length()), tt = L / BALL_SPEED;
+  const v = dv.divideScalar(L).multiplyScalar(BALL_SPEED); v.y += 0.5 * BALL_G * tt;
+  const mesh = new THREE.Mesh(BALL_GEO, kind === 'nieve' ? SNOW_MAT : HEAT_MAT); mesh.position.copy(from); world.add(mesh);
+  cong.balls.push({ kind, p: from, v, owner: c, life: 2.6, mesh });
+  c.swingT = c.swingDur = 0.32; c.yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
+  const vv = volAt(c.pos); if (vv > 0.03) { sNoise(0.1 * vv, 0.18, kind === 'nieve' ? 2600 : 1400); sTone(kind === 'nieve' ? 500 : 700, 0.15, 0.04 * vv, 'triangle', 250); }
+}
+function ballSplat(B) {
+  if (B.kind === 'nieve') { GX.fx.puff(B.p.clone(), 0xf4fbff, 1.2, 0.5, 0.2, 0.6); GX.fx.sparks(B.p.clone(), 14, 0xeaffff, 3, 0.08, 4, 0.5); }
+  else GX.fx.sparks(B.p.clone(), 18, 0xffd27a, 3, 0.09, 1, 0.6);
+  if (B.mesh.parent) B.mesh.parent.remove(B.mesh);
 }
 function updateCongelados(dt) {
   cong.t -= dt;
+  /* el jugador: clic (con la mano) = nieve · clic derecho o E = calor */
+  const p = player;
+  if (p && p.alive && !p.iced && !paused) {
+    const hg = held(p), want = mouseDown && !(hg && hg.kind === 'g') ? 'nieve' : (mouseRight || keys.KeyE) ? 'calor' : null;
+    if (want && (!p.chg || p.chg.kind !== want)) startCharge(p, want);
+    if (!want && p.chg) { if (p.chg.t >= CONG_CHARGE) throwSnow(p, p.chg.kind); endCharge(p); }
+  }
+  for (const c of everyone) {
+    if (c.chg) { if (c.iced || !c.alive) endCharge(c); else { c.chg.t += dt; chargeLook(c); } }
+    if (c.iced) { c.iceLeft -= dt; if (c.iceLeft <= 0) thaw(c, null); }
+  }
+  const ch = $('charge');
+  if (ch) { const on = !!(p && p.chg); ch.hidden = !on; if (on) { const k = Math.min(1, p.chg.t / CONG_CHARGE); ch.style.setProperty('--k', k.toFixed(3)); ch.dataset.kind = p.chg.kind; ch.querySelector('span').textContent = k >= 1 ? '¡Soltá!' : p.chg.kind === 'nieve' ? 'Nieve' : 'Calor'; } }
+  /* bolas en vuelo */
+  for (let i = cong.balls.length - 1; i >= 0; i--) {
+    const B = cong.balls[i]; B.life -= dt;
+    const prev = B.p.clone(); B.v.y -= BALL_G * dt; B.p.addScaledVector(B.v, dt);
+    let done = B.life <= 0;
+    const seg = B.p.clone().sub(prev), L2 = Math.max(1e-6, seg.lengthSq());
+    if (!done) for (const t of everyone) {
+      if (t === B.owner || !t.alive || !real(t) || t.team === undefined) continue;
+      const foe = t.team !== B.owner.team;
+      if (B.kind === 'nieve' ? !foe || t.iced : foe || !t.iced) continue;
+      const R0 = B.kind === 'nieve' ? 0.62 : 0.9; let near = false;
+      for (const oy of [0.45, 1, 1.55]) { const c0 = V3(t.pos.x, t.pos.y + oy, t.pos.z), u = clamp(c0.clone().sub(prev).dot(seg) / L2, 0, 1); if (c0.distanceTo(prev.clone().addScaledVector(seg, u)) <= R0) { near = true; break; } }
+      if (!near) continue;
+      const c0 = V3(t.pos.x, t.pos.y + 1, t.pos.z);
+      if (B.kind === 'nieve') { if (t.snowShield > 0) shieldHit(t); else if (t.escT > 0 || t.protT > 0) GX.fx.ring(c0, 1.4, 0xffffff, 0.3); else iceUp(t, B.owner); }
+      else thaw(t, B.owner);
+      done = true; break;
+    }
+    if (!done) {
+      if (B.p.y <= groundHeight(B.p.x, B.p.z, prev.y + 0.5)) done = true;
+      else { const L = Math.sqrt(L2), h = castRay(prev, seg.clone().divideScalar(L), L, B.owner, false); if (h && h.point) { B.p.copy(h.point); done = true; } }
+    }
+    if (done) { ballSplat(B); cong.balls.splice(i, 1); }
+    else { B.mesh.position.copy(B.p); if (B.kind === 'calor' && Math.random() < dt * 30) GX.fx.sparks(B.p.clone(), 1, 0xffd27a, 0.5, 0.06, 0, 0.3); }
+  }
+  /* escudos de nieve */
+  for (const S of cong.shields) {
+    if (S.cd > 0) { S.cd -= dt; if (S.cd <= 0) spawnSnowShield(S); continue; }
+    S.g.rotation.y += dt * 1.2; S.g.position.y = S.y + 0.15 + Math.sin(time * 2 + S.x) * 0.12;
+    for (const c of everyone) {
+      if (!c.alive || !real(c) || c.team === undefined || c.iced || (c.snowShield || 0) >= CONG_SHIELD) continue;
+      if (Math.hypot(c.pos.x - S.x, c.pos.z - S.z) < 1.6 && Math.abs(c.pos.y + 1 - S.y) < 2) {
+        c.snowShield = CONG_SHIELD; setShieldLook(c); S.g.visible = false; S.cd = 18;
+        GX.fx.ring(V3(S.x, S.y, S.z), 1.8, 0x9fe8ff, 0.5);
+        if (c.isPlayer) banner('¡Escudo de nieve!', 1.4, '', `Aguanta ${CONG_SHIELD} bolas`);
+        break;
+      }
+    }
+  }
   const left = [0, 0];
   for (const c of everyone) if (real(c) && c.team !== undefined && !c.iced) left[c.team]++;
   cong.left = left;
   if (!matchOver && (left[0] === 0 || left[1] === 0 || cong.t <= 0)) {
     matchOver = true; endTimer = 2.2;
-    const win = left[0] === left[1] ? -1 : left[0] > left[1] ? 0 : 1;
-    result = { win, left: left.slice() };
+    const win = left[0] === 0 ? 1 : left[1] === 0 ? 0 : cong.pts[0] === cong.pts[1] ? -1 : cong.pts[0] > cong.pts[1] ? 0 : 1;
+    result = { win, left: left.slice(), pts: cong.pts.slice() };
+    endCharge(p);
+    if ($('charge')) $('charge').hidden = true;
     banner(win < 0 ? '¡Empate!' : `¡Ganó el equipo ${TEAM_N[win]}!`, 3, win === player.team ? 'rqb' : '');
   }
 }
@@ -2439,26 +2800,33 @@ function thinkCongelados(b) {
   const ai = b.ai;
   if (b.iced) { ai.goal = null; return; }
   grabNear(b);
-  let mate = null, md = 24, foe = null, fd = 60;
+  let mate = null, md = 30, foe = null, fd = 70;
   for (const t of everyone) {
     if (t === b || !t.alive || !real(t) || t.team === undefined) continue;
     const d = dist2(b, t);
     if (t.team === b.team) { if (t.iced && d < md) { md = d; mate = t; } }
     else if (!t.iced && t.capaT <= 0 && t.protT <= 0 && d < fd) { fd = d; foe = t; }
   }
-  const face = (t) => { b.yaw = Math.atan2(t.pos.x - b.pos.x, t.pos.z - b.pos.z); };
-  if (mate && (!foe || md < fd * (1.3 - b.pers.tag * 0.6))) {
-    goalTo(ai, mate.pos.x, mate.pos.z, mate.pos.y, 'move', null, 3); ai.sprint = true;
-    if (md < TAG_R + 0.3) { face(mate); touchFreeze(b); }
+  /* sin escudo, si hay uno cerca y no hay peligro, lo va a buscar */
+  if (!(b.snowShield > 0) && (!foe || fd > 16)) {
+    let sh = null, sd = 28; for (const S of cong.shields) if (S.cd <= 0) { const d = Math.hypot(S.x - b.pos.x, S.z - b.pos.z); if (d < sd) { sd = d; sh = S; } }
+    if (sh) { goalTo(ai, sh.x, sh.z, undefined, 'move', null, 3); ai.sprint = true; return; }
+  }
+  const saving = mate && (!foe || md < fd * (1.25 - b.pers.tag * 0.5));
+  const T = saving ? mate : foe, d = saving ? md : fd, kind = saving ? 'calor' : 'nieve';
+  if (T) {
+    /* se acerca hasta tenerlo a tiro, y de cerca se mueve de costado para que no le peguen */
+    if (d > 18) { goalTo(ai, T.pos.x, T.pos.z, T.pos.y, 'move', null, 2); ai.sprint = d > 26; }
+    else if (!ai.goal || ai.arrived || time > ai.goalExp) { const a = Math.atan2(b.pos.x - T.pos.x, b.pos.z - T.pos.z) + (Math.random() < 0.5 ? 1 : -1) * rand(0.6, 1.2), r = saving ? 8 : rand(9, 14); goalTo(ai, T.pos.x + Math.sin(a) * r, T.pos.z + Math.cos(a) * r, undefined, 'move', null, 1.5); ai.sprint = false; }
+    if (d < 26 && los(b, T)) {
+      if (!b.chg || b.chg.kind !== kind) startCharge(b, kind);
+      if (b.chg.t >= CONG_CHARGE + (b.chgWait ?? (b.chgWait = rand(0.05, 0.6)))) { throwSnow(b, kind, T); endCharge(b); b.chgWait = undefined; }
+    }
+    if (!saving && d < 20 && Math.random() < 0.02 && los(b, foe)) { b._gT = foe; b.yaw = Math.atan2(foe.pos.x - b.pos.x, foe.pos.z - b.pos.z); botUse(b, 'hielo'); }
+    else if (d > 26 && Math.random() < 0.04) botUse(b, 'turbo') || botUse(b, 'botas');
     return;
   }
-  if (foe) {
-    goalTo(ai, foe.pos.x, foe.pos.z, foe.pos.y, 'move', null, 2); ai.sprint = true;
-    if (fd < TAG_R + 0.3) { face(foe); touchFreeze(b); }
-    else if (fd < 20 && Math.random() < 0.08 && los(b, foe)) { b._gT = foe; face(foe); botUse(b, 'hielo'); }
-    else if (fd > 12 && Math.random() < 0.05) botUse(b, 'turbo') || botUse(b, 'botas');
-    return;
-  }
+  if (b.chg && b.chg.t < CONG_CHARGE) endCharge(b);
   if (!ai.goal || ai.arrived || time > ai.goalExp) {
     const ts = everyone.filter((t) => real(t) && t.alive && t.team !== undefined && t.team !== b.team && !t.iced);
     const t = ts.length ? pick(ts) : null;
@@ -2466,7 +2834,6 @@ function thinkCongelados(b) {
     ai.sprint = Math.random() < 0.6;
   }
 }
-
 
 /* ================= TRES MODOS MÁS ================= */
 let papa = null, flag = null, stars = null;
@@ -2861,7 +3228,7 @@ function placeBuild(c, type) {
 function openSpecial(ch, c) {
   const mq = ch.tier === 6;
   const SEC = ['tornado', 'ventisca', 'antigravedad', 'remolino', 'portal'];
-  const items = mq ? [makeGadget(pick(['estrella', 'gigante'])), makeGadget(pick(SEC)), gadgetOfRarity(4)] : [makeGadget(pick(SEC)), gadgetOfRarity(4)];
+  const items = mq ? [makeGadget(pick(['estrella', 'gigante', 'libros', 'lunar'])), makeGadget(pick(SEC)), gadgetOfRarity(4)] : [makeGadget(pick(SEC)), gadgetOfRarity(4)];
   items.forEach((it, i) => { const a = ch.rot + (i - (items.length - 1) / 2) * 0.8; const rr = ch.indoor ? 0.95 : 1.8; spawnLoot(it, ch.x + Math.sin(a) * rr, ch.z + Math.cos(a) * rr, ch.y); });
   burst(coinF, ch.x, ch.y, ch.z, mq ? 24 : 14, 1, ch.indoor ? 1.6 : 2.8);
   const p = V3(ch.x, ch.y + 0.7, ch.z), near = player ? Math.hypot(ch.x - player.pos.x, ch.z - player.pos.z) : 999;
@@ -2871,10 +3238,10 @@ function openSpecial(ch, c) {
     stats.chests++; ecoGain(100);
     const pool = SHOP.EXCLUSIVE.filter((a) => (mq ? a.rar === 7 : a.rar === 6) && !SHOP.owns(a.id));
     const luck = Math.random() < SHOP.DROP[mq ? 7 : 6];
-    if (pool.length && luck) { const av = pick(pool); SHOP.grant(av.id); stats.unlocked.push(av.id); prize = `¡¡Avatar exclusivo: ${av.name}!!`; }
+    if (pool.length && luck) { const av = pick(pool); SHOP.grant(av.id); stats.unlocked.push(av.id); prize = `¡¡Avatar exclusivo: ${av.name}!!`; rewardToast('skin', av.name, av.rar); }
     else prize = `Esta vez no salió avatar (${Math.round(SHOP.DROP[mq ? 7 : 6] * 100)}%)`;
     const pp = SHOP.PICKS.filter((k) => (mq ? k.rar === 7 : k.rar === 6) && !SHOP.wallet().picks.includes(k.id));
-    if (pp.length && Math.random() < SHOP.DROP[mq ? 7 : 6]) { const k = pick(pp); SHOP.grantPick(k.id); prize += ` · ¡¡Pico exclusivo: ${k.name}!!`; }
+    if (pp.length && Math.random() < SHOP.DROP[mq ? 7 : 6]) { const k = pick(pp); SHOP.grantPick(k.id); prize += ` · ¡¡Pico exclusivo: ${k.name}!!`; stats.picksGot.push([k.name, k.rar]); rewardToast('pico', k.name, k.rar); }
     const bonus = mq ? 900 : 350;
     stats.bonus += bonus; prize += (prize ? ' · ' : '') + `+${bonus} monedas`;
   }
@@ -3093,13 +3460,14 @@ function physics(c, dt) {
   }
   if (c.grap) { /* lo lleva la cuerda */ }
   else if (c.fly) {
-    const F = c.fly, rk = F.kind === 'cohete', jet = F.kind === 'jetpack' || rk, bal = F.kind === 'globos';
+    const F = c.fly, rk = F.kind === 'cohete', jet = F.kind === 'jetpack' || rk, bal = F.kind === 'globos', lun = F.kind === 'lunar';
     F.t -= dt;
     /* cohete: sube fuerte los primeros 2 s y después vuela como un jetpack (Espacio para subir) */
-    const target = rk && F.dur - F.t < 2 ? 20 : bal ? 4.2 : c.flyUp ? (jet ? 9 : 7.5) : jet ? -4 : -1.4;
-    c.vel.y = lerp(c.vel.y, target, Math.min(1, (c.flyUp ? 5 : 2.5) * dt));
-    if (!bal && Math.random() < dt * (jet ? 30 : 12)) { const bx = c.pos.x - Math.sin(c.yaw) * 0.35, bz = c.pos.z - Math.cos(c.yaw) * 0.35; GX.fx.sparks(V3(bx, c.pos.y + 1.0, bz), 2, jet ? 0xff9a2a : 0x9ad8ff, 1.5, 0.12, jet ? -8 : -2, 0.35); }
-    if (F.t <= 0) { c.fly = null; c.glideAuto = true; }
+    const target = lun ? (F.down ? -2.4 : clamp((F.y0 + 2.6 - c.pos.y) * 3, -3, 5)) : rk && F.dur - F.t < 2 ? 20 : bal ? 4.2 : c.flyUp ? (jet ? 9 : 7.5) : jet ? -4 : -1.4;
+    c.vel.y = lerp(c.vel.y, target, Math.min(1, (lun ? 6 : c.flyUp ? 5 : 2.5) * dt));
+    if (!bal && !lun && Math.random() < dt * (jet ? 30 : 12)) { const bx = c.pos.x - Math.sin(c.yaw) * 0.35, bz = c.pos.z - Math.cos(c.yaw) * 0.35; GX.fx.sparks(V3(bx, c.pos.y + 1.0, bz), 2, jet ? 0xff9a2a : 0x9ad8ff, 1.5, 0.12, jet ? -8 : -2, 0.35); }
+    if (lun && F.down && c.onGround && F.t < 3.7) F.t = 0;
+    if (F.t <= 0) { c.fly = null; c.glideAuto = !lun; }
   }
   else if (c.state === 'ground') c.vel.y -= GRAV * dt * (c.agT > 0 ? 0.32 : 1);
   else if (c.state === 'fall') c.vel.y = -34;
@@ -3174,6 +3542,7 @@ function speedOf(c, sprint) {
   if (c.turboT > 0) sp *= bot ? 1.25 : 1.55;
   sp *= gadgetSpeed(c) * (c.abil && c.abil.k === 'velocidad' ? 1 + c.abil.v : 1);
   if (mode === 'esc' && c.role === 'seeker' && !bot) sp *= 1.06;
+  if (c.chg) sp *= 0.85;
   if (c.carry) sp *= 1.12; /* el que lleva la bandera corre un poco más */
   if (bot) sp = Math.min(sp, 10.4); /* nunca más rápido que tu carrera */
   if (c.disg) sp = Math.min(sp, 2.6);
@@ -3199,10 +3568,10 @@ function updatePlayer(dt) {
   const shift = keys.ShiftLeft || keys.ShiftRight || tm > 0.93;
   if (p.fly) {
     p.flyUp = !!keys.Space;
-    const sp = p.fly.kind === 'alas' ? (shift ? 24 : 15) : p.fly.kind === 'cohete' ? (shift ? 22 : 16) : 11;
+    const sp = p.fly.kind === 'lunar' ? 2.5 : p.fly.kind === 'alas' ? (shift ? 24 : 15) : p.fly.kind === 'cohete' ? (shift ? 22 : 16) : 11;
     p.vel.x = lerp(p.vel.x, wx * sp, Math.min(1, 4 * dt)); p.vel.z = lerp(p.vel.z, wz * sp, Math.min(1, 4 * dt));
   } else {
-    if (keys.Space && !p.onGround && p.vel.y < 1 && p.pos.y - groundHeight(p.pos.x, p.pos.z, p.pos.y) > 7) { p.state = 'glide'; p.h.glider.visible = true; p.kb.set(0, 0, 0); return; }
+    if (!doble && keys.Space && !p.onGround && p.vel.y < 1 && p.pos.y - groundHeight(p.pos.x, p.pos.z, p.pos.y) > 7) { p.state = 'glide'; p.h.glider.visible = true; p.kb.set(0, 0, 0); return; }
     const sp = speedOf(p, shift && mz > 0);
     p.vel.x = lerp(p.vel.x, wx * sp, Math.min(1, 16 * dt)); p.vel.z = lerp(p.vel.z, wz * sp, Math.min(1, 16 * dt));
     if (keys.Space && p.onGround && !p.swimming && !p.disg) { p.vel.y = jumpV(p); p.onGround = false; }
@@ -3210,14 +3579,14 @@ function updatePlayer(dt) {
   if (p.disg && wl > 0 && p.stillT === 0 && Math.random() < dt * 2) GX.fx.puff(V3(p.pos.x, p.pos.y + 0.2, p.pos.z), 0xd8d0c0, 0.6, 0.5, 0.2, 0.3);
   p.stepT -= dt * Math.hypot(p.vel.x, p.vel.z);
   if (p.onGround && p.stepT <= 0) { p.stepT = 3.2; if (Math.hypot(p.vel.x, p.vel.z) > 9) { const w = splatAt(p.pos.x, p.pos.z); if (w[1] + w[2] > 0.4) GX.fx.puff(V3(p.pos.x, p.pos.y + 0.15, p.pos.z), w[2] > w[1] ? 0xdccaa0 : 0xa8916e, 0.9, 0.7, 0.25, 0.35); } }
-  if (doble) { mouseEdge = false; return; }
+  if (doble) { if (mouseEdge && doble.items) { const it = held(p); if (it && it.kind === 'g') useGadget(p, p.sel); } mouseEdge = false; return; }
   if (mouseEdge) {
     mouseEdge = false;
     const it = held(p);
     if (it && it.kind === 'g') useGadget(p, p.sel);
     else if (mode === 'esc' && p.role === 'hider' && p.sel === -1) handDisguise(p);
     else if (mode === 'corona') shove(p);
-    else if (mode === 'congelados') touchFreeze(p);
+    else if (mode === 'congelados') { /* se mantiene apretado: lo maneja updateCongelados */ }
     else if (mode === 'papa') passPotato(p);
     else if (mode === 'bandera') touchFlag(p);
     else if (mode === 'estrellas') shoveStars(p);
@@ -3229,6 +3598,7 @@ function onKey(code) {
   if (doble) {
     if (!matchOver && code === 'KeyE') mountEco();
     if (!matchOver && (code === 'KeyG' || code === 'KeyR')) resetDoble(false);
+    if (doble.items && code.startsWith('Digit')) { const n = +code.slice(5); if (n >= 1 && n <= 5 && player.inv[n - 1]) selectSlot(player, n - 1); }
     return;
   }
   const p = player; if (!p) return;
@@ -3261,7 +3631,7 @@ const ECO_HINT = {
   carrera: 'pasá aros',
   tesoro: 'juntá monedas y pistas',
   lava: 'abrí cofres y usá objetos',
-  corona: 'quedate dentro de la corona',
+  corona: 'quedate en los círculos dorados',
   congelados: 'congelá rivales o salvá compañeros',
   papa: 'juntá monedas y usá objetos',
   bandera: 'recuperá tu bandera o anotá un punto',
@@ -3632,7 +4002,7 @@ function botUpdate(b, dt) {
   if (ai.dodge > 0) { ai.dodge -= dt; const t = wx; wx = -wz * ai.dodgeDir; wz = t * ai.dodgeDir; }
   const wl = Math.hypot(wx, wz);
   let sp = speedOf(b, sprint);
-  if (b.fly) { b.flyUp = ai.flyUp; sp = b.fly.kind === 'alas' ? 15 : b.fly.kind === 'cohete' ? 16 : 11; }
+  if (b.fly) { b.flyUp = ai.flyUp; sp = b.fly.kind === 'lunar' ? 2.5 : b.fly.kind === 'alas' ? 15 : b.fly.kind === 'cohete' ? 16 : 11; }
   if (wl > 0.01) { const k = Math.min(1, wl); b.vel.x = (wx / wl) * sp * k; b.vel.z = (wz / wl) * sp * k; } else { b.vel.x = 0; b.vel.z = 0; }
   if (b.wantJump && b.onGround && !b.disg) b.vel.y = jumpV(b);
   b.wantJump = false;
@@ -3813,7 +4183,7 @@ function updateHUD(dt) {
   else if (mode === 'lava') v = `lava|${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) : '-'}`;
   else if (mode === 'tesoro') v = `oro|${p.score}`;
   else if (mode === 'corona') v = `cor|${p.score}|${p.inZone ? 1 : 0}`;
-  else if (mode === 'congelados') v = `cg|${p.team}|${p.iced ? 1 : 0}|${p.score}`;
+  else if (mode === 'congelados') v = `cg|${p.team}|${p.iced ? Math.ceil(p.iceLeft) : 0}|${p.score}|${p.snowShield || 0}`;
   else if (mode === 'papa') v = `pp|${p.hot ? 1 : 0}`;
   else if (mode === 'bandera') v = `bd|${p.team}|${p.carry ? 1 : 0}`;
   else if (mode === 'estrellas') v = `st|${p.score}`;
@@ -3826,11 +4196,11 @@ function updateHUD(dt) {
     else if (mode === 'esc') el.innerHTML = `<div class="role ${p.role}">${p.role === 'seeker' ? 'BUSCADOR' : 'ESCONDIDO'}</div><div class="vsub">${p.role === 'seeker' ? 'Tocá a los escondidos con clic · los silbidos se ven en el mapa' : 'Que no te encuentren · <kbd>H</kbd> silbar (+15 monedas)'}</div>`;
     else if (mode === 'lava') el.innerHTML = `<div class="vlab">ALTURA SOBRE LA LAVA</div><div class="big">${p.alive ? Math.max(0, p.pos.y - lavaY).toFixed(0) + ' m' : '—'}</div>`;
     else if (mode === 'tesoro') el.innerHTML = `<div class="vlab">TUS MONEDAS</div><div class="big gold">${p.score}</div>`;
-    else if (mode === 'corona') el.innerHTML = `<div class="vlab">PUNTOS DE CORONA</div><div class="big gold">${p.score}</div><div class="vsub">${p.inZone ? '👑 ¡Estás adentro! Sumás 1 por segundo' : 'Andá al círculo dorado (mirá el mapa)'}</div>`;
+    else if (mode === 'corona') el.innerHTML = `<div class="vlab">PUNTOS DE CORONA</div><div class="big gold">${p.score}</div><div class="vsub">${p.inZone ? '👑 ¡Estás adentro! Sumás 1 por segundo' : 'Andá a un círculo dorado (hay 3)'}</div>`;
     else if (mode === 'papa') el.innerHTML = p.hot ? '<div class="role seeker">🔥 ¡TENÉS LA PAPA!</div><div class="vsub">Tocá a alguien con clic para pasársela</div>' : '<div class="role hider">SIN PAPA</div><div class="vsub">Alejate de los que tienen la papa</div>';
     else if (mode === 'bandera') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">${TEAM_SYMBOL[p.team]} EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.carry ? '🚩 ¡Llevás la bandera! Volvé a tu base' : 'Traé la bandera rival a tu base · clic: tocar'}</div>`;
     else if (mode === 'estrellas') el.innerHTML = `<div class="vlab">TUS ESTRELLAS</div><div class="big gold">★ ${p.score || 0}</div>`;
-    else if (mode === 'congelados') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">${TEAM_SYMBOL[p.team]} EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.iced ? '🧊 Estás congelado: esperá que te salven' : `Clic: congelar rivales · salvar compañeros · congelaste ${p.score}`}</div>`;
+    else if (mode === 'congelados') el.innerHTML = `<div class="role" style="background:${TEAM_CSS[p.team]}">${TEAM_SYMBOL[p.team]} EQUIPO ${TEAM_N[p.team].toUpperCase()}</div><div class="vsub">${p.iced ? `🧊 Congelado · ${Math.ceil(p.iceLeft)} s` : `Clic 2 s: nieve · der. o E: calor · congelaste ${p.score}`}${p.snowShield > 0 ? ` · 🛡 ${p.snowShield}` : ''}</div>`;
     else el.innerHTML = `<div class="vlab">AROS</div><div class="big">${p.finishT ? '¡Llegaste!' : `${p.ring} / ${race.rings.length}`}</div>`;
   }
   /* aviso de interacción */
@@ -3879,7 +4249,7 @@ function updateHUD(dt) {
     else if (mode === 'br') { a = `Vivos ${aliveCount()}`; b2 = `Robos ${stats.tags}`; line = storm.mode === 'wait' ? `La tormenta se cierra en ${fmtTime(storm.t)}` : storm.mode === 'shrink' ? `La tormenta avanza · ${fmtTime(storm.t)}` : 'Último círculo'; }
     else if (mode === 'esc') { const hid = everyone.filter((c) => c.alive && real(c) && c.role === 'hider').length; a = `Escondidos ${hid}`; b2 = `Buscan ${everyone.filter((c) => real(c) && c.role === 'seeker').length}`; line = hs.phase === 'hide' ? `Los buscadores salen en ${fmtTime(hs.t)}` : `Tiempo para encontrar · ${fmtTime(hs.t)}`; }
     else if (mode === 'carrera') { a = race.phase === 'count' ? 'Largada' : `Puesto ${placeOf(p)}º`; b2 = `${race.finished} llegaron`; line = race.phase === 'count' ? `Largamos en ${Math.ceil(race.t)}` : `Tiempo ${fmtTime(time - race.t0)} · límite ${fmtTime(race.limit - (time - race.t0))}`; }
-    else if (mode === 'corona') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} pts`; line = `Quedan ${fmtTime(corona.t)} · la corona se mueve en ${Math.max(0, Math.ceil(corona.move))} s`; }
+    else if (mode === 'corona') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} pts`; line = `Quedan ${fmtTime(corona.t)} · los círculos se mudan en ${Math.max(0, Math.ceil(corona.move))} s`; }
     else if (mode === 'papa') { a = `Vivos ${aliveCount()}`; b2 = `Ronda ${papa.round}`; line = `La papa se quema en ${Math.max(0, Math.ceil(papa.t))} s`; }
     else if (mode === 'bandera') {
       a = `Rojo ${flag.score[0]}`;
@@ -3890,7 +4260,7 @@ function updateHUD(dt) {
       line = `Quedan ${fmtTime(flag.t)} · primero a 3 · ${ownStatus} · ${rivalStatus}`;
     }
     else if (mode === 'estrellas') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score || 0} ★`; line = `Quedan ${fmtTime(stars.t)} · Estrella Gigante en ${Math.max(0, Math.ceil(stars.bigT))} s`; }
-    else if (mode === 'congelados') { a = `Rojo ${cong.left[0]}`; b2 = `Azul ${cong.left[1]}`; line = `Quedan ${fmtTime(cong.t)} · libres: rojos ${cong.left[0]} / azules ${cong.left[1]}`; }
+    else if (mode === 'congelados') { a = `Rojo ${cong.left[0]}`; b2 = `Azul ${cong.left[1]}`; line = `Quedan ${fmtTime(cong.t)} · puntos: rojos ${cong.pts[0]} / azules ${cong.pts[1]} · congelados: ${50 - cong.left[0]} / ${50 - cong.left[1]}`; }
     else if (mode === 'tesoro') { a = `Puesto ${placeOf(p)}º`; b2 = `${p.score} monedas`; line = `Quedan ${fmtTime(tesoro.t)}${tesoro.gran && tesoro.gran.alive ? ' · ¡Gran Tesoro en el mapa!' : ` · Gran Tesoro en ${fmtTime(tesoro.next)}`}`; }
     else { a = `Vivos ${aliveCount()}`; b2 = `Lava ${Math.max(0, lavaY).toFixed(0)} m`; line = lava.phase === 'count' ? `La lava empieza a subir en ${fmtTime(lava.t)}` : lava.phase === 'rise' ? `La lava no para de subir · quedan ${aliveCount()}` : `La lava sube · ${fmtTime(lava.t)} para el final`; }
     $('alive').textContent = a; $('kills').textContent = b2; $('stormTxt').textContent = line;
@@ -3972,7 +4342,8 @@ function drawMap() {
   if (player && player.compT > 0 && player.compTgt) { const T = player.compTgt; x.beginPath(); x.moveTo(w2m(player.pos.x), w2m(player.pos.z)); x.lineTo(w2m(T.x), w2m(T.z)); x.strokeStyle = '#ffd23f'; x.lineWidth = 2.5; x.setLineDash([5, 4]); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(w2m(T.x), w2m(T.z), 5, 0, Math.PI * 2); x.fillStyle = '#ffd23f'; x.fill(); }
   if (mode === 'tesoro' && tesoro && tesoro.hints && !tesoro.dug && player) { const h = tesoro.hints[Math.min(3, player.clue || 0)]; x.setLineDash([6, 5]); x.beginPath(); x.arc(w2m(h.x), w2m(h.z), Math.max(6, h.r * MW / WORLD), 0, Math.PI * 2); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.stroke(); x.setLineDash([]); }
   if (mode === 'tesoro' && tesoro && tesoro.gran && tesoro.gran.alive) { const r = 9 + Math.sin(time * 6) * 2; dot(x, tesoro.gran.x, tesoro.gran.z, r, '#ffd23f', '#fff'); }
-  if (mode === 'corona' && corona && corona.zone) { const Z = corona.zone; x.save(); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.fillStyle = 'rgba(255,210,63,.25)'; x.beginPath(); x.arc(w2m(Z.x), w2m(Z.z), Math.max(7, corona.R * MW / WORLD), 0, 6.283); x.fill(); x.stroke(); x.restore(); }
+  for (const P of gprops) if (P.type === 'bookgiant' && !P.done) dot(x, P.x, P.z, 5, '#ff5cf0', '#000');
+  if (mode === 'corona' && corona && corona.zones) { x.save(); x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.fillStyle = 'rgba(255,210,63,.25)'; for (const Z of corona.zones) { x.beginPath(); x.arc(w2m(Z.x), w2m(Z.z), Math.max(7, corona.R * MW / WORLD), 0, 6.283); x.fill(); x.stroke(); } x.restore(); }
   if (mode === 'bandera' && flag) for (const F of flag.f) { dot(x, F.home.x, F.home.z, 6, TEAM_CSS[F.team], '#fff'); if (F.carrier || F.dropped) dot(x, F.pos.x, F.pos.z, 8 + Math.sin(time * 8) * 2, TEAM_CSS[F.team], '#ffd23f'); }
   if (mode === 'estrellas' && stars && stars.bigS && stars.bigS.alive) dot(x, stars.bigS.x, stars.bigS.z, 9 + Math.sin(time * 6) * 2, '#ffd23f', '#fff');
   if (mode === 'papa' && papa) for (const c of everyone) if (c.hot && c.alive && !c.isPlayer) dot(x, c.pos.x, c.pos.z, 4, '#ff7a20', '#ff7a20');
@@ -4499,7 +4870,7 @@ function updateLava(dt) {
 const ROOM_Y = 65;
 const ECO_HEIGHT = 1.65, ECO_RIDE_DELAY = 2.8;
 const ECO_PROGRESS_KEY = 'eco-salas-v2';
-const ECO_STEP_GEO = new THREE.CylinderGeometry(0.7, 0.58, 0.07, 28);
+const ECO_STEP_GEO = new THREE.CylinderGeometry(0.7, 0.58, 0.07, 28); ECO_STEP_GEO.userData.shared = true;
 const ECO_STEP_MAT = new THREE.MeshStandardMaterial({
   color: 0x8fe2d6, emissive: 0x258a7b, emissiveIntensity: 0.75,
   roughness: 0.42, transparent: true, opacity: 0.65,
@@ -4539,6 +4910,7 @@ function clearDoble() {
   doble = null;
   delete document.body.dataset.ecoTask;
   delete document.body.dataset.ecoPhase;
+  delete document.body.dataset.ecoItems;
   document.querySelector('.te').innerHTML = 'Abrir<br>tomar';
 }
 function resetDoble(replay) {
@@ -4549,6 +4921,11 @@ function resetDoble(replay) {
     echoReady: !d.mission.echoRelay, relayLeft: d.mission.runnerRelay ? 0 : Infinity,
     riding: false, carried: false, synced: 0, syncTime: 0, recordPair: 0, armed: false,
   });
+  /* niveles con objeto: se entrega de nuevo en cada intento (grabar o repetir) */
+  d.items = route.items || null;
+  p.inv = p.inv.map(() => null); p.sel = -1; p.turboT = 0; p.bootT = 0; p.useCd = 0;
+  if (d.items) { d.items.forEach((t, i) => { p.inv[i] = makeGadget(t); }); p.sel = 0; document.body.dataset.ecoItems = '1'; } else delete document.body.dataset.ecoItems;
+  renderSlots();
   document.body.dataset.ecoTask = d.course?.kind ?? 'gate';
   document.body.dataset.ecoPhase = d.phase;
   document.querySelector('.te').textContent = d.course ? 'Subir Eco' : 'Abrir';
@@ -4609,6 +4986,7 @@ function ecoMoveAxis(p, axis, other, limit, dimensions, dt) {
 function updateDoble(dt) {
   const d = doble, p = player, m = d.mission;
   if (d.phase === 'won') return;
+  if (d.items) { p.useCd = Math.max(0, p.useCd - dt); if (p.turboT > 0) p.turboT -= dt; if (p.bootT > 0) p.bootT -= dt; }
   if (d.course) { updateEcoCourse(dt); return; }
   updatePlayer(dt);
   const gateStop = m.gate[1] + 0.75;
@@ -4673,7 +5051,7 @@ function updateDoble(dt) {
   if (d.phase !== 'record') animChar(d.eco, dt);
 }
 
-const gateRecordHold = (mission) => mission.id === 'doble-turno' ? mission.hold : 1.15;
+const gateRecordHold = (mission) => mission.recordHold ?? (mission.id === 'doble-turno' ? mission.hold : 1.15);
 const gateReplayLimit = (d) => d.frames.at(-1).t + d.mission.hold - gateRecordHold(d.mission);
 
 function advanceEcoCourse() {
@@ -4851,6 +5229,10 @@ function doubleClock() {
 function doubleHint() {
   const d = doble;
   if (d.phase === 'won') return '¡Sala completa!';
+  if (d.items && !d.course) {
+    const left = player.inv.filter((it) => it && it.kind === 'g'), on = player.turboT > 0 || player.bootT > 0;
+    if (left.length && !on && player.inv[0] && player.inv[0].uses === GADGETS[player.inv[0].type].uses) return `Usá ${d.items.map((t) => ECO_ITEM_NAME[t] || GADGETS[t].n).join(' y ')}: ${TOUCH ? 'tocá Usar' : 'hacé clic'}`;
+  }
   if (d.course) return courseHint(d);
   if (d.phase === 'record') {
     if (!d.echoReady) return 'Pisá el sensor ámbar antes de ir a la placa';
@@ -4861,7 +5243,7 @@ function doubleHint() {
   return d.pressed ? 'El portón se está abriendo' : 'Avanzá hacia el portón del centro';
 }
 
-function clearChars() { for (const c of everyone) if (c.h.root.parent) c.h.root.parent.remove(c.h.root); everyone = []; bots = []; clones = []; decoys = []; }
+function clearChars() { for (const c of new Set([...everyone, ...clones, ...decoys])) { if (c.h.root.parent) c.h.root.parent.remove(c.h.root); if (c.shieldMesh) c.shieldMesh.material.dispose(); GX.disposeHumanoid(c.h); } everyone = []; bots = []; clones = []; decoys = []; }
 function startMatch(m = mode) {
   const reuseBackdrop = Boolean(doble) && m === 'doble';
   clearDoble();
@@ -4872,7 +5254,10 @@ function startMatch(m = mode) {
   removeLobbyAvatar();
   clearChars();
   time = 0; feedItems = []; renderFeed();
-  stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [] };
+  stats = { tags: 0, outs: 0, coins: 0, chests: 0, ecos: 0, gadgets: 0, builds: 0, bonus: 0, whistles: 0, unlocked: [], picksGot: [] };
+  $('rewards').replaceChildren();
+  if (cong) for (const o of [...cong.balls.map((B) => B.mesh), ...cong.shields.map((S) => S.g)]) if (o.parent) o.parent.remove(o);
+  $('charge').hidden = true; document.querySelector('.te').innerHTML = 'Abrir<br>tomar';
   ecoE = 0; endTimer = -1; result = null; matchOver = false; landedAnnounced = false; aliveAnnounced = {}; spectating = null;
   clearLavaExtras(); clearGadgetProps();
   storm = null; blimp = null; race = null; hs = null; lava = null; tesoro = null; corona = null; cong = null; papa = null; flag = null; stars = null; lavaY = -99; timeScale = 1; slowT = 0; mythic = null; granPillar = null;
@@ -4922,11 +5307,11 @@ function showEnd() {
   else if (mode === 'esc') { const won = p.role === 'hider'; title = won ? '¡Nadie te encontró!' : r.seekersWin ? '¡Encontraron a todos!' : `Ganaron los ${r.left} escondidos`; sub = won ? 'Ganaste el escondite.' : p.score ? `Encontraste a ${p.score} jugador${p.score === 1 ? '' : 'es'}.` : 'Esta vez no encontraste a nadie.'; }
   else if (mode === 'carrera') { title = p.finishT ? `¡Llegaste ${p.place}º!` : `Puesto ${r.place}º`; sub = p.finishT ? `Tu tiempo: ${fmtTime(p.finishT)}.${race.newRecord ? ' ¡Nuevo récord! La próxima corrés contra este fantasma.' : ''}` : `Pasaste ${p.ring - 1} de ${race.rings.length - 1} aros.`; }
   else if (mode === 'tesoro') { title = r.place === 1 ? '¡El mayor tesoro es tuyo!' : `Puesto ${r.place}º`; sub = `Juntaste ${p.score} monedas.`; }
-  else if (mode === 'corona') { title = r.place === 1 ? '¡La corona es tuya!' : `Puesto ${r.place}º`; sub = `Estuviste ${p.score} segundos adentro del círculo.`; }
+  else if (mode === 'corona') { title = r.place === 1 ? '¡La corona es tuya!' : `Puesto ${r.place}º`; sub = `Estuviste ${p.score} segundos adentro de los círculos.`; }
   else if (mode === 'papa') { title = p.alive ? '¡Ganaste la Papa Caliente!' : `Te quemaste con la papa · puesto #${p.place}`; sub = p.alive ? 'Fuiste el último sin papa.' : `Aguantaste ${papa ? papa.round : 0} rondas.`; }
   else if (mode === 'bandera') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Resultado: ${r.score[0]} a ${r.score[1]}. Trajiste ${stats.outs} bandera${stats.outs === 1 ? '' : 's'} y frenaste a ${stats.tags}.`; }
   else if (mode === 'estrellas') { title = r.place === 1 ? '¡Juntaste más estrellas que nadie!' : `Puesto ${r.place}º`; sub = `Terminaste con ${p.score} estrellas.`; }
-  else if (mode === 'congelados') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Congelaste a ${stats.tags} y salvaste a ${stats.outs}. Quedaron libres ${r.left[0]} rojos y ${r.left[1]} azules.`; }
+  else if (mode === 'congelados') { title = r.win === -1 ? '¡Empate!' : r.win === p.team ? `¡Ganó tu equipo ${TEAM_N[p.team]}!` : `Ganó el equipo ${TEAM_N[r.win]}`; sub = `Congelaste a ${stats.tags} y salvaste a ${stats.outs}. Puntos: rojos ${r.pts ? r.pts[0] : 0}, azules ${r.pts ? r.pts[1] : 0} · quedaron libres ${r.left[0]} y ${r.left[1]}.`; }
   else { title = p.alive ? '¡Sobreviviste a la lava!' : `Te alcanzó la lava · puesto #${p.place}`; sub = p.alive ? (r.survivors > 1 ? `Junto con ${r.survivors - 1} más.` : 'Fuiste el último en pie.') : 'La próxima, buscá altura antes.'; }
   const R = doble ? { total: 0 } : reward();
   if (!doble) {
@@ -4947,8 +5332,9 @@ function showEnd() {
     : mode === 'congelados' ? [['Equipo', TEAM_N[p.team]], ['Congelaste', stats.tags], ['Salvaste', stats.outs], ['Tiempo', fmtTime(time)]]
     : [['Altura', p.alive ? Math.round(p.pos.y - lavaY) + ' m' : '—'], ['Puesto', p.alive ? 1 : p.place], ['Objetos', stats.gadgets], ['Tiempo', fmtTime(time)]];
   $('endStats').innerHTML = tiles.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
-  const un = stats.unlocked.map((id) => SHOP.byId(id).name);
-  if (!doble) $('endEco').innerHTML = `<b class="gold">+${R.total} monedas</b> <span class="mini">${esc(R.why)}: ${R.base}${R.coins ? ` · juntadas: ${R.coins}` : ''}${R.bonus ? ` · cofres especiales: ${R.bonus}` : ''}</span>${un.length ? `<br><b class="rq">Desbloqueaste: ${esc(un.join(', '))}</b>` : ''}<br><span class="mini">Ahora tenés <b>${SHOP.coins()}</b> monedas para la tienda.</span>`;
+  /* cada premio con el color de su rareza: rojo para lo secreto, multicolor solo para lo ??? */
+  const un = [...stats.unlocked.map((id) => { const a = SHOP.byId(id); return `skin ${rarSpan(a.rar, esc(a.name))}`; }), ...(stats.picksGot || []).map(([n, r]) => `pico ${rarSpan(r, esc(n))}`)];
+  if (!doble) $('endEco').innerHTML = `<b class="gold">+${R.total} monedas</b> <span class="mini">${esc(R.why)}: ${R.base}${R.coins ? ` · juntadas: ${R.coins}` : ''}${R.bonus ? ` · cofres especiales: ${R.bonus}` : ''}</span>${un.length ? `<br><b>Desbloqueaste: ${un.join(', ')}</b>` : ''}<br><span class="mini">Ahora tenés <b>${SHOP.coins()}</b> monedas para la tienda.</span>`;
   else $('endEco').textContent = `${ecoCompleted.size} / ${ECO_MISSIONS.length} misiones Eco completadas`;
   if (R.missions && R.missions.length) $('endEco').innerHTML += R.missions.map((M) => `<br><b class="gold">✅ Misión cumplida: ${esc(M.t)} · +${M.r}</b>`).join('');
   $('ecoNext').hidden = !doble || ecoMissionIndex >= ECO_MISSIONS.length - 1;
@@ -4962,7 +5348,7 @@ function checkEnd(dt) {
 /* ---------- lobby, tienda y vestuario ---------- */
 let lobbyAv = null, lobbyId = '', previewId = '', lobbyEmote = null, lobbyFriends = [];
 const FRIEND_DANCES = ['baile', 'pasito', 'robot', 'festejo', 'ola'];
-function removeLobbyAvatar() { if (lobbyAv && lobbyAv.root.parent) lobbyAv.root.parent.remove(lobbyAv.root); lobbyAv = null; lobbyId = ''; }
+function removeLobbyAvatar() { if (lobbyAv && lobbyAv.root.parent) lobbyAv.root.parent.remove(lobbyAv.root); if (lobbyAv) GX.disposeHumanoid(lobbyAv); lobbyAv = null; lobbyId = ''; }
 function showLobbyAvatar(id) {
   if (!lobby || !GX.humansReady()) return;
   if (lobbyAv && lobbyId === id && lobbyAv.root.parent === world) return;
@@ -5007,8 +5393,8 @@ const MODE_INFO = {
   esc: ['Escondite', '100 jugadores · la ciudad', 'Uno busca y 99 se esconden en una ciudad llena de casas, garages, locales, depósitos y parques. Cada uno que encuentran se suma a buscar. Si aguantás escondido hasta el final, ganás. Silbá con H para ganar monedas extra… si te animás.'],
   carrera: ['Carrera de Ecos', 'Dos pistas: isla o ciudad', 'Una carrera de 100 jugadores, por los caminos de la isla o por las calles de la ciudad. Pasá por todos los aros, pisá las pistas de turbo y agarrá cajas doradas. Tu mejor tiempo queda guardado como un fantasma que corre con vos.'],
   tesoro: ['Caza del Tesoro', '5 minutos · monedas', 'Hay más de mil monedas escondidas por la isla: en los caminos, en las casas y en los cofres. Seguí el mapa: tres pistas llevan a una X donde se cava un cofre legendario. Cada tanto aparece el Gran Tesoro. Gana el que junta más.'],
-  corona: ['La Corona', 'Nuevo · quedate en el círculo', 'Un círculo dorado aparece en algún lugar de la isla y cada minuto se muda a un lugar cercano. Mientras estés adentro sumás un punto por segundo. Con clic empujás a los demás para sacarlos (sin lastimar a nadie). Gana el que más puntos tenga a los 4 minutos.'],
-  congelados: ['Mancha Congelada', 'Nuevo · rojos contra azules', 'Dos equipos de 50 en la ciudad. Tocá a un rival para congelarlo y tocá a un compañero congelado para salvarlo. El rayo de hielo también congela. Gana el equipo que congela a todos los rivales, o el que tenga más gente libre a los 4 minutos.'],
+  corona: ['La Corona', 'Quedate en los círculos', 'Hay tres círculos dorados en la isla y cada minuto se mudan a lugares cercanos. Mientras estés adentro de cualquiera sumás un punto por segundo. Con clic empujás a los demás para sacarlos (sin lastimar a nadie). Gana el que más puntos tenga a los 4 minutos.'],
+  congelados: ['Mancha Congelada', 'Rojos contra azules', 'Dos equipos de 50 en la ciudad. Mantené el clic 2 segundos para armar una bola de nieve y soltá para tirarla: si le pega a un rival, queda congelado 10 segundos. Para salvar a un compañero congelado, mantené clic derecho (o E) 2 segundos y tirale calor. Los escudos de nieve que hay en las calles aguantan 3 tiros. Cada congelada suma un punto: gana el equipo con más puntos a los 4 minutos, o el que congele a todo el otro equipo a la vez.'],
   papa: ['Papa Caliente', 'Nuevo · pasala antes de que se queme', 'En la ciudad hay papas calientes. Si tenés una, tocá a alguien con clic para pasársela. Cuando se termina la cuenta, el que todavía la tiene se quema y queda afuera (sin lastimarse). Cada ronda es más corta. Gana el último que queda.'],
   bandera: ['Atrapá la Bandera', 'Nuevo · rojos contra azules', 'Dos equipos de 50 en la ciudad, cada uno con su bandera. Agarrá la bandera rival y llevala hasta la zona de tu color, alrededor de tu base. Si alguien te toca mientras la llevás, la soltás. Tocá al que lleva tu bandera para recuperarla. Gana el primer equipo que hace 3 puntos.'],
   estrellas: ['Lluvia de Estrellas', 'Nuevo · juntá las que caen', 'Del cielo caen estrellas por toda la isla, y cada 30 segundos una Estrella Gigante que vale 10. Juntá todas las que puedas. Con clic empujás a los demás y se les caen algunas estrellas. Gana el que más tiene a los 4 minutos.'],
@@ -5040,7 +5426,7 @@ function renderEcoMissionPicker() {
   const picker = $('ecoMission');
   picker.replaceChildren(...ECO_MISSIONS.map((mission, index) => {
     const completed = ecoCompleted.has(mission.id);
-    return new Option(`${index + 1}. ${mission.name}${completed ? ' ✓' : ''}`, String(index));
+    return new Option(`${index + 1}. ${mission.name}${mission.items ? ' · con objeto' : ''}${completed ? ' ✓' : ''}`, String(index));
   }));
   picker.value = String(ecoMissionIndex);
   $('ecoProgress').textContent = `${ecoCompleted.size} / ${ECO_MISSIONS.length} completadas`;
@@ -5234,7 +5620,7 @@ function update(dt) {
   }
   updateMythic(dt);
   for (const f of fields()) f.update(dt, time);
-  updateGadgetsWorld(dt); updateSecretGadgets(dt); updateHurdles(dt); updateMoreGadgets(dt);
+  updateGadgetsWorld(dt); updateSecretGadgets(dt); updateHurdles(dt); updateMoreGadgets(dt); updateBookGiants(dt); updateMoonRays(dt);
   GX.M.chests.forEach((m, i) => { m.emissiveIntensity = (0.1 + Math.min(i, 4) * 0.05) * (1 + 0.7 * Math.sin(time * (4 + i))); });
   GX.M.holo.opacity = 0.42 + 0.12 * Math.sin(time * 8);
   GX.M.cloak.opacity = 0.12 + 0.05 * Math.sin(time * 5);
@@ -5307,8 +5693,9 @@ canvas.addEventListener('mousedown', (e) => {
   if (state !== 'playing' || paused) return;
   if (!locked && !fallbackLook) requestLock();
   if (e.button === 0) { mouseDown = true; mouseEdge = true; }
+  if (e.button === 2) mouseRight = true;
 });
-addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) mouseDown = false; if (e.button === 2) mouseRight = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => {
   if (state !== 'playing' || paused) return;
@@ -5375,7 +5762,7 @@ if (TOUCH) {
     if (i === 0) selectSlot(player, -1); else if (i <= 5) { if (player.inv[i - 1]) selectSlot(player, i - 1); } else onKey('KeyG');
   });
 }
-function pause() { paused = true; for (const k in keys) keys[k] = false; mouseDown = false; if (TOUCH) touchReset(); $('pause').hidden = false; }
+function pause() { paused = true; for (const k in keys) keys[k] = false; mouseDown = false; mouseRight = false; if (TOUCH) touchReset(); $('pause').hidden = false; }
 function resume() { paused = false; $('pause').hidden = true; last = performance.now(); if (!TOUCH) requestLock(); canvas.focus(); }
 function play() { if (!ready) return; initAudio(); if (TOUCH) goFullscreen(); startMatch(mode); if (!TOUCH) requestLock(); canvas.focus(); }
 $('play').addEventListener('click', play);
@@ -5676,3 +6063,8 @@ if (CLOUD.enabled() && CLOUD.hostOk() && lsGet(FLAG_KEY)) {
 }
 /* gancho para pruebas */
 Object.defineProperties(window.__eco, { acct: { get: () => acct }, cloudOn: { get: () => cloudOn }, cloudIdle: { value: () => cloudChain }, openAcct: { value: openAcct } });
+Object.defineProperties(window.__eco, { clearSpot: { value: () => { for (let i = 0; i < 300; i++) { const q = randomLand(0, 0, 260); if (terrainH(q.x, q.z) <= 1.2) continue; placeOnGround(player, q.x, q.z); player.yaw = rand(0, 6.28); const o = V3(player.pos.x, player.pos.y + 1.4, player.pos.z), d = V3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), h = castRay(o, d, 45, player, false); if (!h || !h.point) { yaw = player.yaw; return i; } } return -1; } } });
+Object.defineProperties(window.__eco, { press: { value: (btn, on) => { if (btn === 2) mouseRight = on; else { mouseDown = on; if (on) mouseEdge = true; } } }, rewardToast: { value: rewardToast } });
+Object.defineProperties(window.__eco, { corona: { get: () => corona }, gprops: { get: () => gprops }, cong: { get: () => cong }, landAll: { value: () => { for (const c of everyone) if (c.state !== 'ground') { let q = randomLand(c.pos.x, c.pos.z, 40); for (let i = 0; i < 30 && terrainH(q.x, q.z) <= 1.2; i++) q = randomLand(0, 0, 260); placeOnGround(c, q.x, q.z); } } } });
+/* solo para las pruebas automáticas: con ?pruebas en la dirección se puede leer el estado interno */
+if (new URLSearchParams(location.search).has('pruebas')) window.__ecoEval = (s) => eval(s); // eslint-disable-line no-eval

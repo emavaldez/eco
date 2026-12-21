@@ -367,6 +367,9 @@ body[data-mode=esc] .th{display:grid}
 body[data-mode=lava] .tq,body[data-mode=lava] .tc{display:grid}
 body[data-mode=doble] :is(#slots,#map,#cross,.tmap,.tuse,.temo){display:none!important}
 body[data-mode=doble] .te{display:none}
+body[data-mode=doble][data-eco-items] #slots{display:flex!important;left:auto;right:18px;transform:none}
+body[data-mode=doble] #slots .slot.ecos{display:none}
+body[data-mode=doble][data-eco-items] .tuse{display:grid!important}
 body[data-mode=doble] #mapbox{width:210px}
 body.touch[data-mode=doble] #mapbox{left:calc(18px + env(safe-area-inset-left));right:auto}
 body[data-mode=doble] .tg{right:98px;bottom:5px;width:70px;height:70px;background:rgba(10,18,34,.72)}
@@ -428,6 +431,23 @@ button.alink:active{transform:none}
 .adel{margin-top:12px;padding:12px;border-radius:13px;border:1px solid rgba(255,110,110,.35);background:rgba(255,110,110,.06)}
 .adel .note{margin-top:0}
 @media (max-width:560px){.astats{grid-template-columns:repeat(2,1fr)}.ahead h2{font-size:26px}}
+/* aviso de skin o pico nuevo */
+#rewards{position:absolute;left:50%;top:30%;transform:translateX(-50%);display:grid;gap:10px;pointer-events:none;z-index:6}
+.reward{pointer-events:auto;min-width:300px;max-width:min(440px,86vw);padding:14px 22px 16px;border-radius:18px;text-align:center;background:rgba(10,16,32,.88);border:3px solid var(--rc);box-shadow:0 0 0 4px rgba(0,0,0,.25),0 0 34px var(--rc);animation:rwIn .5s cubic-bezier(.2,1.4,.4,1) both}
+.reward.rw7{border-color:transparent;background:linear-gradient(rgba(10,16,32,.92),rgba(10,16,32,.92)) padding-box,linear-gradient(120deg,#ff3b3b,#ffe23a,#3dff6e,#34c6ff,#7a5cff,#ff4fd8) border-box}
+.reward.rw6{box-shadow:0 0 0 4px rgba(0,0,0,.25),0 0 34px rgba(255,43,78,.9)}
+.reward .rk{display:block;font:400 30px/1.05 'Lilita One',system-ui,sans-serif;color:#fff;letter-spacing:.5px}
+.reward .rn{display:block;margin-top:6px;font:400 26px/1.1 'Lilita One',system-ui,sans-serif}
+.reward .rr{display:block;margin-top:6px;font-size:14px;color:#cbd6ee}
+.reward.out{opacity:0;transform:scale(.9);transition:opacity .5s,transform .5s}
+@keyframes rwIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+/* carga de bola de nieve o calor (Mancha Congelada) */
+#charge{position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px 0 0 -37px;pointer-events:none}
+#charge::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--cc,#bfefff) calc(var(--k,0)*360deg),rgba(255,255,255,.14) 0);
+  -webkit-mask:radial-gradient(circle,transparent 29px,#000 30px);mask:radial-gradient(circle,transparent 29px,#000 30px)}
+#charge[hidden]{display:none}
+#charge[data-kind="calor"]{--cc:#ffc94a}
+#charge span{position:absolute;top:80px;left:50%;transform:translateX(-50%);white-space:nowrap;font:400 16px 'Lilita One',system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -440,6 +460,8 @@ button.alink:active{transform:none}
   <div id="cross"><i></i><i></i><i></i><i></i><i></i></div>
   <div id="dmg"></div>
   <div id="banner"></div>
+  <div id="rewards" aria-live="polite"></div>
+  <div id="charge" hidden><span>Nieve</span></div>
   <div id="flash"></div>
   <div id="prog"><span id="progTxt"></span><div class="bar"><i id="progBar"></i></div></div>
   <div id="prompt"></div>
