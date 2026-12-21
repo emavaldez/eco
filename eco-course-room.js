@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const post = new THREE.CylinderGeometry(1, 1, 1, 12);
-const stone = new THREE.IcosahedronGeometry(1, 1);
+const fruit = new THREE.SphereGeometry(1, 10, 6);
 const shelf = new THREE.CylinderGeometry(0.91, 1.02, 1, 12, 2);
 const points = shelf.attributes.position;
 for (let i = 0; i < points.count; i++) {
@@ -14,6 +14,25 @@ for (let i = 0; i < points.count; i++) {
 }
 shelf.computeVertexNormals();
 const sphere = new THREE.SphereGeometry(1, 16, 9);
+const leaf = (() => {
+  const geo = new THREE.BufferGeometry();
+  const pos = [], index = [];
+  for (let i = 0; i <= 5; i++) {
+    const t = i / 5, width = Math.pow(Math.sin(t * Math.PI), 0.82) * (0.46 + 0.44 * t);
+    for (const side of [-1, 0, 1]) {
+      pos.push(width * side, Math.sin(t * 2.6) * 0.23 - Math.abs(side) * width * 0.30, t);
+    }
+    if (i === 0) continue;
+    for (let j = 0; j < 2; j++) {
+      const k = (i - 1) * 3 + j;
+      index.push(k, k + 3, k + 1, k + 1, k + 3, k + 4);
+    }
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+})();
 const vec = (a) => new THREE.Vector3(...a);
 const up = new THREE.Vector3(0, 1, 0);
 const iron = 0x253f42, cream = 0xe9e2c8, rust = 0xb2562f, ochre = 0xf6aa29;
@@ -333,26 +352,44 @@ export function buildCourse(stage, { Batch, mtx, M, T }) {
       }
     }
     if (garden) {
+      const foliage = keep(new THREE.MeshStandardMaterial({
+        vertexColors: true, side: THREE.DoubleSide, roughness: 0.76, envMapIntensity: 0.48,
+      }));
+      const greens = [0x456734, 0x567a38, 0x708346, 0x3c5e3e, 0x7c8a49];
+      function rosette(x, y, z, size, seed) {
+        for (let j = 0; j < 11; j++) {
+          const angle = j * 2.4 + rand(seed) * 2.6;
+          const height = 0.20 + rand(seed + j * 8) * 0.61;
+          const length = size * (0.61 + rand(seed + j * 3) * 0.48);
+          const transform = mtx(x, y + j * 0.017, z, 0, angle);
+          transform.multiply(mtx(0, 0, 0, -height, 0, 0.17 * Math.sin(j), size * 0.67, size, length));
+          add(foliage, leaf, transform, greens[(j + seed) % greens.length]);
+        }
+      }
       for (const s of [-1, 1]) {
         add(M.glassT, cube, mtx(s * 5.86, 10, -1, 0, 0, -s * 0.33, 12.34, 0.065, 30), cream);
-        for (let z = -15; z < 13; z += 2.5)
+        for (let z = -15; z < 13; z += 2.5) {
           box(M.paintFlat, s * 11.71, 4, z, 0.055, 8, 0.065, iron);
-        box(M.hbrick, s * 13, 0, -1, 3.55, 1.5, 30, 0xe4c1a7);
+          box(M.glassT, s * 11.75, 4.72, z + 1.25, 0.04, 6.30, 2.445, cream);
+        }
+        box(M.hbrick, s * 11.35, 0.37, -1, 0.24, 0.75, 30, 0xc9b19b);
+        box(M.hbrick, s * 14.66, 0.37, -1, 0.24, 0.75, 30, 0xc9b19b);
+        box(M.rock, s * 13, 0.62, -1, 3.18, 0.14, 29.8, 0x5d4835);
+        beam([s * 12.02, 0.75, -15], [s * 12.02, 0.75, 13.5], 0.032, 0x303a32);
         for (let i = 0; i < 14; i++) {
           const x = s * (12.9 + 0.5 * rand(i)), z = 12.5 - 2.02 * i;
           const h = 1.8 + 4.8 * rand(i + s * 5);
-          add(M.leaves, stone, mtx(x - s * 0.32, 1.22, z, 0.1, i, 0.21, 1.47, 0.83, 1.36), 0xd5dc95);
+          rosette(x - s * 0.52, 0.71, z, 1.04, i + 14);
           for (let j = 0; j < 6; j++) {
             const a = j * 2.4;
-            add(M.paintFlat, stone, mtx(s * 11.93 + Math.sin(a) * 0.51, 1.78 + rand(i+j)*0.61, z + Math.cos(a) * 0.65, a, a, 0.15, 0.12, 0.13, 0.20),
-              i % 2 ? 0xcb5640 : 0xe8a62f);
+            const xFruit = s * 12.39 + Math.sin(a) * 0.40, zFruit = z + Math.cos(a) * 0.53;
+            const fruitY = 1.11 + rand(i + j) * 0.35;
+            add(M.paintFlat, fruit, mtx(xFruit, fruitY, zFruit, a, a, 0.15, 0.078, 0.098, 0.083),
+              i % 2 ? 0x9b3e2d : 0xbd862b);
           }
-          beam([x, 0, z], [x, h, z], 0.13, 0x964e2f, M.bark);
-          for (let j = 0; j < 11; j++) {
-            const a = j * 2.4;
-            add(M.leaves, stone, mtx(x + Math.sin(a) * 0.85, h - j * 0.17, z + Math.cos(a) * 0.85, 0.62 - 0.11 * j, a, 0.08, 0.61, 0.115, 1.31),
-              [0xbdd78d, 0xe7ec91, 0xaac29e, 0xfff8b2][(i + j) % 4]);
-          }
+          beam([x, 0.69, z], [x, h, z], 0.076, 0x694a35, M.bark);
+          for (let j = 0; j < 4; j++)
+            rosette(x, h - j * 0.32, z, 0.72 + j * 0.095, i + j);
         }
       }
       // La cabecera acristalada deja ver el paisaje detrás de la meta.
@@ -360,7 +397,10 @@ export function buildCourse(stage, { Batch, mtx, M, T }) {
         box(M.hbrick, x, 0.38, -15, 2.94, 0.77, 0.8, cream);
         for (let i = 0; i < 8; i++) {
           const a = i * 2.4;
-          add(M.leaves, stone, mtx(x + Math.sin(a) * 0.9, 1.10 + rand(i + x) * 1.23, -15, 0, a, Math.cos(a), 0.38, 1.18, 0.23), i % 2 ? 0xa4ba84 : 0xf1f8a1);
+          const plantX = x + Math.sin(a) * 0.9;
+          const height = 1.13 + rand(i + x) * 0.76;
+          beam([plantX, 0.76, -15], [plantX, height, -15], 0.024, 0x4b5e37, M.bark);
+          rosette(plantX, height, -15, 0.48 + rand(i - x) * 0.10, i);
         }
       }
     } else {
