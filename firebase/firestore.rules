@@ -38,7 +38,7 @@ service cloud.firestore {
     }
     function okMatch(m) {
       return m.keys().hasOnly(['t', 'mode', 'place', 'win', 'coins', 'mission', 'dur', 'stats'])
-        && m.mode in ['doble', 'br', 'esc', 'carrera', 'tesoro', 'lava', 'corona', 'congelados', 'papa', 'bandera', 'estrellas']
+        && m.mode in ['doble', 'br', 'esc', 'carrera', 'tesoro', 'lava', 'corona', 'congelados', 'papa', 'bandera', 'estrellas', 'luzroja', 'pintura', 'futbol', 'gigantes', 'cazacofres']
         && m.coins is int && m.coins >= 0 && m.coins <= 1500
         && m.mission is int && m.mission >= 0 && m.mission <= 1200
         && m.win is bool && (m.place == null || (m.place is int && m.place >= 1 && m.place <= 200))

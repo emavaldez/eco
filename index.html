@@ -95,6 +95,10 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 #banner.rsb{font-size:40px;color:#ff2b4e;text-shadow:0 0 18px rgba(255,43,78,.9),0 3px 6px rgba(0,0,0,.7)}
 #banner.rsb small{color:#ffd0d8}
 #flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#pasos{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#pasos .paso{position:absolute;left:0;top:0;width:44px;height:44px;color:#fff6dc;display:none;filter:drop-shadow(0 0 7px rgba(255,200,110,.95)) drop-shadow(0 2px 2px rgba(0,0,0,.7))}
+#pasos .paso svg{width:100%;height:100%}
+#pasos .paso b{position:absolute;top:44px;left:50%;transform:translateX(-50%);font:900 11px Nunito,sans-serif;white-space:nowrap;text-shadow:0 1px 2px #000}
 #flash.mq{animation:fmq 1.6s ease-out}
 #flash.sec{animation:fsec 1s ease-out}
 @keyframes fmq{0%{opacity:1;background:#fff}20%{opacity:.85;background:radial-gradient(circle,rgba(255,255,255,.9),rgba(255,92,240,.55) 40%,rgba(52,198,255,.4) 70%,rgba(255,226,58,.3))}100%{opacity:0;background:radial-gradient(circle,rgba(255,255,255,0),rgba(122,92,255,.3))}}
@@ -194,8 +198,21 @@ button:disabled{filter:grayscale(1) brightness(.8);cursor:wait;box-shadow:0 5px 
 #menu #loading{min-width:164px;margin:0}
 #menu #loadTxt{color:#e2eded}
 .lobby-rail{display:grid;gap:20px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rail-title{font-size:23px;letter-spacing:-.015em;margin:1px 0 10px}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;max-height:min(46vh,430px);overflow-y:auto;padding:2px 6px 2px 2px;scrollbar-width:thin;scrollbar-color:#4d6672 transparent;align-content:start}
+.mode-find{position:relative;margin:0 0 9px}
+.mode-find input{width:100%;box-sizing:border-box;padding:9px 12px 9px 34px;border:1px solid #3a5563;border-radius:8px;background:#13222c;color:#eef6f7;font:800 13px 'Nunito',system-ui,sans-serif;outline:none}
+.mode-find input:focus{border-color:#8fe3d6;box-shadow:0 0 0 2px rgba(143,227,214,.2)}
+.mode-find input::placeholder{color:#8aa3ac}
+.mode-find::before{content:'';position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-7px;border:2px solid #8aa3ac;border-radius:50%}
+.mode-find::after{content:'';position:absolute;left:23px;top:50%;width:6px;height:2px;margin-top:4px;background:#8aa3ac;transform:rotate(45deg)}
+.mode-count{font:800 12px 'Nunito',system-ui,sans-serif;color:#9fb7bf;margin-left:6px;letter-spacing:0}
+#menu button.mode[hidden],.modes-empty[hidden]{display:none}
+.lang-pick{position:relative;display:flex;align-items:center}
+.lang-pick::before{content:'';position:absolute;left:10px;width:14px;height:14px;border:2px solid #cfe3e6;border-radius:50%;pointer-events:none;background:linear-gradient(90deg,transparent 45%,#cfe3e6 45%,#cfe3e6 55%,transparent 55%),linear-gradient(0deg,transparent 45%,#cfe3e6 45%,#cfe3e6 55%,transparent 55%)}
+.lang-pick select{appearance:none;max-width:150px;padding:8px 10px 8px 32px;border:1px solid #3a5563;border-radius:8px;background:#13222c;color:#eef6f7;font:800 12.5px 'Nunito',system-ui,sans-serif;cursor:pointer}
+.modes-empty{grid-column:1/-1;margin:8px 2px;color:#a8bec5;font-size:12.5px}
 #menu button.mode{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:9px 10px;border:1px solid #314653;border-radius:6px;background:#192a36;color:#e7eff2;box-shadow:none;font:900 12.5px/1.18 'Nunito',system-ui,sans-serif;text-align:left}
 #menu button.mode::after{content:'';display:block;flex:none;width:.34em;height:.34em;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);opacity:.65}
 #menu button.mode:hover{background:#273d4b;border-color:#759398}
@@ -463,6 +480,7 @@ button.alink:active{transform:none}
   <div id="rewards" aria-live="polite"></div>
   <div id="charge" hidden><span>Nieve</span></div>
   <div id="flash"></div>
+  <div id="pasos" aria-hidden="true"></div>
   <div id="prog"><span id="progTxt"></span><div class="bar"><i id="progBar"></i></div></div>
   <div id="prompt"></div>
   <div id="feed"></div>
@@ -497,8 +515,9 @@ button.alink:active{transform:none}
     <header class="lobby-header">
       <h1><img src="logo.webp" alt="ECO" width="512" height="288"></h1>
       <nav aria-label="Cuenta y personalización">
-        <button class="lobby-nav" id="openShop">Tienda</button>
-        <button class="lobby-nav" id="openLocker">Vestuario <small id="owned"></small></button>
+        <button class="lobby-nav" id="openShop" data-i18n="shop">Tienda</button>
+        <button class="lobby-nav" id="openLocker"><span data-i18n="locker">Vestuario</span> <small id="owned"></small></button>
+        <label class="lang-pick" title="Idioma / Language"><span class="sr-only" data-i18n="language">Idioma</span><select id="lang2"></select></label>
         <button class="lobby-nav acct" id="acctBtn"><i class="acico" aria-hidden="true"></i><span id="acctName">Cuenta</span></button>
         <div class="coins" aria-label="Monedas"><i class="coin" aria-hidden="true"></i><span id="coinN">0</span></div>
       </nav>
@@ -517,23 +536,24 @@ button.alink:active{transform:none}
           <div id="raceRow" class="qual" hidden><label>Pista <select id="raceTrack"><option value="isla">Vuelta a la Isla</option><option value="ciudad">Vuelta a la Ciudad</option></select></label></div>
           <div id="ecoMissionRow" class="qual" hidden><label>Misión <select id="ecoMission"></select></label><span id="ecoProgress"></span></div>
           <div class="feature-actions">
-            <button id="play" disabled><span>Jugar</span><span class="play-arrow" aria-hidden="true">→</span></button>
+            <button id="play" disabled><span data-i18n="play">Jugar</span><span class="play-arrow" aria-hidden="true">→</span></button>
             <div id="loading" role="status"><div class="lbar"><i id="loadBar"></i></div><span id="loadTxt">Generando el mundo…</span></div>
           </div>
         </div>
       </section>
       <aside class="lobby-rail" aria-labelledby="modesTitle">
         <section>
-          <h2 class="rail-title" id="modesTitle">Elegí un modo</h2>
-          <div class="modes" id="modes"></div>
+          <h2 class="rail-title" id="modesTitle"><span data-i18n="pick">Elegí un modo</span> <span class="mode-count" id="modeCount"></span></h2>
+          <label class="mode-find"><span class="sr-only">Buscar un modo</span><input id="modeSearch" type="search" placeholder="Buscar entre los 50 modos…" data-i18n-ph="search" autocomplete="off" spellcheck="false"></label>
+          <div class="modes" id="modes" role="list"></div>
         </section>
         <div class="missions" id="missions"></div>
       </aside>
     </div>
     <footer class="lobby-foot">
       <details class="lobby-settings">
-        <summary>Controles y gráficos</summary>
-    <div class="row"><label class="qual">Gráficos <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual">Hora <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
+        <summary data-i18n="settings">Controles y gráficos</summary>
+    <div class="row"><label class="qual"><span data-i18n="language">Idioma</span> <select id="lang"></select></label><label class="qual"><span data-i18n="graphics">Gráficos</span> <select id="quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label><label class="qual"><span data-i18n="hour">Hora</span> <select id="hora"><option value="manana">Mañana</option><option value="mediodia">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label><span class="note" id="qnote"></span></div>
     <p class="help touchhelp">Joystick a la izquierda para moverte (empujalo hasta el borde para correr) · deslizá a la derecha para mirar · tocá los objetos de abajo para elegirlos</p>
     <p class="help"><kbd>WASD</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic</kbd> usar / atrapar · <kbd>1–5</kbd> objetos · <kbd>F</kbd> mano · <kbd>E</kbd> abrir / tomar · <kbd>Espacio</kbd> saltar / volar · <kbd>Shift</kbd> correr · <kbd>G</kbd> Ranura Eco · <kbd>H</kbd> silbar (escondite) · <kbd>B</kbd> emote · <kbd>R</kbd> volver a la pista (carrera) · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa</p>
       </details>
@@ -554,17 +574,17 @@ button.alink:active{transform:none}
 
 <div id="acct" class="screen" hidden>
   <div class="card acard">
-    <div class="ahead"><h2 id="acctT">Tu cuenta</h2><button class="ghost sm" id="acctClose">Volver</button></div>
+    <div class="ahead"><h2 id="acctT">Tu cuenta</h2><button class="ghost sm" id="acctClose" data-i18n="back">Volver</button></div>
     <div id="acctBody"></div>
   </div>
 </div>
 
 <div id="pause" class="screen" hidden>
   <div class="card">
-    <h2>Pausa</h2>
+    <h2 data-i18n="paused">Pausa</h2>
     <p>La partida está detenida.</p>
-    <div class="row"><button id="resume">Seguir jugando</button><button class="ghost" id="quit">Salir al lobby</button>
-      <label class="qual">Gráficos <select id="quality2"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label></div>
+    <div class="row"><button id="resume" data-i18n="resume">Seguir jugando</button><button class="ghost" id="quit" data-i18n="exit">Salir al lobby</button>
+      <label class="qual"><span data-i18n="graphics">Gráficos</span> <select id="quality2"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label></div>
   </div>
 </div>
 
@@ -575,7 +595,7 @@ button.alink:active{transform:none}
     <p id="endS"></p>
     <div class="stats" id="endStats"></div>
     <div class="ecobox"><p id="endEco"></p></div>
-    <div class="endrow"><button id="ecoNext" hidden>Siguiente misión</button><button id="again">Jugar de nuevo</button><button class="ghost" id="toLobby">Volver al lobby</button></div>
+    <div class="endrow"><button id="ecoNext" hidden>Siguiente misión</button><button id="again" data-i18n="again">Jugar de nuevo</button><button class="ghost" id="toLobby" data-i18n="lobby">Volver al lobby</button></div>
   </div>
 </div>
 

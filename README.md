@@ -2,7 +2,7 @@
 
 Jugalo en **https://eco-two-self.vercel.app** (se actualiza solo con cada `git push`).
 
-Juego 3D en el navegador (three.js) con diez modos para competir con 99 **Ecos** y una sala individual para jugar con una copia tuya. No hay armas ni violencia: todo se resuelve corriendo, escondiéndose, construyendo y tocando a los demás.
+Juego 3D en el navegador (three.js) con **50 modos** (con buscador en el lobby) para competir con hasta 99 **Ecos** y una sala individual para jugar con una copia tuya. Los menús están en **110 idiomas** y para jugar hay que entrar con una cuenta. No hay armas ni violencia: todo se resuelve corriendo, escondiéndose, construyendo y tocando a los demás.
 
 ## Modos
 
@@ -19,6 +19,13 @@ Juego 3D en el navegador (three.js) con diez modos para competir con 99 **Ecos**
 | **Papa Caliente** | Ciudad | Hay papas calientes: tocá a alguien para pasársela. Cuando se termina la cuenta, el que la tiene se quema y queda afuera (sin lastimarse). Gana el último. |
 | **Atrapá la Bandera** | Ciudad | Rojos contra azules. Llevá la bandera rival hasta la zona de tu color; si te tocan mientras la llevás, la soltás. Gana el primero en hacer 3. |
 | **Lluvia de Estrellas** | Isla | Caen estrellas del cielo (y cada 30 s una gigante que vale 10). Con clic empujás y a los demás se les caen algunas. Gana el que más junta en 4 minutos. |
+| **Luz Roja, Luz Verde** | Pista sobre el mar | 40 jugadores. Con luz verde se corre; con luz roja el Guardián Eco (9 m) se da vuelta y el que se mueve vuelve a la largada. Llegan 15. |
+| **Pintura en Equipos** | Ciudad | Rojos contra azules: todo lo que pisás se pinta y con clic tirás un chorro. Gana el equipo que pinta más ciudad en 3 minutos. |
+| **Fútbol de Ecos** | Cancha sobre el mar | 8 contra 8. La pelota se empuja corriendo o se patea con clic (mirando para arriba sale alta). Hay arqueros, pases y tiros. |
+| **Escapá de los Gigantes** | Isla | Cada 25 s nace otro Gigante de Libros que persigue al que tiene más cerca. Si te atrapa quedás afuera. Gana el último (o todos los que aguanten 5 minutos). |
+| **Cazadores de Cofres** | Isla | Cuatro minutos para abrir cofres: cuanto más raro, más puntos. Se vuelven a cerrar a los 40 s. |
+
+Los otros 34 modos son variantes de estos (están todas en `modos.js`): de noche, en la otra isla o la ciudad, con gravedad lunar, gigantes o chiquitos, con objetos al empezar, con cofres míticos, Rey de la Colina, Cinco Coronas, Contagio de Risa, Escondite de Objetos, La Mancha, Papa Loca, Fiebre del Oro, Carrera Voladora, Lava Rápida, Pelota Gigante, etc. El buscador del lobby encuentra por nombre, por palabra («noche», «ciudad», «luna») y sin importar las tildes.
 
 ### Modo Eco
 
@@ -37,6 +44,10 @@ Más: Charco de Jabón · Cohete de Bolsillo · Aspiradora · Pintura Camaleón 
 
 Solo de cofres especiales: **SECRETO** (Tornado de Bolsillo, Ventisca, Antigravedad, Remolino de Confeti, Portales: dos tiros, naranja y azul, ida y vuelta) y **???** (Estrella Prisma, Hongo Gigante).
 
+Nuevos (diseños de Bruno): **Tridente** (épico, te impulsa para adelante) · **Alterarealidades** (???, un rayo violeta te manda 1 minuto a un universo paralelo y volvés con 10 de luz) · **Botón de Apagado** (legendario, congela 5 s al que apuntás) · **Oscurecedor** (ultra, 10 rayitos que sacan 10 de luz) · **Ventilador** (épico, volás 7,5 s con el sonido del helicóptero) · **Súper Puño** (ultra, 10 golpes que sacan 20 de luz) · **Bola de Fuego Sobrecargada** (SECRETO, 5 tiros de 40) · **Cartas de Truco** (???, 100 cartas a 5 por segundo, 5 de luz cada una) · **Bombilla de Luz** (poco común, encandila 3 s) · **Lanza de Tejido Cósmico** (???) · **Burbuja** (común) · **Red** (común) · **Doble Filo Mágico** (ultra) · **Pincel** (legendario, 10 s para dibujar paredes que se pueden romper). Lo que «saca luz» solo resta luz: nadie se lastima. Cuando alguien se apaga, se le caen todos sus objetos. Los pasos de los que no ves se oyen y aparecen como huellas en el borde de la pantalla.
+
+Para el Ventilador se puede poner el audio del meme en `assets/sonidos/` (ver el README de esa carpeta); si no está, se sintetiza un «chop-chop».
+
 **Misiones del día**: cada día hay 3 misiones nuevas (abrir cofres, usar objetos, jugar un modo…) que dan monedas.
 
 Los aparatos que se apuntan (Rayo de Hielo, Lanzavallas, Portales, Lanzagarfio, Soplador, Máquina de Burbujas, Aspiradora, Linterna y Teletransportador) tienen aspecto realista: se llevan con las dos manos, cada pieza tiene su material (goma, plástico, cromo, metal, vidrio) y al usarlos tienen retroceso, sonido y un efecto en la punta.
@@ -45,7 +56,7 @@ En los modos competitivos, la **Ranura Eco** (tecla G) despliega una copia tuya 
 
 ## Tienda de avatares
 
-Hay 521 skins: 495 en la tienda (165 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **5 ???** que solo salen de sus cofres (4% y 2% por cofre). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 115 **picos** para la mano, de todas las rarezas (10 SECRETO y 5 ??? que solo salen de sus cofres). Cuanto más raro el pico, más grande es y más rápido rompe árboles, piedras y paredes (hasta ×3) y más materiales da. Las monedas y los avatares se guardan en el navegador (`localStorage`).
+Hay 616 skins: 589 en la tienda (195 estilos × 3 cuerpos, con capas, alas, colas, mochilas, estampados y sombreros distintos, más 4 bananas de **Bananín**), de Común a Ultra (600 a 15.000 monedas), más **20 SECRETO** y **6 ???** que solo salen de sus cofres (entre ellas el **Bananín Cibernético**). Cada skin tiene una habilidad chica que mejora con la rareza. También hay 12 **emotes** (la tienda muestra al personaje bailando) y 115 **picos** para la mano, de todas las rarezas (10 SECRETO y 5 ??? que solo salen de sus cofres). Cuanto más raro el pico, más grande es y más rápido rompe árboles, piedras y paredes (hasta ×3) y más materiales da. Las monedas y los avatares se guardan en el navegador (`localStorage`).
 
 ## Controles
 
@@ -55,7 +66,9 @@ En el celular aparecen controles táctiles: joystick a la izquierda, deslizar a 
 
 ## Cuentas
 
-Con una cuenta las monedas, skins, picos y emotes quedan guardados en la nube; hay historial de partidas y ranking semanal. Usa Firebase (plan gratis): se entra con mail y contraseña o con Google. Se activa cuando `cloud-config.js` tiene los datos del proyecto: ver `firebase/README.md`. Sin esos datos el juego guarda solo en el navegador, como siempre.
+**Para jugar hay que entrar.** Si Firebase no está configurado (o se juega fuera de la página oficial), la cuenta queda en el dispositivo: nombre y contraseña (guardada con PBKDF2, nunca en texto), y cada cuenta tiene su propio monedero, skins y misiones. Lo jugado como invitado pasa a la primera cuenta que se crea.
+
+Con una cuenta en la nube las monedas, skins, picos y emotes quedan guardados en la nube; hay historial de partidas y ranking semanal. Usa Firebase (plan gratis): se entra con mail y contraseña o con Google. Se activa cuando `cloud-config.js` tiene los datos del proyecto: ver `firebase/README.md`. Sin esos datos el juego guarda solo en el navegador, como siempre.
 
 ## Correrlo en tu compu
 
@@ -71,7 +84,10 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 ## Archivos
 
 - `index.html`: pantallas (lobby, tienda, HUD, pausa, final) y estilos.
-- `main.js`: reglas de los 11 modos, IA de los Ecos, objetos, física, HUD y minimapa.
+- `main.js`: reglas de los 16 motores de juego, IA de los Ecos, objetos, física, HUD, minimapa y cuentas.
+- `modos.js`: los 50 modos (cada uno es un motor con opciones).
+- `i18n.js`: textos de los menús en 110 idiomas.
+- `objetos.js` y `bananin.js`: modelos de los objetos nuevos y de las bananas.
 - `eco-missions.js` y `eco-course-room.js`: recorridos, objetivos, límites de tiempo y escenarios 3D de Modo Eco.
 - `gfx.js`: render, terreno, agua, lava, casas, mansión, ciudad, personajes y avatares.
 - `terrain.js`: altura y suelos de los dos mundos (isla y ciudad).

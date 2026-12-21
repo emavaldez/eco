@@ -40,6 +40,7 @@ Cada día una sesión toma la **primera tarea sin tildar**, la hace, prueba el j
 
 ## Registro
 
+- 21 de diciembre de 2026 · Pedido de Bruno (22 cambios con dibujos): 14 objetos nuevos con modelos 3D, Bananín con 5 skins, transformarse en lo que tocás en el escondite, huellas en pantalla para los pasos que no ves, se caen los objetos al apagarse, 50 modos con buscador (5 motores nuevos: Luz Roja, Pintura, Fútbol, Gigantes y Cazadores de Cofres), bots que se reparten y abren cofres, 110 idiomas y cuenta obligatoria para jugar. Se apagó el bloom en Alta porque dejaba la imagen lavada.
 - 17 de diciembre de 2026 · Nuevo inicio con Modo Eco destacado. Las diez misiones ahora tienen dos tramos, cambios de escenario y desafíos de altura, transporte y sincronización con el Eco.
 - 17 de diciembre de 2026 · Modo Eco reúne diez misiones elegibles, con desvíos, saltos, sensores, contactos con tiempo y progreso guardado. Segunda pasada visual sobre escenas 3D de isla, ciudad y lava con comparativas en el navegador.
 - 17 de diciembre de 2026 · Doble turno ya se puede jugar en una sala individual. El Eco repite el recorrido grabado y sostiene la placa para abrir el portón. Se detallaron el hormigón, las laderas, los materiales de gadgets y la ropa de avatares en el render compartido.

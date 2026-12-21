@@ -107,6 +107,18 @@ class Fleet {
     for (const m of this.meshes) m.dispose();
   }
 }
+/* un auto suelto (para disfrazarse de auto en el escondite): solo las piezas de cerca */
+export function litoralGroup(color) {
+  if (!parts.length) return null;
+  const g = new THREE.Group();
+  for (const part of parts) {
+    if (!part.near) continue;
+    let mat = part.material;
+    if (part.tint) { mat = mat.clone(); mat.color = new THREE.Color(color); }
+    const m = new THREE.Mesh(part.geometry, mat); m.castShadow = !mat.transparent; m.receiveShadow = true; g.add(m);
+  }
+  return g;
+}
 export function addLitoral(B, matrix, color) {
   if (!parts.length) return null;
   return (B.litoral ??= new Fleet()).add(matrix, color);

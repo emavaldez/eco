@@ -216,6 +216,49 @@ AVATARS.forEach((a, i) => {
   /* la versión disfrazada de un tema se llama como el disfraz */
   if (L.head && a.theme && !a.arch && !a.only) a.name = `${a.theme} · ${HEAD_NAME[L.head]}`;
 });
+/* ---------- más personajes: oficios nuevos con cabezas nuevas (ids aparte, no cambian los que ya existen) ---------- */
+const ARCH2 = [
+  ['León', 'atrapar', 'capa cola', null, { head: 'leon', sil: 'fornido' }], ['Mono', 'salto', 'cola guantes', null, { head: 'mono', sil: 'petiso' }],
+  ['Perro', 'velocidad', 'cola bufanda', null, { head: 'perro' }], ['Alien', 'eco', 'aura orbes', null, { head: 'alien', sil: 'flaco' }],
+  ['Conejo', 'salto', 'cola botitas', null, { head: 'conejo', sil: 'petiso' }], ['Samurái', 'atrapar', 'hombreras falda', 'casco', { sil: 'fornido', add: 'armadura' }],
+  ['Superhéroe', 'velocidad', 'capa cinturon botitas', null, { face: 'antifaz', sil: 'fornido' }], ['Futbolista', 'velocidad', 'botitas', 'vincha', { sil: 'flaco' }],
+  ['Agente', 'sigilo', 'corbata guantes', 'gafas', { add: 'gabardina' }], ['Rapero', 'eco', 'guantes botitas', 'gorra', { add: 'inflado' }],
+  ['Arquitecta', 'construir', 'mochila', 'casco', {}], ['Mecánico', 'construir', 'guantes', 'gorra', { add: 'overol', face: 'bigote' }],
+  ['Astronauta Real', 'planeo', 'jetpack guantes botitas', null, { head: 'astronauta' }], ['Robotín', 'objetos', 'hombreras aura', null, { head: 'tele', sil: 'petiso' }],
+  ['Espía', 'sigilo', 'capa guantes', null, { face: 'mascara', sil: 'flaco' }],
+];
+const COLS2 = [['Selva', 0x2f9a4a, 0x0f3a1a, 0xf2e04a, 'camuflaje'], ['Arena', 0xd8b878, 0x6a4a24, 0xfff0d0, ''], ['Hielo', 0x9ad8ff, 0x1a4a7a, 0xffffff, 'degrade'], ['Volcán', 0xe8502a, 0x2a0a06, 0xffd23f, 'zigzag'], ['Noche', 0x2a2a6a, 0x0a0a1a, 0x8fe3ff, 'puntos'], ['Chicle', 0xff7ac8, 0x6a2a8a, 0xffffff, 'rayas']];
+Object.assign(HEAD_NAME, { leon: 'León', mono: 'Mono', perro: 'Perro', alien: 'Alien', conejo: 'Conejo' });
+let n2 = 0;
+for (const [arch, ab, fit, acc, look] of ARCH2) {
+  for (let k = 0; k < 2; k++) {
+    const C = COLS2[(n2 * 5 + k * 3) % COLS2.length], name = `${arch} ${C[0]}`, h = (n2 * 41 + k * 17 + 7) % 100, rar = h < 28 ? 0 : h < 52 ? 1 : h < 72 ? 2 : h < 86 ? 3 : h < 95 ? 4 : 5;
+    for (const [body, bn] of BODIES) {
+      const id = ('n-' + name + '-' + body).toLowerCase().normalize('NFD').replace(/[^a-z0-9-]/g, '');
+      const f = fit.split(' '); if (rar >= 4 && !f.includes('aura')) f.push('aura');
+      AVATARS.push({ id, name: `${name} · ${look.head ? HEAD_NAME[look.head] || bn : bn}`, theme: name, arch, body, rar, price: RARS[rar].price, ab,
+        pal: { body, primary: C[1], secondary: C[2], accent: C[3], acc: look.head ? null : acc, metal: rar >= 5, glider: C[3], fit: f, pat: C[4], look: { head: look.head || null, sil: look.sil || null, face: look.head ? null : look.face || null } } });
+      if (look.add) { const a = AVATARS[AVATARS.length - 1]; const drop = TORSO_DROP[look.add] || []; a.pal.fit = a.pal.fit.filter((x) => !drop.includes(x)); a.pal.fit.push(look.add); }
+    }
+    n2++;
+  }
+}
+/* ---------- Bananín (de Bruno): cinco bananas, cada una con su ropa. La ??? es cibernética y sale del cofre ??? ---------- */
+const BANANAS = [
+  ['bananin', 'Bananín', 0, 0, 'velocidad', 'guantes botitas'],
+  ['bananin-playero', 'Bananín Playero', 2, 2, 'iman', 'guantes botitas'],
+  ['super-bananin', 'Súper Bananín', 3, 3, 'salto', 'guantes botitas'],
+  ['bananin-oro', 'Bananín de Oro', 4, 4, 'luz', 'guantes botitas aura'],
+  ['bananin-ciber', 'Bananín Cibernético', 7, 7, 'objetos', 'guantes botitas orbes'],
+];
+export const BANANAS_IDS = BANANAS.map((b) => b[0]);
+for (const [id, name, rar, tier, ab, fit] of BANANAS) {
+  const gold = tier === 4, cy = tier === 7;
+  const a = { id, name, body: 'x', rar, price: rar >= 6 ? 0 : RARS[rar].price, ab, banana: true,
+    pal: { body: 'x', primary: gold ? 0xe8b84a : cy ? 0xb8c4cc : 0xf0cf3e, secondary: gold ? 0x8a5a10 : cy ? 0x2a2f36 : 0x6b4a1e, accent: cy ? 0x30ffe8 : gold ? 0xffe08a : 0xffffff, acc: null, metal: gold || cy, glider: cy ? 0x30ffe8 : 0xf2d23a, fit: fit.split(' '), pat: '', look: { full: 'banana', tier } } };
+  if (rar === 7) { a.only = '???'; EXCLUSIVE.push(a); }
+  AVATARS.push(a);
+}
 /* habilidades: chiquitas, y mejores cuanto más rara la skin */
 const pct = (v) => Math.round(v * 100) + '%';
 export const ABILS = {
@@ -295,7 +338,8 @@ export function grantPick(id) { load(); if (!W.picks.includes(id)) { W.picks.pus
 export const SHOP_COUNT = AVATARS.filter((a) => a.price > 0).length;
 
 /* ---------- monedero ---------- */
-const KEY = 'eco-wallet-v1';
+const KEY0 = 'eco-wallet-v1';
+let KEY = KEY0;
 let W = null;
 function norm(w) {
   if (!w || typeof w.coins !== 'number') w = { coins: 300, owned: ['base'], eq: 'base', games: 0 };
@@ -316,14 +360,22 @@ function load() {
   return W;
 }
 /* la nube escucha los cambios del monedero para guardarlos en la cuenta */
-let onChange = null, mute = false;
-export function onWalletChange(fn) { onChange = fn; }
+const onChange = [];
+let mute = false;
+export function onWalletChange(fn) { onChange.push(fn); }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(W)); } catch (e) { /* sin almacenamiento: se pierde al cerrar */ }
-  if (onChange && !mute) onChange();
+  if (!mute) for (const fn of onChange) fn();
 }
 function quietSave() { mute = true; save(); mute = false; }
 export const exportWallet = () => JSON.parse(JSON.stringify(load()));
+/* cada perfil del dispositivo tiene su propio monedero; el primero hereda lo que se jugó como invitado */
+export function useProfile(id, inheritGuest = false) {
+  const key = id ? `${KEY0}:${id}` : KEY0;
+  if (inheritGuest && id) { try { if (!localStorage.getItem(key)) { const g = localStorage.getItem(KEY0); if (g) localStorage.setItem(key, g); } } catch (e) { /* sin almacenamiento */ } }
+  KEY = key; W = null; load(); quietSave();
+  return W;
+}
 export function replaceWallet(w) { W = norm(w ? JSON.parse(JSON.stringify(w)) : null); quietSave(); return W; }
 export function setCoins(n) { load().coins = Math.max(0, Math.round(n)); quietSave(); return W.coins; }
 export const wallet = () => load();
@@ -351,6 +403,9 @@ const MISSION_POOL = [
   { id: 'congelados', t: 'Jugá una partida de Mancha Congelada', k: 'm_congelados', n: 1, r: 200 }, { id: 'esc', t: 'Jugá al Escondite', k: 'm_esc', n: 1, r: 200 },
   { id: 'lava', t: 'Jugá a El Piso es Lava', k: 'm_lava', n: 1, r: 200 }, { id: 'papa', t: 'Jugá a Papa Caliente', k: 'm_papa', n: 1, r: 200 },
   { id: 'bandera', t: 'Jugá a Atrapá la Bandera', k: 'm_bandera', n: 1, r: 200 }, { id: 'estrellas', t: 'Jugá a Lluvia de Estrellas', k: 'm_estrellas', n: 1, r: 200 }, { id: 'ganar', t: 'Ganá una partida', k: 'win', n: 1, r: 500 },
+  { id: 'luzroja', t: 'Jugá a Luz Roja, Luz Verde', k: 'm_luzroja', n: 1, r: 200 }, { id: 'pintura', t: 'Jugá a Pintura en Equipos', k: 'm_pintura', n: 1, r: 200 },
+  { id: 'futbol', t: 'Jugá un partido de Fútbol de Ecos', k: 'm_futbol', n: 1, r: 200 }, { id: 'gigantes', t: 'Jugá a Escapá de los Gigantes', k: 'm_gigantes', n: 1, r: 200 },
+  { id: 'cazacofres', t: 'Jugá a Cazadores de Cofres', k: 'm_cazacofres', n: 1, r: 200 },
   { id: 'tocar', t: 'Tocá, congelá o empujá a 8 jugadores', k: 'tags', n: 8, r: 300 }, { id: 'construir', t: 'Construí 10 piezas', k: 'builds', n: 10, r: 250 },
 ];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
