@@ -1,6 +1,6 @@
 # ECO
 
-Jugalo en **https://eco-two-self.vercel.app** (se actualiza solo con cada `git push`).
+Jugalo en [Ecojuego](https://ecojuego.vercel.app/). Vercel publica automáticamente los cambios de `main`.
 
 Juego 3D en el navegador (three.js) con diez modos para competir con 99 **Ecos** y una sala individual para jugar con una copia tuya. No hay armas ni violencia: todo se resuelve corriendo, escondiéndose, construyendo y tocando a los demás.
 
