@@ -179,7 +179,6 @@ const PROXY_MAT = new THREE.MeshBasicMaterial();
 const BOXG = new THREE.BoxGeometry(1, 1, 1);
 const PBOX = new THREE.BoxGeometry(1, 1, 1), PCYL = new THREE.CylinderGeometry(1, 1, 1, 8), PSPH = new THREE.SphereGeometry(1, 10, 8);
 function proxy(geo, x, y, z, sx, sy, sz, ry = 0) { const m = new THREE.Mesh(geo, PROXY_MAT); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry; m.updateMatrixWorld(true); return m; }
-const CHUTE = GX.mergeColored([[new THREE.SphereGeometry(2.4, 24, 10, 0, Math.PI * 2, 0, 1.1), null, 0xe8463c]]);
 const glowMat = (() => { const projMat = new Map(); return (hex) => { let m = projMat.get(hex); if (!m) { m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); projMat.set(hex, m); } return m; }; })();
 const SHELL_COLS = [0xff3b3b, 0xff9a1f, 0xffe23a, 0x3dff6e, 0x34c6ff, 0x7a5cff, 0xff4fd8];
 const SPH = new THREE.SphereGeometry(1, 12, 8);
@@ -1012,12 +1011,7 @@ function addChest(x, z, kind = 'chest', rot = rand(0, Math.PI * 2), tier = 0, yI
   else if (kind !== 'supply' && tier >= 2) { const beam = new THREE.Mesh(BEAM, beamMats[Math.min(RAR.length - 1, tier + 1)]); beam.position.y = 3; if (yIn !== undefined) { beam.scale.y = 0.45; beam.position.y = 1.35; } g.add(beam); glow.userData.beam = beam; }
   let balloon = null;
   if (kind === 'supply') {
-    balloon = new THREE.Group();
-    const dome = new THREE.Mesh(CHUTE, GX.M.fabricBalloon); dome.position.y = 4.4; dome.castShadow = true; balloon.add(dome);
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const a = V3(sx * 0.42, 0.55, sz * 0.28), b = V3(sx * 1.75, 4.6, sz * 1.75), dv = b.clone().sub(a), len = dv.length();
-      const l = new THREE.Mesh(PCYL, GX.M.chrome); l.scale.set(0.012, len, 0.012); l.position.copy(a).addScaledVector(dv, 0.5); l.quaternion.setFromUnitVectors(UP, dv.normalize()); balloon.add(l);
-    }
+    balloon = GX.makeCargoChute();
     g.add(balloon); g.position.y = y + 90;
   }
   world.add(g);
@@ -4782,9 +4776,7 @@ function skyDrop() {
     g.add(GX.makeBalloons(true));
   } else {
     const cr = new THREE.Mesh(GX.itemGeo({ kind: 'caja' }), GX.M.weapon); cr.scale.setScalar(1.25); cr.castShadow = true; g.add(cr); D.crate = cr;
-    const ca = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: pick(BALLOON_C), roughness: 0.6, side: THREE.DoubleSide })); ca.scale.y = 0.6; ca.position.y = 3.4; g.add(ca); D.canopy = ca;
-    const pts = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pts.push(V3(Math.cos(a) * 1.65, 3.42, Math.sin(a) * 1.65), V3(0, 0.6, 0)); }
-    const ln = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xeeeeee })); g.add(ln); D.lines = ln;
+    D.canopy = GX.makeCargoChute(true, pick(BALLOON_C)); g.add(D.canopy);
   }
   world.add(g); D.mesh = g; drops.push(D);
   if (player && player.alive && Math.hypot(x - player.pos.x, z - player.pos.z) < 60) feed(raft ? 'Baja una balsa con globos cerca tuyo' : 'Cae una caja con paracaídas cerca tuyo', true);
@@ -4803,8 +4795,8 @@ function updateDrops(dt) {
         if (onLava) { GX.fx.sparks(P, 26, 0xff8a2a, 7, 0.16, 6, 1.0); GX.fx.puff(P, 0x3a2e28, 2.6, 2.4, 1, 0.5); } else GX.fx.puff(P, 0xc8b89a, 3, 1.6, 0.6, 0.5);
         if (loud) sTone(onLava ? 160 : 220, 0.18, 0.08, 'triangle');
         if (D.kind === 'raft') { D.raft.fall = 0; D.raft.base = floor; D.raft.mesh.position.y = floor + 0.35; }
-        else if (!onLava) { D.state = 'done'; D.mesh.remove(D.canopy); D.mesh.remove(D.lines); spawnLoot(makeGadget(D.type), D.x, D.z, ground); D.mesh.visible = false; }
-        else { D.mesh.remove(D.canopy); D.mesh.remove(D.lines); D.float = true; }
+        else if (!onLava) { D.state = 'done'; D.mesh.remove(D.canopy); spawnLoot(makeGadget(D.type), D.x, D.z, ground); D.mesh.visible = false; }
+        else { D.mesh.remove(D.canopy); D.float = true; }
       }
     } else if (D.kind === 'raft') {
       for (const o of D.mesh.children) o.position.y += dt * 3.2;
