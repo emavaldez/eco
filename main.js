@@ -4543,10 +4543,10 @@ function updateEsc(dt) {
 }
 
 /* --- carrera: un circuito de aros por los caminos de la isla --- */
-const RING_G = new THREE.TorusGeometry(4.6, 0.3, 10, 48);
-const RING_M = { next: new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, toneMapped: false }), soon: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), fin: new THREE.MeshBasicMaterial({ color: 0x46f2e2, transparent: true, opacity: 0.95, toneMapped: false }) };
+let RING_G, RING_M;
 const PAD_G = new THREE.PlaneGeometry(2.2, 1.1); PAD_G.rotateX(-Math.PI / 2);
 function buildRace(track = 'isla') {
+  if (!RING_G) { RING_G=GX.raceHoop(); RING_M=GX.raceSignals(); }
   const pts = [];
   if (track === 'ciudad') {
     /* vuelta a la ciudad por las calles: rectas largas y curvas en las esquinas */
@@ -4671,49 +4671,67 @@ function updateRace(dt) {
 const RAFT_RING = (() => { const g = new THREE.RingGeometry(0.88, 1.22, 30); g.rotateX(-Math.PI / 2); return g; })();
 const MARK_G = (() => { const g = new THREE.RingGeometry(1.6, 2.1, 32); g.rotateX(-Math.PI / 2); return g; })();
 const BALLOON_C = [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xc84ab8, 0xff8a3a];
-// Una sola malla compartida para las vetas incandescentes de cada balsa.
-const RAFT_CRACKS = (() => {
-  const vertices = [];
-  for (let j = 0; j < 6; j++) {
-    const a = j * Math.PI / 3 + 0.23 * Math.sin(j * 9), c = Math.cos(a), s = Math.sin(a);
-    let prev;
-    for (let i = 0; i <= 8; i++) {
-      const d = i * (0.086 + 0.014 * Math.cos(j)), bend = Math.sin(i * 8.6 + j) * 0.05;
-      const w = (i === 0 || i === 8) ? 0 : 0.008 + 0.005 * Math.cos(i * 4 + j);
-      const point = offset => [c * d - s * (bend + offset), 0.382, s * d + c * (bend + offset)];
-      const pair = [point(-w), point(w)];
-      if (prev) vertices.push(...prev[0], ...prev[1], ...pair[0], ...prev[1], ...pair[1], ...pair[0]);
-      prev = pair;
+function raftGeo(r) {
+  // El disco de apoyo (0,9 r) queda inscripto en la cara plana. Solo se
+  // fractura la corona exterior. La base sigue a 70 cm del piso superior.
+  const n=24, sd=rand(0,100), positions=[], colors=[], uv=[], tint=new THREE.Color();
+  const layers=[
+    [.350,.918,0xacaaa9], [.290,.990,0xbab0a7], [.152,.981,0x86746a],
+    [.101,.931,0x55433b], [.047,.985,0x926d5b], [-.128,.949,0x795448],
+    [-.241,.896,0x53423f], [-.350,.803,0x443633],
+  ];
+  const rows=layers.map(([y,radius,color],j)=>Array.from({length:n},(_,i)=>{
+    const a=i*Math.PI*2/n;
+    const fault=Math.sin(7*a+sd)+.58*Math.sin(11*a-sd)+.42*Math.cos(3*a+sd);
+    const wave=Math.sin(4*a+sd)+.39*Math.cos(9*a+sd+j*.58);
+    const d=r*(j ? Math.min(1,radius+.019*fault+.011*Math.cos(5*a+j+sd)) : radius);
+    return [d*Math.cos(a),y+(j && j<layers.length-1 ? .038*wave : 0),d*Math.sin(a),color,.93+.12*fault];
+  }));
+  const vertex=(point,i,cap=false)=>{
+    const [x,y,z,color,gain]=point;
+    positions.push(x,y,z);
+    tint.setHex(color).multiplyScalar(gain); colors.push(tint.r,tint.g,tint.b);
+    if (cap) uv.push(x*.39+sd,z*.39);
+    else uv.push(sd+i*Math.round(r*2.5)/n,y*.46);
+  };
+  const last=rows.length-1, top=[0,.35,0,0xa29e9a,1], base=[0,-.35,0,0x443633,1];
+  for (let i=0;i<n;i++) {
+    const next=(i+1)%n;
+    vertex(top,0,true); vertex(rows[0][next],0,true); vertex(rows[0][i],0,true);
+    vertex(base,0,true); vertex(rows[last][i],0,true); vertex(rows[last][next],0,true);
+    for (let j=0;j<last;j++) {
+      const row=rows[j], below=rows[j+1];
+      vertex(row[i],i); vertex(row[next],i+1); vertex(below[i],i);
+      vertex(row[next],i+1); vertex(below[next],i+1); vertex(below[i],i);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  return g;
-})();
-function raftGeo(r) {
-  const g = new THREE.CylinderGeometry(r, r * 0.8, 0.7, 24, 2);
-  const { position: p, uv, normal } = g.attributes, sd = rand(0, 100);
-  const col = new Float32Array(p.count * 3), tint = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x);
-    const ridge = Math.sin(a * 3 + sd) * 0.07 + Math.sin(a * 5 + sd * 2) * 0.05 + Math.sin(a * 11 + sd) * 0.04;
-    const k = 1 + ridge + (Math.abs(y) < 0.1 ? 0.12 : 0);
-    p.setXYZ(i, x * k, y + (x || z ? Math.sin(a * 4 + sd) * 0.03 : 0), z * k);
-    if (Math.abs(normal.getY(i)) > 0.8) uv.setXY(i, x * 0.41 + sd, z * 0.41);
-    else uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 0.42);
-    tint.setHex(y > 0 ? 0xb8aaa1 : 0x675047).multiplyScalar(0.92 + ridge);
-    tint.toArray(col, i * 3);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  return geo;
+}
+let raftEyes;
+function raftAnchors() {
+  // En las balsas lanzadas desde arriba las cinco argollas giran con la carga.
+  if (!raftEyes) {
+    const parts=[], lug=new THREE.TorusGeometry(.056,.014,4,10);
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*.4+.21, x=1.44525*Math.cos(a), z=1.44525*Math.sin(a);
+      parts.push([BOXG,GX.mtx(x,.357,z,0,-a,0,.171,.028,.094),0x503f33]);
+      parts.push([lug,GX.mtx(x,.385,z,0,-a),0xb39e7e]);
+    }
+    raftEyes=GX.mergeColored(parts);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals(); return g;
+  return new THREE.Mesh(raftEyes,GX.M.paintFlat);
 }
 function makeRaft(x, z, r, opt = {}) {
   const R = { x, z, r, r2: (r * 0.9) ** 2, vx: 0, vz: 0, base: -50, top: -50, float: false, life: opt.life ?? rand(75, 140), sink: 0, ph: rand(0, 6.28), cur: rand(0, 6.28), fall: opt.fall || 0, warned: false };
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(raftGeo(r), GX.M.rock); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
-  R.glow = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
-  const fissures = new THREE.Mesh(RAFT_CRACKS, R.glow);
-  fissures.scale.set(r, 1, r); fissures.rotation.y = R.ph; g.add(fissures);
+  R.glow = GX.raftMaterial();
+  const rock = new THREE.Mesh(raftGeo(r), R.glow); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
+  if (R.fall) g.add(raftAnchors());
   R.ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   R.ring = new THREE.Mesh(RAFT_RING, R.ringM); R.ring.scale.setScalar(r); R.ring.renderOrder = 3; g.add(R.ring);
   R.mesh = g; world.add(g); rafts.push(R); return R;
@@ -4749,7 +4767,7 @@ function updateRafts(dt) {
     if (R.float) { m.rotation.x = Math.sin(time * 1.1 + R.ph) * 0.025; m.rotation.z = Math.cos(time * 0.9 + R.ph) * 0.025; m.rotation.y += dt * 0.04; }
     const warn = R.float && R.life < 10;
     R.ring.visible = R.float; R.ring.position.y = lavaY + 0.06 - (base + 0.35);
-    R.glow.opacity = warn ? 0.55 + Math.sin(time * 9) * 0.4 : R.float ? 0.5 : 0.25;
+    R.glow.emissiveIntensity = warn ? 0.55 + Math.sin(time * 9) * 0.4 : R.float ? 0.5 : 0.075;
     R.ringM.opacity = warn ? 0.9 : 0.5;
     if (warn && Math.random() < dt * 6) GX.fx.sparks(V3(R.x + rand(-R.r, R.r) * 0.7, lavaY + 0.2, R.z + rand(-R.r, R.r) * 0.7), 3, 0xff7a20, 1.4, 0.1, -2, 0.8);
     if (warn && !R.warned && player && player.raft === R) { R.warned = true; banner('¡Tu balsa se hunde!', 2.2, 'rsb', 'Saltá a otra balsa o a tierra firme'); }
@@ -4788,7 +4806,10 @@ function updateDrops(dt) {
     D.mark.position.set(D.x, Math.max(terrainH(D.x, D.z), lavaY) + 0.12, D.z); D.mark.material.opacity = D.state ? 0 : 0.35 + Math.sin(D.t * 6) * 0.25; D.mark.visible = !D.state;
     if (!D.state) {
       D.y = Math.max(floor, D.y + D.vy * dt); D.mesh.position.set(D.x, D.y, D.z); D.mesh.rotation.y += dt * 0.4;
-      if (D.kind === 'raft') D.raft.mesh.position.set(D.x, D.y + 0.35, D.z);
+      if (D.kind === 'raft') {
+        D.raft.mesh.position.set(D.x, D.y + 0.35, D.z);
+        D.raft.mesh.rotation.y = D.mesh.rotation.y;
+      }
       if (D.y <= floor + 0.01) {
         D.state = 'landed'; D.t = 0;
         const onLava = floor > ground + 0.05, P = V3(D.x, floor + 0.3, D.z), loud = player && Math.hypot(D.x - player.pos.x, D.z - player.pos.z) < 45;

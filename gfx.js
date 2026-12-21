@@ -3382,7 +3382,150 @@ export function addMansionGrounds(B, x, y, z) {
   return { solids: K.solids, regions: K.regions, spots, holes, unders, pools };
 }
 
+// Perfil cerrado sin pies ni travesaños que sugieran una superficie de apoyo.
+// Doce módulos de aluminio y sus uniones comparten un solo lote.
+export function raceHoop() {
+  const vertices=[], uv=[], indices=[];
+  const profile=[[4.3,-.138],[4.35,-.224],[4.85,-.224],[4.9,-.138],
+    [4.9,.138],[4.85,.224],[4.35,.224],[4.3,.138]];
+  const trim=new THREE.BoxGeometry(.655,.112,.482);
+  const sections=[];
+  for (let i=0;i<12;i++) {
+    const a=i*Math.PI/6;
+    const clamp=trim.clone().translate(4.6,0,0).rotateZ(a);
+    const tex=clamp.attributes.uv;
+    for (let j=0;j<tex.count;j++) tex.setXY(j,(2+252*tex.getX(j))/256,(2+24*tex.getY(j))/128);
+    sections.push(clamp);
+    for (let j=0;j<8;j++) {
+      const face=j===1 || j===5, side=j===3 || j===7;
+      const y=face ? 1 : side ? 58 : 88, span=face ? 52 : side ? 26 : 10;
+      for (let k=0;k<=4;k++) {
+        const angle=a+k*Math.PI/24, idx=vertices.length/3;
+        for (let h=0;h<2;h++) {
+          const [r,z]=profile[(j+h)%8];
+          vertices.push(r*Math.cos(angle),r*Math.sin(angle),z);
+          uv.push((1+254*k/4)/256,1-(y+span*h)/128);
+        }
+        if (k) indices.push(idx-2,idx,idx+1,idx-2,idx+1,idx-1);
+      }
+    }
+  }
+  const hoop=new THREE.BufferGeometry();
+  hoop.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  hoop.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  hoop.setIndex(indices); hoop.computeVertexNormals();
+  sections.push(hoop);
+  return mergeGeometries(sections,false);
+}
+// Albedo y máscara de emisión de un módulo. Las juntas y los tornillos
+// siguen recibiendo luz del entorno aunque cambie la señal de carrera.
+export function raceSignals() {
+  const draw=(light,finish)=>{
+    const cv=document.createElement('canvas'); cv.width=256; cv.height=128;
+    const ctx=cv.getContext('2d');
+    const rect=(x,y,w,h,col,power=0)=>{
+      ctx.fillStyle=light ? 'rgb('+power+','+power+','+power+')' : col;
+      ctx.fillRect(x,y,w,h);
+    };
+    rect(0,0,256,128,'#a2aaab');
+    for (let i=0;i<2400;i++) {
+      const x=h1(i*3)*256, y=h1(i*3+1)*128;
+      rect(x,y,2+h1(i*3+2)*9,1,i%2?'#8b9697':'#b7bdb9');
+    }
+    for (const [y,h] of [[4,46],[61,20]]) {
+      rect(0,y,256,h,'#293034');
+      rect(4,y+2,248,h-4,'#55585a',232);
+      rect(4,y+3,248,2,'#a5a697',255);
+      rect(4,y+h-5,248,2,'#313838',163);
+      for (let i=1;i<40;i++) rect(Math.round(4+6.2*i),y+4,1,h-8,'#414542',183);
+      for (const x of [85,170]) rect(x,y,2,h,'#252a2b');
+    }
+    if (finish) {
+      for (let i=0;i<4;i++) for (let j=0;j<2;j++) {
+        const white=(i+j)%2;
+        rect(88+i*20,7+j*20,20,20,white?'#fff8e6':'#12171a',white?58:0);
+      }
+    }
+    rect(0,100,256,28,'#434d50');
+    rect(0,104,256,20,'#98a3a1');
+    for (const x of [25,231]) {
+      rect(x-12,106,24,16,'#253134');
+      rect(x-8,108,16,11,'#d6d5c5');
+      rect(x-4,111,8,5,'#6e7774');
+    }
+    const tex=new THREE.CanvasTexture(cv);
+    if (!light) tex.colorSpace=THREE.SRGBColorSpace;
+    tex.anisotropy=ANISO;
+    return tex;
+  };
+  const map=draw(false,false), mask=draw(true,false);
+  const signal=(emissive,emissiveIntensity,finish=false)=>new THREE.MeshStandardMaterial({
+    map:finish ? draw(false,true) : map, emissiveMap:finish ? draw(true,true) : mask,
+    emissive,emissiveIntensity,metalness:.47,roughness:.43,toneMapped:false
+  });
+  // El difusor ámbar conserva el contraste con los próximos aros al sol.
+  const next=signal(0xffd23f,1.95);
+  next.color.setHex(0xffb31a);
+  return {next,soon:signal(0xffffff,1.15),fin:signal(0x46f2e2,3.3,true)};
+}
+
 /* ---------- lava que sube (modo "El piso es lava") ---------- */
+// Las cavidades del basalto comparten mapa de normales y oclusión. Se crea
+// al ver la primera balsa, sin consumir la semilla de la partida.
+let raftPores;
+function makeRaftPores() {
+  const n=256, height=new Float32Array(n*n);
+  for (let k=0;k<860;k++) {
+    const cx=h1(k*4+1)*n, cy=h1(k*4+2)*n;
+    const r=1.2+4.5*h1(k*4+3)**4, aspect=.62+.38*h1(k*4+4);
+    for (let y=Math.floor(cy-r);y<=cy+r;y++) for (let x=Math.floor(cx-r);x<=cx+r;x++) {
+      const d=Math.hypot(x-cx,(y-cy)/aspect)/r;
+      const i=((y+n)%n)*n+(x+n)%n;
+      height[i]=Math.min(height[i],smooth(.25,1,d)-1);
+    }
+  }
+  const normal=normalFromH(n,height,1.28), pixels=new Uint8Array(n*n*4);
+  for (let i=0;i<n*n;i++) {
+    for (let c=0;c<3;c++) pixels[4*i+c]=normal[3*i+c]*255;
+    pixels[4*i+3]=(1+height[i])*255;
+  }
+  const map=new THREE.DataTexture(pixels,n,n);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.generateMipmaps=true; map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter; map.needsUpdate=true;
+  return map;
+}
+export function raftMaterial() {
+  if (!raftPores) raftPores=makeRaftPores();
+  const mat=M.rock.clone();
+  mat.normalScale.set(.85,.85);
+  mat.emissive.setHex(0xff6a1a); mat.emissiveIntensity=.075;
+  mat.customProgramCacheKey=()=>'eco-volcanic-raft';
+  mat.onBeforeCompile=(shader)=>{
+    shader.uniforms.tVesicles={value:raftPores};
+    shader.uniforms.tCrust=weather;
+    shader.fragmentShader='uniform sampler2D tVesicles, tCrust;\n'+shader.fragmentShader
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec4 cavities=texture2D(tVesicles,vMapUv*1.43);
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          normal=normalize(normal+tbn*vec3((cavities.xy-.5)*1.3,0.));
+        #endif
+      `)
+      .replace('#include <emissivemap_fragment>',`
+        vec4 crust=texture2D(tCrust,vMapUv*.41);
+        vec4 splits=texture2D(tCrust,vMapUv*.194+.013*(crust.rb-.5));
+        float seam=1.-smoothstep(.045,.175,splits.g);
+        float melt=smoothstep(.38,.72,crust.r+.21*(splits.a-.5));
+        float core=1.-smoothstep(.024,.108,splits.g);
+        float ash=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(ash),.64)
+          *(.39+.61*cavities.a)*(.68+.46*splits.a)*(1.-.83*seam);
+        totalEmissiveRadiance*=melt*(vec3(1.36,.38,.19)*seam+vec3(5.1,4.5,1.9)*core);
+      `);
+  };
+  return mat;
+}
 const lavaBounce = new THREE.Color(1.85, 0.245, 0.027);
 let lavaMesh = null;
 export function setLava(on, y = 0) {
