@@ -28,12 +28,20 @@ def acc(a, idx=False):
     return len(doc['accessors']) - 1
 
 # Materiales PBR exportados.
-for key, metal, rough, alpha in [('Paint', 0.53, 0.22, 1), ('Trim', 0.1, 0.58, 1), ('Alloy', 0.78, 0.23, 1), ('Glass', 0.26, 0.105, 0.67), ('Lights', 0.34, 0.16, 1), ('Far', 0.26, 0.33, 1)]:
+for key, metal, rough, alpha in [
+    ('Paint', 0.12, 0.36, 1), ('Trim', 0.06, 0.67, 1), ('Alloy', 0.74, 0.29, 1),
+    ('Glass', 0, 0.14, 0.46), ('Lights', 0.22, 0.19, 1), ('Far', 0.17, 0.42, 1),
+    ('Tyre', 0, 0.89, 1), ('PaintFar', 0.17, 0.33, 1),
+]:
     d = dict(name=key, doubleSided=True, pbrMetallicRoughness=dict(metallicFactor=metal, roughnessFactor=rough, baseColorFactor=[1, 1, 1, alpha]))
     if alpha < 1:
         d['alphaMode'] = 'BLEND'
+    if key == 'Paint':
+        d['extensions'] = dict(KHR_materials_clearcoat=dict(clearcoatFactor=0.62, clearcoatRoughnessFactor=0.24))
+        doc['extensionsUsed'] = ['KHR_materials_clearcoat']
     doc['materials'].append(d)
 P, T, A, G, L = range(5)
+FAR, RUBBER, PAINT_FAR = 5, 6, 7
 black = 0x111519
 tyre = 0x222426
 chrome = 0x9ca2a8
@@ -48,8 +56,8 @@ def lin(c):
 
 def grid(mat, c, pts, out=None, wrap=False):
     """Triangula una grilla. Para perfiles cerrados se promedian las normales de la costura."""
-    if far and mat != P:
-        mat = 5
+    if far:
+        mat = PAINT_FAR if mat == P else FAR
     parts = groups.setdefault(mat, [[], [], [], [], 0])
     pts = V(pts, dtype=float)
     u, v, _ = pts.shape
@@ -72,7 +80,17 @@ def grid(mat, c, pts, out=None, wrap=False):
     norms /= np.linalg.norm(norms, axis=1)[:, None]
     parts[0].append(p)
     parts[1].append(norms)
-    parts[2].append(np.tile(lin(c), (len(p), 1)))
+    color = np.tile(lin(c), (len(p), 1))
+    if mat in (P, PAINT_FAR):
+        x, y, z = p.T
+        # Salpicaduras de barro en el tercio bajo de puertas y paragolpes.
+        # Las coordenadas del modelo mantienen el desgaste continuo entre piezas.
+        dirt = np.clip((0.64 - y) / 0.48, 0, 1) ** 1.65
+        wheel_zone = np.exp(-((np.abs(x) - 1.35) / 0.64) ** 2)
+        mottling = 0.52 + 0.27 * np.sin(x * 9.1 + z * 4.7) * np.sin(x * 3.3 + y * 13.2)
+        coverage = (dirt * (0.43 + wheel_zone * 0.57) * mottling * 0.58)[:, None]
+        color = color * (1 - coverage) + lin(0x77695b) * coverage
+    parts[2].append(color)
     parts[3].append(faces.flatten() + parts[4])
     parts[4] += len(p)
 
@@ -129,6 +147,11 @@ def cab(x, y, s, add=0):
 def cabx(x, t, s, add=0):
     h = np.interp(x, [-1.65, -1.46, -1.16, -0.93, -0.67, -0.34, -0.08, 0.18, 0.35, 0.49, 0.68, 0.86, 1.04], [0.011, 0.11, 0.288, 0.39, 0.48, 0.516, 0.528, 0.521, 0.477, 0.398, 0.285, 0.156, 0.006])
     return cab(x, belt(x) + h * t, s, add)
+
+
+def canopy(x, u, crown, lift=0):
+    x, y, z = cabx(x, 1, 1)
+    return [x, y + crown * (1 - u * u) + lift, z * u]
 # Las variantes usan las mismas referencias de ejes, techo, ruedas y luces.
 for far in [False, True]:
     groups = {}
@@ -185,7 +208,7 @@ for far in [False, True]:
         for wx in [-1.345, 1.345]:
             N = 10 if far else 44
             profile = [(0.31, 0.709), (0.34, 0.89), (0.214, 0.939)] if far else [(0.19, 0.706), (0.285, 0.706), (0.32, 0.724), (0.339, 0.752), (0.34, 0.766), (0.332, 0.772), (0.34, 0.779), (0.34, 0.811), (0.331, 0.817), (0.34, 0.824), (0.34, 0.856), (0.331, 0.863), (0.34, 0.869), (0.339, 0.889), (0.33, 0.912), (0.311, 0.931), (0.278, 0.943), (0.24, 0.945), (0.218, 0.939), (0.209, 0.928)]
-            lathe(T, tyre, wx, 0.34, s, profile, N)
+            lathe(RUBBER, tyre, wx, 0.34, s, profile, N)
             lathe(A, 0x555b60, wx, 0.34, s, [(0.001, 0.94), (0.218, 0.94)] if far else [(0.001, 0.91), (0.204, 0.91), (0.21, 0.928), (0.22, 0.946), (0.228, 0.936), (0.229, 0.8)], N)
             if far:
                 continue
@@ -202,13 +225,21 @@ for far in [False, True]:
                 if int(round(t * 5 / pi)) % 2 == 0:
                     ell(A, chrome, wheel(0.034, 0, 0.96), [0.007, 0.007, 0.006], 6)
             for rr in [0.259, 0.301]:
-                lathe(T, 0x333437, wx, 0.34, s, [(rr - 0.002, 0.944), (rr, 0.947), (rr + 0.002, 0.944)], N)
+                lathe(RUBBER, 0x333437, wx, 0.34, s, [(rr - 0.002, 0.944), (rr, 0.947), (rr + 0.002, 0.944)], N)
     # Techo, luneta y parabrisas.
     for arr, m, c in [(xc[:6], G, smoke), (xc[5:9], P, white), (xc[8:], G, smoke)]:
-        grid(m, c, [[[x, y + (0.044 if m == P else 0.038) * (1 - u * u), z * u] for u in np.linspace(-1, 1, 5 if far else 13)] for x, y, z in [cabx(x, 1, 1) for x in arr]], [0, 1, 0])
+        grid(m, c, [[canopy(x, u, 0.044 if m == P else 0.038)
+                     for u in np.linspace(-1, 1, 5 if far else 13)] for x in arr], [0, 1, 0])
     for arr in [[x for x in xs if x < -1.65] + [-1.65], [1.04] + [x for x in xs if x > 1.04]]:
         grid(P, white, [[[edge(x, u * (F(x) - 0.093)), belt(x) + 0.042 * (1 - u * u) + 0.019 * sin(3.8 * u) ** 4 * (1 - u ** 2), u * (F(x) - 0.093)] for u in np.linspace(-1, 1, 7 if far else 21)] for x in arr], [0, 1, 0])
     if not far:
+        for offset in [-0.48, 0.49]:
+            pivot = canopy(0.973, offset, 0.038, 0.023)
+            tip = canopy(0.84, offset + 0.19, 0.038, 0.052)
+            tube(T, black, [pivot, canopy(0.909, offset + 0.12, 0.038, 0.035), tip], 0.008)
+            blade = [canopy(0.825 + 0.072 * (u - offset), u, 0.038, 0.039)
+                     for u in np.linspace(offset - 0.27, offset + 0.23, 8)]
+            tube(T, 0x272b2b, blade, 0.011)
         for s in [1, -1]:
             tube(T, black, [[edge(x, 0.65), belt(x) + 0.042 * (1 - u * u) + 0.019 * sin(3.8 * u) ** 4 * (1 - u ** 2), s * 0.65] for x in np.linspace(1.04, 2.24, 15) for u in [0.65 / (F(x) - 0.093)]], 0.005)
         # Butacas, tablero y volante.

@@ -37,7 +37,8 @@ export async function loadLitoral() {
       material.depthWrite = false;
       material.forceSinglePass = true;
     }
-    parts.push({ geometry, material, near: name.startsWith('Near_'), tint: material.name === 'Paint' });
+    const tint = material.name === 'Paint' || material.name === 'PaintFar';
+    parts.push({ geometry, material, near: name.startsWith('Near_'), tint });
   });
   parts.push(contactShadow());
 }
@@ -80,7 +81,11 @@ class Fleet {
       ball.center.copy(car.position).y += .75;
       const distance = ball.center.distanceTo(camera.position);
       if (distance > 260 * scale || !view.intersectsSphere(ball)) continue;
-      const close = distance < 18, list = close ? near : far, index = close ? n++ : f++;
+      // Usar umbrales distintos al acercarse y al alejarse para que la
+      // cámara no alterne entre ambas carrocerías a cada paso.
+      const limit = car.close === undefined ? 18 : car.close ? 20 : 17;
+      const close = car.close = distance < limit;
+      const list = close ? near : far, index = close ? n++ : f++;
       if (list[index] !== car) {
         list[index] = car;
         changed = true;
