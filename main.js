@@ -201,7 +201,6 @@ const PROXY_MAT = new THREE.MeshBasicMaterial();
 const BOXG = new THREE.BoxGeometry(1, 1, 1);
 const PBOX = new THREE.BoxGeometry(1, 1, 1), PCYL = new THREE.CylinderGeometry(1, 1, 1, 8), PSPH = new THREE.SphereGeometry(1, 10, 8);
 function proxy(geo, x, y, z, sx, sy, sz, ry = 0) { const m = new THREE.Mesh(geo, PROXY_MAT); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry; m.updateMatrixWorld(true); return m; }
-const CHUTE = GX.mergeColored([[new THREE.SphereGeometry(2.4, 24, 10, 0, Math.PI * 2, 0, 1.1), null, 0xe8463c]]);
 const glowMat = (() => { const projMat = new Map(); return (hex) => { let m = projMat.get(hex); if (!m) { m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }); projMat.set(hex, m); } return m; }; })();
 const SHELL_COLS = [0xff3b3b, 0xff9a1f, 0xffe23a, 0x3dff6e, 0x34c6ff, 0x7a5cff, 0xff4fd8];
 const SPH = new THREE.SphereGeometry(1, 12, 8);
@@ -1039,12 +1038,7 @@ function addChest(x, z, kind = 'chest', rot = rand(0, Math.PI * 2), tier = 0, yI
   else if (kind !== 'supply' && tier >= 2) { const beam = new THREE.Mesh(BEAM, beamMats[Math.min(RAR.length - 1, tier + 1)]); beam.position.y = 3; if (yIn !== undefined) { beam.scale.y = 0.45; beam.position.y = 1.35; } g.add(beam); glow.userData.beam = beam; }
   let balloon = null;
   if (kind === 'supply') {
-    balloon = new THREE.Group();
-    const dome = new THREE.Mesh(CHUTE, GX.M.fabricBalloon); dome.position.y = 4.4; dome.castShadow = true; balloon.add(dome);
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const a = V3(sx * 0.42, 0.55, sz * 0.28), b = V3(sx * 1.75, 4.6, sz * 1.75), dv = b.clone().sub(a), len = dv.length();
-      const l = new THREE.Mesh(PCYL, GX.M.chrome); l.scale.set(0.012, len, 0.012); l.position.copy(a).addScaledVector(dv, 0.5); l.quaternion.setFromUnitVectors(UP, dv.normalize()); balloon.add(l);
-    }
+    balloon = GX.makeCargoChute();
     g.add(balloon); g.position.y = y + 90;
   }
   world.add(g);
@@ -1683,11 +1677,8 @@ function iceRay(c) {
 function placeTramp(c) {
   const f = fwd(c, 2.6), x = c.pos.x + f.x, z = c.pos.z + f.z, y = groundAt(x, z, c.pos.y);
   if (Math.abs(y - c.pos.y) > 2.5) return false;
-  const g = new THREE.Group(); g.position.set(x, y, z);
-  const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.05, 28), new THREE.MeshStandardMaterial({ color: 0x1a2a4a, roughness: 0.7 })); mat.position.y = 0.55; g.add(mat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.1, 8, 30), new THREE.MeshStandardMaterial({ color: pick([0x3a8ae8, 0xe8463c, 0x4ac86a]), roughness: 0.5 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.56; g.add(rim);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, l = new THREE.Mesh(PCYL, GX.M.chrome || mat.material); l.scale.set(0.04, 0.56, 0.04); l.position.set(Math.cos(a) * 1.25, 0.28, Math.sin(a) * 1.25); g.add(l); }
-  g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  const { g, mat } = GX.makeTrampoline(pick([0x3a8ae8, 0xe8463c, 0x4ac86a]));
+  g.position.set(x, y, z);
   addProp({ type: 'tramp', x, y: y + 0.56, z, r: 1.3, life: 45, mesh: g, mat, k: 0 });
   GX.fx.puff(V3(x, y + 0.4, z), 0xd8e8f0, 2, 0.8, 0.3, 0.4);
   return true;
@@ -1702,23 +1693,17 @@ function placePortals(c) {
   const ty = groundAt(tx, tz, hit && hit.point ? hit.point.y : c.pos.y + 10);
   if (mode === 'lava' && lava && lava.on && ty < lavaY + 0.2) return false;
   const ax = c.pos.x - dh.x * 0.2, az = c.pos.z - dh.z * 0.2, ay = c.pos.y;
-  const mk = (x, y, z, col) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(dh.x, dh.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.11, 10, 36), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); ring.position.y = 1.2; g.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); disc.position.y = 1.2; g.add(disc);
-    return g;
-  };
+  const ry = Math.atan2(dh.x, dh.z);
   const A = { x: ax, y: ay, z: az }, B = { x: tx, y: ty, z: tz };
-  addProp({ type: 'portal', x: ax, y: ay, z: az, to: B, r: 1.0, life: 25, mesh: mk(ax, ay, az, PORTAL_C[0]), owner: c });
-  addProp({ type: 'portal', x: tx, y: ty, z: tz, to: A, r: 1.0, life: 25, mesh: mk(tx, ty, tz, PORTAL_C[1]), owner: c });
+  addProp({ type: 'portal', x: ax, y: ay, z: az, to: B, r: 1.0, life: 25, mesh: portalMesh(ax, ay, az, ry, PORTAL_C[0]), owner: c });
+  addProp({ type: 'portal', x: tx, y: ty, z: tz, to: A, r: 1.0, life: 25, mesh: portalMesh(tx, ty, tz, ry, PORTAL_C[1]), owner: c });
   c.portCd = 1.2;
   return true;
 }
 /* --- Portales del jugador: dos tiros, uno por cada portal --- */
 function portalMesh(x, y, z, ry, col) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.11, 10, 36), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); ring.position.y = 1.2; g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); disc.position.y = 1.2; g.add(disc);
+  const g = GX.makePortal(col);
+  g.position.set(x, y, z); g.rotation.y = ry;
   return g;
 }
 function shootPortal(c) {
@@ -2010,7 +1995,9 @@ function updateGadgetsWorld(dt) {
         }
       }
     } else if (P.type === 'portal') {
-      P.mesh.children[1].rotation.z += dt * 2; P.mesh.children[0].scale.setScalar(1 + Math.sin(time * 5) * 0.04);
+      const disc = P.mesh.children[1];
+      disc.visible = !!P.to;
+      if (disc.visible) disc.rotation.z += dt * 0.86;
       for (const c of everyone) {
         /* solo entra el que puso los portales */
         if (!P.to || !c.alive || c.state === 'blimp' || c.portCd > 0 || (P.owner && c !== P.owner)) continue;
@@ -5231,10 +5218,9 @@ function updateEsc(dt) {
 }
 
 /* --- carrera: un circuito de aros por los caminos de la isla --- */
-const RING_G = new THREE.TorusGeometry(4.6, 0.3, 10, 48);
-const RING_M = { next: new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, toneMapped: false }), soon: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), fin: new THREE.MeshBasicMaterial({ color: 0x46f2e2, transparent: true, opacity: 0.95, toneMapped: false }) };
-const PAD_G = new THREE.PlaneGeometry(2.2, 1.1); PAD_G.rotateX(-Math.PI / 2);
+let RING_G, RING_M;
 function buildRace(track = 'isla') {
+  if (!RING_G) { RING_G=GX.raceHoop(); RING_M=GX.raceSignals(); }
   const pts = [];
   if (track === 'ciudad') {
     /* vuelta a la ciudad por las calles: rectas largas y curvas en las esquinas */
@@ -5264,14 +5250,18 @@ function buildRace(track = 'isla') {
   rings[0].mesh.visible = false;
   rings[rings.length - 1].mesh.material = RING_M.fin; rings[rings.length - 1].mesh.scale.setScalar(1.25);
   /* pistas de turbo y cajas sorpresa */
-  const pads = [];
+  const pads = [], plates = [];
   rings.forEach((r, i) => {
     if (i > 0 && i % 3 === 1) for (let k = 0; k < 3; k++) {
       const x = r.x - Math.sin(r.dir) * (8 + k * 1.3), z = r.z - Math.cos(r.dir) * (8 + k * 1.3), y = groundHeight(x, z, terrainH(x, z) + 20) + 0.08;
-      const m = new THREE.Mesh(PAD_G, glowMat(0xffb020)); m.position.set(x, y, z); m.rotation.y = r.dir; world.add(m); if (k === 0) pads.push({ x: x - Math.sin(r.dir) * 1.3, z: z - Math.cos(r.dir) * 1.3, y });
+      plates.push(GX.mtx(x, y, z, 0, r.dir));
+      if (k === 0) pads.push({ x: x - Math.sin(r.dir) * 1.3, z: z - Math.cos(r.dir) * 1.3, y });
     }
     if (i > 0 && i % 4 === 2) for (const o of [-3, 0, 3]) { const x = r.x + Math.cos(r.dir) * o, z = r.z - Math.sin(r.dir) * o; boxF.add(x, groundHeight(x, z, terrainH(x, z) + 20), z, 1); }
   });
+  const padMesh = GX.racePads(plates);
+  world.add(padMesh);
+  world.addEventListener('removed', () => padMesh.dispose());
   return { rings, pads, track, phase: 'count', t: 5, t0: 0, limit: track === 'ciudad' ? 360 : 390, finished: 0, endAt: 0, rec: [], recT: 0, ghost: null, newRecord: false };
 }
 /* volver a la pista: al último aro pasado, mirando al próximo */
@@ -5359,49 +5349,67 @@ function updateRace(dt) {
 const RAFT_RING = (() => { const g = new THREE.RingGeometry(0.88, 1.22, 30); g.rotateX(-Math.PI / 2); return g; })();
 const MARK_G = (() => { const g = new THREE.RingGeometry(1.6, 2.1, 32); g.rotateX(-Math.PI / 2); return g; })();
 const BALLOON_C = [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xc84ab8, 0xff8a3a];
-// Una sola malla compartida para las vetas incandescentes de cada balsa.
-const RAFT_CRACKS = (() => {
-  const vertices = [];
-  for (let j = 0; j < 6; j++) {
-    const a = j * Math.PI / 3 + 0.23 * Math.sin(j * 9), c = Math.cos(a), s = Math.sin(a);
-    let prev;
-    for (let i = 0; i <= 8; i++) {
-      const d = i * (0.086 + 0.014 * Math.cos(j)), bend = Math.sin(i * 8.6 + j) * 0.05;
-      const w = (i === 0 || i === 8) ? 0 : 0.008 + 0.005 * Math.cos(i * 4 + j);
-      const point = offset => [c * d - s * (bend + offset), 0.382, s * d + c * (bend + offset)];
-      const pair = [point(-w), point(w)];
-      if (prev) vertices.push(...prev[0], ...prev[1], ...pair[0], ...prev[1], ...pair[1], ...pair[0]);
-      prev = pair;
+function raftGeo(r) {
+  // El disco de apoyo (0,9 r) queda inscripto en la cara plana. Solo se
+  // fractura la corona exterior. La base sigue a 70 cm del piso superior.
+  const n=24, sd=rand(0,100), positions=[], colors=[], uv=[], tint=new THREE.Color();
+  const layers=[
+    [.350,.918,0xacaaa9], [.290,.990,0xbab0a7], [.152,.981,0x86746a],
+    [.101,.931,0x55433b], [.047,.985,0x926d5b], [-.128,.949,0x795448],
+    [-.241,.896,0x53423f], [-.350,.803,0x443633],
+  ];
+  const rows=layers.map(([y,radius,color],j)=>Array.from({length:n},(_,i)=>{
+    const a=i*Math.PI*2/n;
+    const fault=Math.sin(7*a+sd)+.58*Math.sin(11*a-sd)+.42*Math.cos(3*a+sd);
+    const wave=Math.sin(4*a+sd)+.39*Math.cos(9*a+sd+j*.58);
+    const d=r*(j ? Math.min(1,radius+.019*fault+.011*Math.cos(5*a+j+sd)) : radius);
+    return [d*Math.cos(a),y+(j && j<layers.length-1 ? .038*wave : 0),d*Math.sin(a),color,.93+.12*fault];
+  }));
+  const vertex=(point,i,cap=false)=>{
+    const [x,y,z,color,gain]=point;
+    positions.push(x,y,z);
+    tint.setHex(color).multiplyScalar(gain); colors.push(tint.r,tint.g,tint.b);
+    if (cap) uv.push(x*.39+sd,z*.39);
+    else uv.push(sd+i*Math.round(r*2.5)/n,y*.46);
+  };
+  const last=rows.length-1, top=[0,.35,0,0xa29e9a,1], base=[0,-.35,0,0x443633,1];
+  for (let i=0;i<n;i++) {
+    const next=(i+1)%n;
+    vertex(top,0,true); vertex(rows[0][next],0,true); vertex(rows[0][i],0,true);
+    vertex(base,0,true); vertex(rows[last][i],0,true); vertex(rows[last][next],0,true);
+    for (let j=0;j<last;j++) {
+      const row=rows[j], below=rows[j+1];
+      vertex(row[i],i); vertex(row[next],i+1); vertex(below[i],i);
+      vertex(row[next],i+1); vertex(below[next],i+1); vertex(below[i],i);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  return g;
-})();
-function raftGeo(r) {
-  const g = new THREE.CylinderGeometry(r, r * 0.8, 0.7, 24, 2);
-  const { position: p, uv, normal } = g.attributes, sd = rand(0, 100);
-  const col = new Float32Array(p.count * 3), tint = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x);
-    const ridge = Math.sin(a * 3 + sd) * 0.07 + Math.sin(a * 5 + sd * 2) * 0.05 + Math.sin(a * 11 + sd) * 0.04;
-    const k = 1 + ridge + (Math.abs(y) < 0.1 ? 0.12 : 0);
-    p.setXYZ(i, x * k, y + (x || z ? Math.sin(a * 4 + sd) * 0.03 : 0), z * k);
-    if (Math.abs(normal.getY(i)) > 0.8) uv.setXY(i, x * 0.41 + sd, z * 0.41);
-    else uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 0.42);
-    tint.setHex(y > 0 ? 0xb8aaa1 : 0x675047).multiplyScalar(0.92 + ridge);
-    tint.toArray(col, i * 3);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  return geo;
+}
+let raftEyes;
+function raftAnchors() {
+  // En las balsas lanzadas desde arriba las cinco argollas giran con la carga.
+  if (!raftEyes) {
+    const parts=[], lug=new THREE.TorusGeometry(.056,.014,4,10);
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*.4+.21, x=1.44525*Math.cos(a), z=1.44525*Math.sin(a);
+      parts.push([BOXG,GX.mtx(x,.357,z,0,-a,0,.171,.028,.094),0x503f33]);
+      parts.push([lug,GX.mtx(x,.385,z,0,-a),0xb39e7e]);
+    }
+    raftEyes=GX.mergeColored(parts);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals(); return g;
+  return new THREE.Mesh(raftEyes,GX.M.paintFlat);
 }
 function makeRaft(x, z, r, opt = {}) {
   const R = { x, z, r, r2: (r * 0.9) ** 2, vx: 0, vz: 0, base: -50, top: -50, float: false, life: opt.life ?? rand(75, 140), sink: 0, ph: rand(0, 6.28), cur: rand(0, 6.28), fall: opt.fall || 0, warned: false };
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(raftGeo(r), GX.M.rock); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
-  R.glow = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
-  const fissures = new THREE.Mesh(RAFT_CRACKS, R.glow);
-  fissures.scale.set(r, 1, r); fissures.rotation.y = R.ph; g.add(fissures);
+  R.glow = GX.raftMaterial();
+  const rock = new THREE.Mesh(raftGeo(r), R.glow); rock.castShadow = true; rock.receiveShadow = true; g.add(rock);
+  if (R.fall) g.add(raftAnchors());
   R.ringM = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   R.ring = new THREE.Mesh(RAFT_RING, R.ringM); R.ring.scale.setScalar(r); R.ring.renderOrder = 3; g.add(R.ring);
   R.mesh = g; world.add(g); rafts.push(R); return R;
@@ -5437,7 +5445,7 @@ function updateRafts(dt) {
     if (R.float) { m.rotation.x = Math.sin(time * 1.1 + R.ph) * 0.025; m.rotation.z = Math.cos(time * 0.9 + R.ph) * 0.025; m.rotation.y += dt * 0.04; }
     const warn = R.float && R.life < 10;
     R.ring.visible = R.float; R.ring.position.y = lavaY + 0.06 - (base + 0.35);
-    R.glow.opacity = warn ? 0.55 + Math.sin(time * 9) * 0.4 : R.float ? 0.5 : 0.25;
+    R.glow.emissiveIntensity = warn ? 0.55 + Math.sin(time * 9) * 0.4 : R.float ? 0.5 : 0.075;
     R.ringM.opacity = warn ? 0.9 : 0.5;
     if (warn && Math.random() < dt * 6) GX.fx.sparks(V3(R.x + rand(-R.r, R.r) * 0.7, lavaY + 0.2, R.z + rand(-R.r, R.r) * 0.7), 3, 0xff7a20, 1.4, 0.1, -2, 0.8);
     if (warn && !R.warned && player && player.raft === R) { R.warned = true; banner('¡Tu balsa se hunde!', 2.2, 'rsb', 'Saltá a otra balsa o a tierra firme'); }
@@ -5464,9 +5472,7 @@ function skyDrop() {
     g.add(GX.makeBalloons(true));
   } else {
     const cr = new THREE.Mesh(GX.itemGeo({ kind: 'caja' }), GX.M.weapon); cr.scale.setScalar(1.25); cr.castShadow = true; g.add(cr); D.crate = cr;
-    const ca = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: pick(BALLOON_C), roughness: 0.6, side: THREE.DoubleSide })); ca.scale.y = 0.6; ca.position.y = 3.4; g.add(ca); D.canopy = ca;
-    const pts = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; pts.push(V3(Math.cos(a) * 1.65, 3.42, Math.sin(a) * 1.65), V3(0, 0.6, 0)); }
-    const ln = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xeeeeee })); g.add(ln); D.lines = ln;
+    D.canopy = GX.makeCargoChute(true, pick(BALLOON_C)); g.add(D.canopy);
   }
   world.add(g); D.mesh = g; drops.push(D);
   if (player && player.alive && Math.hypot(x - player.pos.x, z - player.pos.z) < 60) feed(raft ? 'Baja una balsa con globos cerca tuyo' : 'Cae una caja con paracaídas cerca tuyo', true);
@@ -5478,15 +5484,18 @@ function updateDrops(dt) {
     D.mark.position.set(D.x, Math.max(terrainH(D.x, D.z), lavaY) + 0.12, D.z); D.mark.material.opacity = D.state ? 0 : 0.35 + Math.sin(D.t * 6) * 0.25; D.mark.visible = !D.state;
     if (!D.state) {
       D.y = Math.max(floor, D.y + D.vy * dt); D.mesh.position.set(D.x, D.y, D.z); D.mesh.rotation.y += dt * 0.4;
-      if (D.kind === 'raft') D.raft.mesh.position.set(D.x, D.y + 0.35, D.z);
+      if (D.kind === 'raft') {
+        D.raft.mesh.position.set(D.x, D.y + 0.35, D.z);
+        D.raft.mesh.rotation.y = D.mesh.rotation.y;
+      }
       if (D.y <= floor + 0.01) {
         D.state = 'landed'; D.t = 0;
         const onLava = floor > ground + 0.05, P = V3(D.x, floor + 0.3, D.z), loud = player && Math.hypot(D.x - player.pos.x, D.z - player.pos.z) < 45;
         if (onLava) { GX.fx.sparks(P, 26, 0xff8a2a, 7, 0.16, 6, 1.0); GX.fx.puff(P, 0x3a2e28, 2.6, 2.4, 1, 0.5); } else GX.fx.puff(P, 0xc8b89a, 3, 1.6, 0.6, 0.5);
         if (loud) sTone(onLava ? 160 : 220, 0.18, 0.08, 'triangle');
         if (D.kind === 'raft') { D.raft.fall = 0; D.raft.base = floor; D.raft.mesh.position.y = floor + 0.35; }
-        else if (!onLava) { D.state = 'done'; D.mesh.remove(D.canopy); D.mesh.remove(D.lines); spawnLoot(makeGadget(D.type), D.x, D.z, ground); D.mesh.visible = false; }
-        else { D.mesh.remove(D.canopy); D.mesh.remove(D.lines); D.float = true; }
+        else if (!onLava) { D.state = 'done'; D.mesh.remove(D.canopy); spawnLoot(makeGadget(D.type), D.x, D.z, ground); D.mesh.visible = false; }
+        else { D.mesh.remove(D.canopy); D.float = true; }
       }
     } else if (D.kind === 'raft') {
       for (const o of D.mesh.children) o.position.y += dt * 3.2;
