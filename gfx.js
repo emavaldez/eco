@@ -3469,6 +3469,77 @@ export function raceSignals() {
   return {next,soon:signal(0xffffff,1.15),fin:signal(0x46f2e2,3.3,true)};
 }
 
+// Turbo de Carrera. El vértice del chevrón apunta hacia +Z local, en el
+// sentido de avance. La base del bisel queda a la altura del camino.
+let padPlate, padRubber;
+export function racePads(transforms) {
+  if (!padPlate) {
+    const positions=[], uv=[], indices=[];
+    const corners=(w,d,c)=>[[-w,-d+c],[-w,d-c],[-w+c,d],[w-c,d],[w,d-c],[w,-d+c],[w-c,-d],[-w+c,-d]];
+    const top=corners(1.055,.505,.064), base=corners(1.1,.55,.084);
+    for (const [x,z] of top) {
+      positions.push(x,0,z);
+      uv.push(.5+x/2.11,.5+z/1.01);
+    }
+    for (let i=1;i<7;i++) indices.push(0,i,i+1);
+    for (let i=0;i<8;i++) {
+      const k=positions.length/3, j=(i+1)%8;
+      for (const side of [i,j]) {
+        positions.push(top[side][0],0,top[side][1],base[side][0],-.08,base[side][1]);
+        uv.push(side===i ? .1 : .9,.018,side===i ? .1 : .9,.001);
+      }
+      indices.push(k,k+1,k+2,k+1,k+3,k+2);
+    }
+    padPlate=new THREE.BufferGeometry();
+    padPlate.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    padPlate.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    padPlate.setIndex(indices); padPlate.computeVertexNormals();
+    const paint=(light)=>{
+      const cv=document.createElement('canvas'); cv.width=512; cv.height=256;
+      const ctx=cv.getContext('2d');
+      ctx.fillStyle=light ? '#000' : '#262a2b'; ctx.fillRect(0,0,512,256);
+      if (!light) {
+        ctx.fillStyle='#747879'; ctx.fillRect(3,4,506,248);
+        ctx.fillStyle='#171a1b'; ctx.fillRect(10,11,492,234);
+        // Relieve estriado y tornillos avellanados en los carriles laterales.
+        for (let i=0;i<45;i++) {
+          ctx.fillStyle='#34383a'; ctx.fillRect(39,15+i*5,434,3);
+        }
+        for (const x of [23,489]) for (const y of [25,128,231]) {
+          for (const [rad,col] of [[9,'#080b0d'],[6,'#a2a5a3'],[3,'#333738']]) {
+            ctx.fillStyle=col; ctx.beginPath(); ctx.arc(x,y,rad,0,2*Math.PI); ctx.fill();
+          }
+        }
+      }
+      ctx.fillStyle=light ? '#dfdfdf' : '#ec840d';
+      for (const x of [17,483]) for (const y of [42,145]) ctx.fillRect(x,y,12,70);
+      const chevron=(offset,height,col)=>{
+        ctx.fillStyle=col; ctx.beginPath();
+        ctx.moveTo(44,offset+99); ctx.lineTo(256,offset); ctx.lineTo(468,offset+99);
+        ctx.lineTo(468,offset+99+height); ctx.lineTo(256,offset+height);
+        ctx.lineTo(44,offset+99+height); ctx.closePath(); ctx.fill();
+      };
+      chevron(19,90,light ? '#f2f2f2' : '#ef941a');
+      chevron(20,7,light ? '#fff' : '#ffd275');
+      chevron(124,14,light ? '#b7b7b7' : '#d57a12');
+      for (let i=0;i<4200;i++) {
+        ctx.fillStyle=light ? 'rgba(0,0,0,.18)' : 'rgba(17,16,13,.23)';
+        ctx.fillRect(h1(i*3)*512,h1(i*3+1)*256,1+h1(i*3+2)*4,1);
+      }
+      const texture=new THREE.CanvasTexture(cv);
+      if (!light) texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=ANISO;
+      return texture;
+    };
+    padRubber=new THREE.MeshStandardMaterial({map:paint(false),emissiveMap:paint(true),
+      emissive:0xffa015,emissiveIntensity:1.92,roughness:.72,metalness:.12,toneMapped:false});
+  }
+  const pads=new THREE.InstancedMesh(padPlate,padRubber,transforms.length);
+  pads.name='Placas de turbo';
+  transforms.forEach((matrix,i)=>pads.setMatrixAt(i,matrix));
+  return pads;
+}
+
 /* ---------- lava que sube (modo "El piso es lava") ---------- */
 // Las cavidades del basalto comparten mapa de normales y oclusión. Se crea
 // al ver la primera balsa, sin consumir la semilla de la partida.
@@ -5825,6 +5896,167 @@ export function makeBalloons(raft=false) {
   g.add(bunch,new THREE.Mesh(balloonHarness,M.paintFlat));
   return g;
 }
+// Un bastidor por color para los dos modos de disparo. Los LED quedan
+// enrasados con la carcasa y se ven desde ambas entradas.
+const portalFrames=new Map();
+let portalFilm, portalCircle;
+function portalFrame(color) {
+  const parts=[], light=GLW(color,3.2), steel=0xa7b0b3, dark=0x273239;
+  const band=(profile,tint,finish)=>{
+    const shape=new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)),36);
+    parts.push([shape,mtx(0,0,0,Math.PI/2),tint,finish]);
+  };
+  band([[.966,.104],[.94,.066],[.94,-.066],[.966,-.104]],dark,MET);
+  band([[.966,-.104],[1.06,-.104]],light,0);
+  band([[1.06,-.104],[1.116,-.104],[1.16,-.056]],0xd2d5cf,PNT);
+  band([[1.16,-.056],[1.16,.056]],dark,RUB);
+  band([[1.16,.056],[1.116,.104],[1.06,.104]],0xd2d5cf,PNT);
+  band([[1.06,.104],[.966,.104]],light,0);
+  for (let i=0;i<12;i++) {
+    const a=i*Math.PI/6, x=Math.cos(a), y=Math.sin(a);
+    parts.push([BOXG,mtx(x*1.061,y*1.061,0,0,0,a,.208,.058,.225),dark,RUB]);
+    if (i%3===0) {
+      parts.push([BOXG,mtx(x*1.088,y*1.088,0,0,0,a,.147,.138,.243),steel,ALLOY]);
+      parts.push([BOXG,mtx(x*1.094,y*1.094,0,0,0,a,.065,.086,.248),light,0]);
+    }
+  }
+  // Dos apoyos cortos. La abertura permanece a 1,20 m sobre el piso.
+  for (const side of [-1,1]) {
+    parts.push([BOXG,mtx(.37*side,-1.165,0,0,0,0,.284,.07,.382),dark,RUB]);
+    parts.push([BOXG,mtx(.37*side,-1.091,0,0,0,-side*.31,.134,.168,.2),steel,MET]);
+  }
+  return mergeTagged(parts);
+}
+function portalTexture() {
+  // Vetas de luz en una sola muestra de textura. El centro translúcido
+  // deja ver al jugador al cruzar, el borde se funde con el aro iluminado.
+  const n=256, data=new Uint8Array(n*n*4);
+  for (let j=0;j<n;j++) for (let i=0;i<n;i++) {
+    const x=(i+.5)*2/n-1, y=(j+.5)*2/n-1, r=Math.hypot(x,y), a=Math.atan2(y,x);
+    const warp=r+.036*Math.sin(3*a+8*r)+.014*Math.sin(6*a-19*r);
+    const curl=.5+.5*Math.sin(32*warp+2*a);
+    const veins=(.5+.5*Math.sin(82*warp-3*a))*curl;
+    const edge=smooth(.61,.97,r);
+    const glow=.12+(.16*curl*curl+.31*veins**4)*smooth(.05,.44,r)+.68*edge;
+    const k=4*(j*n+i);
+    data[k]=data[k+1]=data[k+2]=150+105*edge;
+    data[k+3]=255*Math.min(1,glow)*(1-smooth(.97,1,r));
+  }
+  const map=new THREE.DataTexture(data,n,n);
+  map.generateMipmaps=true; map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter; map.needsUpdate=true;
+  return map;
+}
+export function makePortal(color) {
+  if (!portalFilm) {
+    portalFilm=portalTexture();
+    portalCircle=new THREE.CircleGeometry(1,36);
+  }
+  if (!portalFrames.has(color)) {
+    const membrane=new THREE.MeshBasicMaterial({
+      color:new THREE.Color(color).multiplyScalar(2.1),map:portalFilm,
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false
+    });
+    membrane.forceSinglePass=true;
+    portalFrames.set(color,{frame:portalFrame(color),membrane});
+  }
+  const {frame,membrane}=portalFrames.get(color);
+  const g=new THREE.Group(), rim=new THREE.Mesh(frame,M.weapon), disc=new THREE.Mesh(portalCircle,membrane);
+  rim.position.y=disc.position.y=1.2;
+  rim.name='Marco'; disc.name='Membrana'; disc.visible=false;
+  g.add(rim,disc);
+  return g;
+}
+
+// Mismo perfil de protección y bastidor en la mano y en la pista.
+function trampolineFrame(parts, color, small) {
+  const legs=0x929b9e, rubber=0x242932;
+  const pad=[[1.244,.5],[1.408,.49],[1.45,.521],[1.449,.595],[1.403,.636],
+    [1.282,.636],[1.236,.6],[1.244,.5]].map(([r,y])=>new THREE.Vector2(r,y));
+  parts.push([new THREE.LatheGeometry(pad,small ? 20 : 36),mtx(),color,PLA]);
+  const post=new THREE.CylinderGeometry(.04,.04,.47,6,1,true);
+  const foot=new THREE.CylinderGeometry(.061,.073,.068,6);
+  const bar=new THREE.CylinderGeometry(.037,.037,1.31,6,1,true);
+  for (let i=0;i<6;i++) {
+    const a=i*Math.PI/3, x=Math.sin(a)*1.31, z=Math.cos(a)*1.31;
+    parts.push([post,mtx(x,.29,z),legs,MET]);
+    parts.push([foot,mtx(x,.034,z),rubber,RUB]);
+    if (i%2===0) {
+      const angle=a+Math.PI/6;
+      parts.push([bar,mtx(Math.sin(angle)*1.134,.06,Math.cos(angle)*1.134,0,angle,Math.PI/2),legs,MET]);
+    }
+    if (!small) parts.push([BOXG,mtx(x,.64,z,0,a,0,.052,.012,.143),rubber,RUB]);
+  }
+  if (small) {
+    parts.push([new THREE.CylinderGeometry(1.244,1.244,.023,24),mtx(0,.55,0),0x192844,RUB]);
+    for (const a of [0,Math.PI/2]) parts.push([BOXG,mtx(0,.565,0,0,a,0,.43,.008,.088),0xe7d6b2,FIBER]);
+    const scale=mtx(0,-.099,0,0,0,0,.116,.215,.116);
+    for (const part of parts) part[1].premultiply(scale);
+    return;
+  }
+  const wire=[];
+  for (let i=0;i<=10;i++) {
+    const a=i*Math.PI*.5, r=i && i<10 ? .021 : 0;
+    wire.push(new THREE.Vector3(r*Math.cos(a),.555+r*Math.sin(a),1.127+i*.014));
+  }
+  const spring=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire),10,.007,3);
+  for (let i=0;i<12;i++) parts.push([spring,mtx(0,0,0,0,i*Math.PI/6),0xc7c5b8,ALLOY]);
+}
+let trampolineBed;
+const trampolineFrames=new Map();
+function makeTrampolineBed() {
+  const cv=document.createElement('canvas'); cv.width=cv.height=512;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#1a2a4a'; ctx.fillRect(0,0,512,512);
+  ctx.translate(256,256);
+  ctx.fillStyle='#e3d9c2'; ctx.fillRect(-47,-8,94,16); ctx.fillRect(-8,-47,16,94);
+  for (const [r,w,c] of [[244,24,'#0c1929'],[214,6,'#a0b6bf'],[224,2,'#708794'],[239,2,'#a1a294'],[249,2,'#a1a294']]) {
+    if (r===239) ctx.setLineDash([4,4]);
+    ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(0,0,0,.15)';
+  for (let i=-256;i<256;i+=4) { ctx.fillRect(i,-256,1,512); ctx.fillRect(-256,i,512,1); }
+  const map=new THREE.CanvasTexture(cv); map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=ANISO;
+  const material=new THREE.MeshStandardMaterial({map,normalMap:T.fabric.nmap,normalScale:new THREE.Vector2(.34,.34),roughness:.85,side:THREE.DoubleSide});
+  // El centro sigue a P.mat; la compensación radial mantiene el borde
+  // unido al bastidor durante los 25 cm de flexión.
+  const p=[0,.005,0], uv=[.5,.5], bend=[0,0,0], normals=[0,0,0], indices=[], n=36;
+  for (let ring=1;ring<=4;ring++) for (let i=0;i<n;i++) {
+    const t=ring/4, a=i*2*Math.PI/n, x=t*Math.sin(a), z=t*Math.cos(a);
+    p.push(x*1.15,.005,z*1.15); uv.push(.5+x*.5,.5+z*.5); bend.push(0,.25*t*t,0);
+    const slope=.5/1.15, inv=1/Math.hypot(1,t*slope);
+    normals.push(-x*slope*inv,inv-1,-z*slope*inv);
+    const j=1+(ring-1)*n+i, next=1+(ring-1)*n+(i+1)%n;
+    if (ring===1) indices.push(0,j,next);
+    else indices.push(j-n,j,next,next,next-n,j-n);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  geo.morphTargetsRelative=true;
+  geo.morphAttributes.position=[new THREE.Float32BufferAttribute(bend,3)];
+  geo.morphAttributes.normal=[new THREE.Float32BufferAttribute(normals,3)];
+  return new THREE.Mesh(geo,material);
+}
+function flexTrampoline() {
+  this.morphTargetInfluences[0]=clamp((.55-this.position.y)*4,0,1);
+}
+export function makeTrampoline(color) {
+  let frame=trampolineFrames.get(color);
+  if (!frame) {
+    const parts=[];
+    trampolineFrame(parts,color,false);
+    frame=mergeTagged(parts);
+    trampolineFrames.set(color,frame);
+  }
+  if (!trampolineBed) trampolineBed=makeTrampolineBed();
+  const g=new THREE.Group(), mat=trampolineBed.clone(), support=new THREE.Mesh(frame,M.weapon);
+  mat.name='Lona'; mat.position.y=.55;
+  mat.onBeforeRender=mat.onBeforeShadow=flexTrampoline;
+  for (const mesh of [mat,support]) { mesh.castShadow=mesh.receiveShadow=true; g.add(mesh); }
+  return {g,mat};
+}
 // Piezas de equipo visibles como recogibles y en el inventario.
 function detailedEquipment(type, parts, fabric = 0xb7372b) {
   const add = (geo, color, material, ...transform) => parts.push([geo, mtx(...transform), color, material]);
@@ -5833,7 +6065,9 @@ function detailedEquipment(type, parts, fabric = 0xb7372b) {
   const ring = (x,y,z,r,t,c,m=MET, angle=Math.PI/2) => add(new THREE.TorusGeometry(r,t,5,20),c,m,x,y,z,angle);
   const box = (x,y,z,w,h,d,c,m=PNT,rx=0,ry=0,rz=0) => add(BOXG,c,m,x,y,z,rx,ry,rz,w,h,d);
   const graphite = 0x323638, alloy = 0xaeb3af, pale = 0xe5dcc6;
-  if (type === 'globos') {
+  if (type === 'trampolin') {
+    trampolineFrame(parts,0x3a8ae8,true);
+  } else if (type === 'globos') {
     balloonParts(parts);
   } else if (type === 'turbo') {
     round(0,-.035,.02,.102,.034,.257,0xd1c6b6,RUB,.012);
@@ -6294,7 +6528,6 @@ function gadgetGeo(t, P, B, C) {
   else if (t === 'jetpack') { B(0, 0, -0.02, 0.2, 0.22, 0.08, 0x3a3f44); for (const sx of [-1, 1]) { Cy(sx * 0.06, 0, 0.04, 0.045, 0.24, chrome); P.push([new THREE.ConeGeometry(0.04, 0.06, 12), mtx(sx * 0.06, -0.15, 0.04, Math.PI), GLW(0xff9a2a, 2)]); } B(0, 0.08, -0.02, 0.21, 0.02, 0.085, 0xe8463c); }
   else if (t === 'alas') { for (const sx of [-1, 1]) { B(sx * 0.13, 0.03, 0, 0.24, 0.015, 0.12, 0xf4f6f8, 0); B(sx * 0.13, 0.04, 0, 0.22, 0.004, 0.1, GLW(0x9ad8ff, 1.2)); } Cy(0, 0, 0, 0.03, 0.08, 0xe0b040); }
   else if (t === 'hielo') { Cy(0, -0.1, 0, 0.022, 0.26, 0xd8dde2); Tz(0, 0.03, 0, 0.035, 0.008, 0x9fe8ff, Math.PI / 2); P.push([new THREE.OctahedronGeometry(0.07, 0), mtx(0, 0.12, 0, 0, 0.4, 0, 1, 1.6, 1), GLW(0x9fe8ff, 1.8)]); for (let i = 0; i < 3; i++) { const a = i * 2.1; P.push([new THREE.OctahedronGeometry(0.025, 0), mtx(Math.cos(a) * 0.06, 0.05, Math.sin(a) * 0.06, 0, a, 0.5, 1, 1.8, 1), GLW(0xcff6ff, 1.4)]); } }
-  else if (t === 'trampolin') { Cy(0, 0.03, 0, 0.15, 0.012, 0x1a2a4a, 24); Tz(0, 0.035, 0, 0.155, 0.014, 0x3a8ae8, Math.PI / 2); for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; Cy(Math.cos(a) * 0.14, -0.04, Math.sin(a) * 0.14, 0.008, 0.13, chrome, 8); } }
   else if (t === 'portal') { Tz(-0.04, 0, 0, 0.1, 0.018, GLW(0xff8a2a, 2.2)); Tz(0.04, 0, 0, 0.1, 0.018, GLW(0x3aa8ff, 2.2), 0); P.push([new THREE.CircleGeometry(0.085, 20), mtx(-0.04, 0, 0.001), GLW(0xffc890, 1)]); }
   else if (t === 'nube') { S(0, 0, 0, 0.09, 0xffffff); S(-0.08, -0.02, 0, 0.065, 0xf4f6f8); S(0.08, -0.02, 0, 0.07, 0xf4f6f8); S(0.03, 0.05, 0.02, 0.06, 0xffffff); }
   else if (t === 'iman') { P.push([new THREE.TorusGeometry(0.09, 0.035, 10, 20, Math.PI), mtx(0, 0.03, 0, 0, 0, 0), 0xe8463c]); for (const sx of [-1, 1]) B(sx * 0.09, -0.04, 0, 0.07, 0.08, 0.07, chrome); }

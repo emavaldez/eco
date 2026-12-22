@@ -1620,11 +1620,8 @@ function iceRay(c) {
 function placeTramp(c) {
   const f = fwd(c, 2.6), x = c.pos.x + f.x, z = c.pos.z + f.z, y = groundAt(x, z, c.pos.y);
   if (Math.abs(y - c.pos.y) > 2.5) return false;
-  const g = new THREE.Group(); g.position.set(x, y, z);
-  const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.05, 28), new THREE.MeshStandardMaterial({ color: 0x1a2a4a, roughness: 0.7 })); mat.position.y = 0.55; g.add(mat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.1, 8, 30), new THREE.MeshStandardMaterial({ color: pick([0x3a8ae8, 0xe8463c, 0x4ac86a]), roughness: 0.5 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.56; g.add(rim);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, l = new THREE.Mesh(PCYL, GX.M.chrome || mat.material); l.scale.set(0.04, 0.56, 0.04); l.position.set(Math.cos(a) * 1.25, 0.28, Math.sin(a) * 1.25); g.add(l); }
-  g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  const { g, mat } = GX.makeTrampoline(pick([0x3a8ae8, 0xe8463c, 0x4ac86a]));
+  g.position.set(x, y, z);
   addProp({ type: 'tramp', x, y: y + 0.56, z, r: 1.3, life: 45, mesh: g, mat, k: 0 });
   GX.fx.puff(V3(x, y + 0.4, z), 0xd8e8f0, 2, 0.8, 0.3, 0.4);
   return true;
@@ -1639,23 +1636,17 @@ function placePortals(c) {
   const ty = groundAt(tx, tz, hit && hit.point ? hit.point.y : c.pos.y + 10);
   if (mode === 'lava' && lava && lava.on && ty < lavaY + 0.2) return false;
   const ax = c.pos.x - dh.x * 0.2, az = c.pos.z - dh.z * 0.2, ay = c.pos.y;
-  const mk = (x, y, z, col) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(dh.x, dh.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.11, 10, 36), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); ring.position.y = 1.2; g.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); disc.position.y = 1.2; g.add(disc);
-    return g;
-  };
+  const ry = Math.atan2(dh.x, dh.z);
   const A = { x: ax, y: ay, z: az }, B = { x: tx, y: ty, z: tz };
-  addProp({ type: 'portal', x: ax, y: ay, z: az, to: B, r: 1.0, life: 25, mesh: mk(ax, ay, az, PORTAL_C[0]), owner: c });
-  addProp({ type: 'portal', x: tx, y: ty, z: tz, to: A, r: 1.0, life: 25, mesh: mk(tx, ty, tz, PORTAL_C[1]), owner: c });
+  addProp({ type: 'portal', x: ax, y: ay, z: az, to: B, r: 1.0, life: 25, mesh: portalMesh(ax, ay, az, ry, PORTAL_C[0]), owner: c });
+  addProp({ type: 'portal', x: tx, y: ty, z: tz, to: A, r: 1.0, life: 25, mesh: portalMesh(tx, ty, tz, ry, PORTAL_C[1]), owner: c });
   c.portCd = 1.2;
   return true;
 }
 /* --- Portales del jugador: dos tiros, uno por cada portal --- */
 function portalMesh(x, y, z, ry, col) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.11, 10, 36), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); ring.position.y = 1.2; g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); disc.position.y = 1.2; g.add(disc);
+  const g = GX.makePortal(col);
+  g.position.set(x, y, z); g.rotation.y = ry;
   return g;
 }
 function shootPortal(c) {
@@ -1944,7 +1935,9 @@ function updateGadgetsWorld(dt) {
         }
       }
     } else if (P.type === 'portal') {
-      P.mesh.children[1].rotation.z += dt * 2; P.mesh.children[0].scale.setScalar(1 + Math.sin(time * 5) * 0.04);
+      const disc = P.mesh.children[1];
+      disc.visible = !!P.to;
+      if (disc.visible) disc.rotation.z += dt * 0.86;
       for (const c of everyone) {
         /* solo entra el que puso los portales */
         if (!P.to || !c.alive || c.state === 'blimp' || c.portCd > 0 || (P.owner && c !== P.owner)) continue;
@@ -4544,7 +4537,6 @@ function updateEsc(dt) {
 
 /* --- carrera: un circuito de aros por los caminos de la isla --- */
 let RING_G, RING_M;
-const PAD_G = new THREE.PlaneGeometry(2.2, 1.1); PAD_G.rotateX(-Math.PI / 2);
 function buildRace(track = 'isla') {
   if (!RING_G) { RING_G=GX.raceHoop(); RING_M=GX.raceSignals(); }
   const pts = [];
@@ -4576,14 +4568,18 @@ function buildRace(track = 'isla') {
   rings[0].mesh.visible = false;
   rings[rings.length - 1].mesh.material = RING_M.fin; rings[rings.length - 1].mesh.scale.setScalar(1.25);
   /* pistas de turbo y cajas sorpresa */
-  const pads = [];
+  const pads = [], plates = [];
   rings.forEach((r, i) => {
     if (i > 0 && i % 3 === 1) for (let k = 0; k < 3; k++) {
       const x = r.x - Math.sin(r.dir) * (8 + k * 1.3), z = r.z - Math.cos(r.dir) * (8 + k * 1.3), y = groundHeight(x, z, terrainH(x, z) + 20) + 0.08;
-      const m = new THREE.Mesh(PAD_G, glowMat(0xffb020)); m.position.set(x, y, z); m.rotation.y = r.dir; world.add(m); if (k === 0) pads.push({ x: x - Math.sin(r.dir) * 1.3, z: z - Math.cos(r.dir) * 1.3, y });
+      plates.push(GX.mtx(x, y, z, 0, r.dir));
+      if (k === 0) pads.push({ x: x - Math.sin(r.dir) * 1.3, z: z - Math.cos(r.dir) * 1.3, y });
     }
     if (i > 0 && i % 4 === 2) for (const o of [-3, 0, 3]) { const x = r.x + Math.cos(r.dir) * o, z = r.z - Math.sin(r.dir) * o; boxF.add(x, groundHeight(x, z, terrainH(x, z) + 20), z, 1); }
   });
+  const padMesh = GX.racePads(plates);
+  world.add(padMesh);
+  world.addEventListener('removed', () => padMesh.dispose());
   return { rings, pads, track, phase: 'count', t: 5, t0: 0, limit: track === 'ciudad' ? 360 : 390, finished: 0, endAt: 0, rec: [], recT: 0, ghost: null, newRecord: false };
 }
 /* volver a la pista: al último aro pasado, mirando al próximo */
