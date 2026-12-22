@@ -20,7 +20,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
-import { WORLD, terrainH, terrainNormalY, splatAt, fbm2, clamp, lerp, smooth } from './terrain.js';
+import { WORLD, WORLD_KIND, terrainH, terrainNormalY, splatAt, fbm2, clamp, lerp, smooth } from './terrain.js';
 
 /* ---------- renderer, escena, cámara ---------- */
 export const canvas = document.getElementById('c');
@@ -4424,6 +4424,7 @@ function makeMannequin(pal, holo = false) {
   const toolMount = G(); toolMount.position.set(0, -0.27, 0.02); elR.add(toolMount);
   const tool = new THREE.Mesh(itemGeo({ kind: 'p' }), holo ? M.holo : M.weapon); tool.rotation.x = Math.PI / 2; tool.castShadow = !holo; toolMount.add(tool);
   const glider = makeGlider(pal); root.add(glider);
+  root.userData.shadowR = 3.2; root.userData.shadowY = 1.1;
   return { root, body, hips, spine, neck, shL, elL, shR, elR, thL, knL, thR, knR, gunMount, gun, tool, glider, gunKey: '' };
 }
 function setHeldMannequin(H, item) {
@@ -4478,7 +4479,7 @@ function poseMannequin(H, s) {
 
 /* ---------- personajes realistas: modelos con esqueleto y animaciones capturadas ---------- */
 const HUM = { ready: false };
-const distantSkins = new WeakMap();
+const distantSkins = new WeakMap(), skinLods = new WeakMap();
 let skinsRequested = false;
 // En Baja cada cuerpo comparte un segundo índice entre todos sus clones.
 // Los vértices originales conservan su UV, pesos, huesos y animación.
@@ -4496,15 +4497,28 @@ async function prepareDistantSkins() {
       if (geo.groups.length || Object.keys(geo.morphAttributes).length || pos.isInterleavedBufferAttribute) return;
       if (geo.index?.count > 3000 && pos.array instanceof Float32Array) originals.add(geo);
     });
-    for (const geo of originals) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-      const index = geo.index.array;
-      const triangles = Math.floor(index.length / 3 * 0.1);
-      const [reduced] = MeshoptSimplifier.simplify(index, geo.attributes.position.array, 3, triangles * 3, 0.015);
+    const reduce = (geo, ratio, err) => {
+      const index = geo.index.array, triangles = Math.floor(index.length / 3 * ratio);
+      const [reduced, got] = MeshoptSimplifier.simplify(index, geo.attributes.position.array, 3, triangles * 3, err);
+      if (reduced.length > index.length * 0.85) return null; /* no ahorra nada: se queda el original */
       const lod = new THREE.BufferGeometry();
       for (const [key, attr] of Object.entries(geo.attributes)) lod.setAttribute(key, attr);
       lod.setIndex(new THREE.BufferAttribute(reduced, 1));
-      distantSkins.set(geo, lod);
+      lod.boundingSphere = geo.boundingSphere; lod.boundingBox = geo.boundingBox; lod.userData.shared = true;
+      lod.userData.err = got;
+      return lod;
+    };
+    /* distancia desde la que el error de forma mide menos de 0,2 píxeles en Alta
+       (cuerpo de ~1,9 m, 1620 píxeles de alto, 72° de campo visual) */
+    const safeD = (lod, min) => Math.max(min, (lod.userData.err || 0) * 1.9 * (1620 / (2 * Math.tan(THREE.MathUtils.degToRad(36)))) / 0.2);
+    for (const geo of originals) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const far = reduce(geo, 0.1, 0.015); if (far) distantSkins.set(geo, far);
+      /* Alta y Media: dos niveles cuyo error de forma queda por debajo de un cuarto de píxel
+         a la distancia en que se usan (7 mm desde 36 m y 18 mm desde 95 m) */
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const l1 = reduce(geo, 0.4, 0.004), l2 = reduce(geo, 0.15, 0.01);
+      if (l1) { const d1 = safeD(l1, 20); skinLods.set(geo, { l1, d1, l2: l2 || l1, d2: l2 ? Math.max(d1 + 15, safeD(l2, 45)) : Infinity }); }
     }
   } catch (e) { console.warn('ECO: se mantienen los modelos completos a distancia', e); }
 }
@@ -5232,8 +5246,10 @@ function avatarMaterial(body, mat, pal) {
 export function setHolo(H, on) {
   if (!H.real || H.holoOn === on) return; if (on && H.offOn) setOff(H, false); H.holoOn = on;
   H.model.traverse((o) => { if (o.isMesh) { if (on) { o.userData.mat0 = o.material; o.material = M.cloak; } else if (o.userData.mat0) o.material = o.userData.mat0; o.castShadow = !on; } });
+  if (H.root.userData.rig) H.root.userData.rig.dead = true; /* desde acá la ropa da sombra como cualquier pieza */
   if (H.accG) H.accG.visible = !on;
   if (H.fit) for (const f of H.fit) f.visible = !on;
+  if (H.rigid) for (const m of H.rigid) m.visible = !on;
 }
 /* disfraz: el personaje se convierte en un objeto del lugar */
 const PROPS = ['mesa', 'silla', 'planta', 'lampara', 'sillon', 'heladera', 'tele', 'caja', 'barril', 'tacho', 'cono'];
@@ -5494,6 +5510,121 @@ function makeGlider(pal) {
   glider.position.set(0,2,.063); glider.visible=false;
   return glider;
 }
+/* ---------- ropa y accesorios fijos: pocas piezas para la placa de video ----------
+   Cada prenda, sombrero o cabeza de disfraz va pegada a un hueso y nunca se mueve respecto de él.
+   Se juntan en una sola geometría que sigue a esos huesos con peso 1 (huesos rígidos): se ven y se
+   mueven exactamente igual. Para la imagen se dibuja una pieza por material; para la sombra y el AO,
+   que no miran el color, alcanza con una sola pieza (comparten los mismos datos, no ocupan memoria extra). */
+const _objOBR = THREE.Object3D.prototype.onBeforeRender, _matOBC = THREE.Material.prototype.onBeforeCompile;
+const RISKY_SH = /\bposition\b|\btransformed\b|objectNormal|\buv\b|vUv|modelMatrix|modelViewMatrix/;
+const SH_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+const depthOnlyMats = new Map(), NO_GEO = new THREE.BufferGeometry();
+function depthOnlyMat(side) { let m = depthOnlyMats.get(side); if (!m) depthOnlyMats.set(side, (m = new THREE.MeshBasicMaterial({ color: 0xffffff, shadowSide: side }))); return m; }
+function mergeRigidParts(model, skeleton, h) {
+  if (!skeleton || skeleton.bones.length > 256) return null;
+  model.updateMatrixWorld(true);
+  const boneIdx = new Map(skeleton.bones.map((b, i) => [b, i])), sets = new Map();
+  model.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
+    const m = o.material, g = o.geometry;
+    if (!m || Array.isArray(m) || m.transparent || m.blending !== THREE.NormalBlending || m.isShaderMaterial || !m.visible || m.wireframe) return;
+    if (m.alphaTest > 0 || m.alphaToCoverage || m.displacementMap || (m.clippingPlanes && m.clippingPlanes.length)) return;
+    if (m.onBeforeCompile !== _matOBC && RISKY_SH.test(String(m.onBeforeCompile))) return;
+    if (!g || g.groups.length || Object.keys(g.morphAttributes).length || !g.attributes.position || !g.attributes.normal) return;
+    if (Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute) || (g.index && g.index.isInterleavedBufferAttribute)) return;
+    if (o.onBeforeRender !== _objOBR || o.children.length || o.layers.mask !== 1 || o.userData.depthOnly) return;
+    let p = o, bone = null;
+    while (p && p !== model) { if (!p.visible) return; if (p.isBone && boneIdx.has(p)) { bone = p; break; } p = p.parent; }
+    if (!bone) return;
+    const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + (a.normalized ? 'n' : '') + a.array.constructor.name; }).join(',');
+    let S = sets.get(sig);
+    if (!S) sets.set(sig, (S = []));
+    const side = m.shadowSide ?? SH_SIDE[m.side];
+    S.push({ o, bone, m, cast: o.castShadow, recv: o.receiveShadow, ro: o.renderOrder, side, key: (o.castShadow ? 0 : 1) + '|' + side + '|' + m.id + '|' + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder });
+  });
+  const rig = { main: [], mainCast: [], shadow: [], ao: [], dead: false };
+  const rel = new THREE.Matrix4(), inv = new THREE.Matrix4(), small = skeleton.bones.length <= 255;
+  for (const S of sets.values()) {
+    if (S.length < 2) continue; /* una sola pieza: no se gana nada */
+    S.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const geos = [];
+    for (const it of S) {
+      const g = it.o.geometry.clone();
+      if (!g.index) { const n = g.attributes.position.count, ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); }
+      const bi = boneIdx.get(it.bone);
+      g.applyMatrix4(rel.copy(it.bone.matrixWorld).invert().multiply(it.o.matrixWorld)); /* en coordenadas del hueso */
+      g.applyMatrix4(inv.copy(skeleton.boneInverses[bi]).invert()); /* para el esqueleto que comparte con el cuerpo */
+      const n = g.attributes.position.count, si = small ? new Uint8Array(n * 4) : new Uint16Array(n * 4), sw = new Uint8Array(n * 4);
+      for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 255; }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+      it.count = g.index.count;
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    const sphere = new THREE.Sphere(new THREE.Vector3(0, h * 0.52, 0), h * 1.1);
+    const part = (start, count, mat, name) => {
+      const g = new THREE.BufferGeometry();
+      for (const k in merged.attributes) g.setAttribute(k, merged.attributes[k]);
+      g.setIndex(merged.index); g.setDrawRange(start, count);
+      const sm = new THREE.SkinnedMesh(g, mat);
+      sm.name = name; model.add(sm); sm.bind(skeleton, new THREE.Matrix4()); sm.updateMatrixWorld(true);
+      sm.boundingSphere = sphere.clone().applyMatrix4(inv.copy(sm.matrixWorld).invert());
+      return sm;
+    };
+    /* una pieza por material para la imagen */
+    let at = 0, runStart = 0;
+    for (let i = 0; i < S.length; i++) {
+      const it = S[i];
+      if (i === S.length - 1 || S[i + 1].key !== it.key) {
+        const end = at + it.count, sm = part(runStart, end - runStart, it.m, 'accesorios');
+        sm.castShadow = it.cast; sm.receiveShadow = it.recv; sm.renderOrder = it.ro;
+        rig.main.push(sm); if (it.cast) rig.mainCast.push(sm);
+        runStart = end;
+      }
+      at += it.count;
+    }
+    /* una sola para el AO (todas las piezas) y una por cara de sombra (las que dan sombra, que quedan juntas al principio) */
+    const ao = part(0, at, depthOnlyMat(THREE.FrontSide), 'accesorios-ao');
+    ao.visible = false; ao.castShadow = false; ao.userData.depthOnly = true; rig.ao.push(ao);
+    at = 0; runStart = 0;
+    for (let i = 0; i < S.length; i++) {
+      const it = S[i];
+      if (it.cast && (i === S.length - 1 || !S[i + 1].cast || S[i + 1].side !== it.side)) {
+        const end = at + it.count, sp = part(runStart, end - runStart, depthOnlyMat(it.side), 'accesorios-sombra');
+        sp.visible = false; sp.castShadow = true; sp.userData.depthOnly = true; rig.shadow.push(sp);
+        runStart = end;
+      }
+      at += it.count;
+      if (!it.cast) break;
+    }
+    rig.geo = rig.geo || []; rig.geo.push(merged);
+    /* las piezas sueltas ya no se dibujan: se sacan y sueltan sus datos (la copia unida los tiene) */
+    for (const it of S) { it.o.parent.remove(it.o); it.o.geometry = NO_GEO; }
+  }
+  return rig.main.length ? rig : null;
+}
+/* sombra y AO de los personajes: cambia la ropa por su pieza única mientras se dibuja esa pasada */
+const _rigShown = [], _rigHidden = [];
+function rigSwap(list, pass) {
+  if (!list) return;
+  for (let i = 0; i < list.length; i++) {
+    const R = list[i].userData && list[i].userData.rig;
+    if (!R || R.dead) continue;
+    const H = R.H;
+    if (H.holoOn || H.offOn || H.altOn || !list[i].visible || !H.model.visible) continue;
+    const hide = pass === 'ao' ? R.main : R.mainCast, show = pass === 'ao' ? R.ao : R.shadow;
+    for (const m of hide) if (m.visible) { m.visible = false; _rigHidden.push(m); }
+    for (const m of show) { m.visible = true; _rigShown.push(m); }
+  }
+}
+function rigRestore() {
+  for (const m of _rigHidden) m.visible = true;
+  for (const m of _rigShown) m.visible = false;
+  _rigHidden.length = 0; _rigShown.length = 0;
+}
 export function makeHumanoid(pal, holo = false) {
   if (!HUM.ready) return makeMannequin(pal, holo);
   const bodyK = pal.body || (pal.female ? 'm' : 's');
@@ -5564,7 +5695,12 @@ export function makeHumanoid(pal, holo = false) {
     }
     bones.head.add(acc);
   }
-  return { real: true, root, body, bodyK, model, skins, mixer, acts, bones, gun, gunMount, tool, glider, accG: acc, fit, auraM: Hp.auraM || null, orbG: Hp.orbG || null, blob, gunKey: '', k: src.h / 1.83, held: null, deadT: 0 };
+  root.userData.shadowR = 3.2; root.userData.shadowY = 1.1; /* esfera para descartar su sombra cuando no se ve */
+  const rig = !holo && !pal.rainbow && rigidOn ? mergeRigidParts(model, skins[0] && skins[0].mesh.skeleton, src.h) : null;
+  const rigid = rig ? rig.main : null;
+  const H = { real: true, root, body, bodyK, model, skins, mixer, acts, bones, gun, gunMount, tool, glider, accG: acc, fit, rigid, auraM: Hp.auraM || null, orbG: Hp.orbG || null, blob, gunKey: '', k: src.h / 1.83, held: null, deadT: 0 };
+  if (rig) { rig.H = H; root.userData.rig = rig; }
+  return H;
 }
 /* al terminar la partida: liberar lo que es propio de cada personaje (ropa, disfraz, accesorios, esqueleto);
    la malla del cuerpo, el ala delta y los objetos en mano son compartidos y se quedan */
@@ -5578,6 +5714,8 @@ export function disposeHumanoid(H) {
     if (o.isSkinnedMesh) { if (o.skeleton) o.skeleton.dispose(); return; }
     if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
   });
+  const R = H.root.userData.rig; /* la ropa unida es propia de cada personaje */
+  if (R) { for (const m of [...R.main, ...R.ao, ...R.shadow]) m.geometry.dispose(); for (const g of R.geo || []) g.dispose(); R.geo = null; H.root.userData.rig = null; }
 }
 export const MELEE = new Set(['propulsor', 'nunchakus']);
 const isMelee = (it) => !!(it && it.kind === 'w' && MELEE.has(it.type));
@@ -5737,8 +5875,14 @@ export function poseHumanoid(H, s) {
   H.model.visible = s.dist === undefined || s.dist < 380;
   if (!H.model.visible) return;
   if (s.bot) {
-    H.distant = Q === QUALITY.baja && s.dist > (H.distant ? 42 : 50);
-    for (const { mesh, full } of H.skins) mesh.geometry = H.distant ? distantSkins.get(full) || full : full;
+    /* cada malla pasa a una versión más liviana recién cuando la diferencia es menor a 0,2 píxeles */
+    const d = s.dist;
+    for (const sk of H.skins) {
+      let g = sk.full;
+      if (Q === QUALITY.baja) { const far = distantSkins.get(sk.full); sk.lod = far && d > (sk.lod === 3 ? 42 : 50) ? 3 : 0; if (sk.lod) g = far; }
+      else { const L = skinLods.get(sk.full); if (L) { const h = sk.lod || 0; sk.lod = d > L.d2 * (h === 2 ? 0.94 : 1) ? 2 : d > L.d1 * (h >= 1 ? 0.94 : 1) ? 1 : 0; g = sk.lod === 2 ? L.l2 : sk.lod === 1 ? L.l1 : sk.full; } else sk.lod = 0; }
+      if (sk.mesh.geometry !== g) sk.mesh.geometry = g;
+    }
   }
   if (!s.near) { H.acc = (H.acc || 0) + dt; if (H.acc < 0.1) return; H.mixer.update(H.acc); H.acc = 0; } else H.mixer.update(dt);
   H.body.rotation.set(0, 0, 0); H.body.position.set(0, 0, 0);
@@ -7324,6 +7468,8 @@ export function makeIcons(specs) {
 export function disposeExtras(H) {
   const kill = (o) => o && o.traverse((q) => { if (q.geometry) q.geometry.dispose(); });
   if (H.fit) H.fit.forEach(kill); kill(H.accG);
+  const R = H.root.userData.rig;
+  if (R) { for (const m of [...R.main, ...R.ao, ...R.shadow]) m.geometry.dispose(); for (const g of R.geo || []) g.dispose(); R.geo = null; H.root.userData.rig = null; }
 }
 /* cuadros de un baile para la tienda de emotes */
 export function emoteFrames(H, id, dur, n = 12) {
@@ -8001,11 +8147,12 @@ function buildComposer() {
     const ov = aoPass._overrideVisibility.bind(aoPass), rv = aoPass._restoreVisibility.bind(aoPass), saved = [];
     aoPass._overrideVisibility = () => {
       ov();
+      if (shadowCasters) rigSwap(shadowCasters(), 'ao');
       for (const o of hide()) { saved.push([o, o.visible]); o.visible = false; }
       scene.traverseVisible((o) => { if (o.isSprite || (o.isMesh && o.material && (o.material.transparent || o.material.blending === THREE.AdditiveBlending))) saved.push([o, true]); });
       for (const [o] of saved) o.visible = false;
     };
-    aoPass._restoreVisibility = () => { rv(); for (const [o, v] of saved) o.visible = v; saved.length = 0; };
+    aoPass._restoreVisibility = () => { rv(); for (const [o, v] of saved) o.visible = v; saved.length = 0; rigRestore(); };
     composer.addPass(aoPass);
   }
   if (Q.bloom) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.32, 0.45, 2.4));
@@ -8128,7 +8275,7 @@ export function applyQuality(name, automatic = false) {
     return;
   }
   qName = name; Q = QUALITY[qName];
-  if (Q === QUALITY.baja) prepareDistantSkins();
+  prepareDistantSkins();
   sizeRenderer();
   renderer.shadowMap.autoUpdate = Q !== QUALITY.baja;
   refreshShadow = true;
@@ -8171,11 +8318,210 @@ export async function init(progress) {
   }
   makeMaterials(); fx.init();
   try { await loadHumans(); } catch (e) { console.warn('ECO: no se pudieron cargar los modelos humanos, se usan maniquíes', e); }
+  prepareDistantSkins();
   await car;
   await tick(); makeSky(); progress(++n / total);
   await tick(); makeTerrain(); progress(++n / total);
   await tick(); makeGrass(); makeFlowers(); makeWater(); makeHorizon(); progress(++n / total);
 }
+/* ---------- sombras: solo lo que puede oscurecer algo que se ve ----------
+   La sombra de un objeto cae en la dirección del sol, hasta el piso. Si ese tubo
+   (la esfera del objeto estirada hasta el piso) queda entero fuera de la vista de
+   la cámara, la sombra no toca ningún píxel visible y no hace falta dibujarlo en el
+   mapa de sombras. La prueba es conservadora: la imagen sale igual. */
+let shadowCasters = null, shadowCullOn = true;
+export function setShadowCasters(fn) { shadowCasters = fn; }
+export function setShadowCull(v) { shadowCullOn = !!v; }
+const _scFr = new THREE.Frustum(), _scM = new THREE.Matrix4(), _scS = new THREE.Sphere(), _scB = new THREE.Box3(), _scL = new THREE.Vector3(), _scHidden = [];
+const SH_FLOOR = -30, SH_PAD = 1.2;
+export const shadowStats = { tested: 0, skipped: 0 };
+/* piso más bajo cerca de cada punto (celdas de 12 m, se calcula a medida que se necesita).
+   Una sombra termina donde el rayo del sol toca el piso; usando el punto más bajo de la
+   zona el largo que se calcula nunca es menor que el real. */
+const SF_CELL = 12;
+let sfKind = '', sfN = 0, sfMin = null;
+function cellMin(i, j) {
+  const k = i * sfN + j; let v = sfMin[k];
+  if (v !== v) { /* NaN: todavía no calculada */
+    v = Infinity; const x0 = i * SF_CELL - WORLD / 2, z0 = j * SF_CELL - WORLD / 2;
+    for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) v = Math.min(v, terrainH(x0 + a * SF_CELL / 4, z0 + b * SF_CELL / 4));
+    sfMin[k] = v;
+  }
+  return v;
+}
+let sfNb = null;
+function floorNear(x, z) {
+  if (sfKind !== WORLD_KIND + WORLD) { sfKind = WORLD_KIND + WORLD; sfN = Math.ceil(WORLD / SF_CELL) + 1; sfMin = new Float32Array(sfN * sfN).fill(NaN); sfNb = new Float32Array(sfN * sfN).fill(NaN); }
+  const ci = Math.floor((x + WORLD / 2) / SF_CELL), cj = Math.floor((z + WORLD / 2) / SF_CELL);
+  if (ci < 1 || cj < 1 || ci >= sfN - 1 || cj >= sfN - 1) return SH_FLOOR;
+  const k = ci * sfN + cj; let v = sfNb[k];
+  if (v !== v) { v = Infinity; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) v = Math.min(v, cellMin(i, j)); v -= 2; sfNb[k] = v; }
+  return v;
+}
+export function resetShadowFloor() { sfKind = ''; }
+function shadowLen(c, r) {
+  const top = c.y + r, maxLen = Math.max(0, top - SH_FLOOR) / Math.max(0.1, -_scL.y);
+  if (r > 9) return maxLen; /* objetos grandes: la celda de al lado no alcanza para saber dónde cae, se usa el largo máximo */
+  for (let t = 5; t < maxLen; t += 5) if (top + _scL.y * t < floorNear(c.x + _scL.x * t, c.z + _scL.z * t)) return t + 5;
+  return maxLen;
+}
+function capsuleSeen(c, r, planes) {
+  const len = shadowLen(c, r);
+  const ex = c.x + _scL.x * len, ey = c.y + _scL.y * len, ez = c.z + _scL.z * len;
+  for (let i = 0; i < 6; i++) {
+    const p = planes[i], n = p.normal;
+    if (n.x * c.x + n.y * c.y + n.z * c.z + p.constant < -r && n.x * ex + n.y * ey + n.z * ez + p.constant < -r) return false;
+  }
+  return true;
+}
+function groupSphere(o) {
+  const ud = o.userData;
+  if (ud._shSkip) return null;
+  if (!ud._shS || ud._shN !== o.children.length) {
+    /* grupos con instancias o mallas animadas por huesos se mueven por dentro: no se descartan */
+    let moving = false; o.traverse((q) => { if (q.isInstancedMesh || q.isSkinnedMesh || q.isPoints || (q.isMesh && q.frustumCulled === false)) moving = true; });
+    if (moving) { ud._shSkip = true; return null; }
+    _scB.setFromObject(o);
+    if (_scB.isEmpty()) return null;
+    const s = _scB.getBoundingSphere(new THREE.Sphere());
+    ud._shS = s.applyMatrix4(_scM.copy(o.matrixWorld).invert()); ud._shN = o.children.length;
+  }
+  return _scS.copy(ud._shS).applyMatrix4(o.matrixWorld);
+}
+/* la cámara de este cuadro y la dirección del sol, para preguntar qué se va a dibujar */
+function prepDrawTest(cam) {
+  _scL.copy(sun.target.position).sub(sun.position).normalize();
+  _scFr.setFromProjectionMatrix(_scM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+}
+const _dtC = new THREE.Vector3();
+/* 0: no se dibuja · 1: solo su sombra puede verse · 2: está en pantalla */
+export function drawnSphere(x, y, z, r) {
+  _dtC.set(x, y, z);
+  const planes = _scFr.planes;
+  let inView = true;
+  for (let i = 0; i < 6; i++) { const p = planes[i]; if (p.normal.dot(_dtC) + p.constant < -r) { inView = false; break; } }
+  if (inView) return 2;
+  return capsuleSeen(_dtC, r + SH_PAD, planes) ? 1 : 0;
+}
+let rigidOn = true;
+export function setRigidMerge(v) { rigidOn = !!v; }
+let beforeDraw = null;
+export function setBeforeDraw(fn) { beforeDraw = fn; }
+
+/* ---------- piezas repetidas dibujadas juntas (instancias) ----------
+   El botín del piso y los cofres siguen existiendo pieza por pieza (se mueven, se abren,
+   se esconden igual que antes), pero no se dibujan sueltas: todas las piezas con la misma
+   forma y el mismo material salen en un solo dibujo. Solo se agrupan materiales opacos o
+   aditivos, donde el orden de dibujo no cambia el resultado. */
+const INST_LAYER = 30, instProxies = [], instGroups = new Map();
+let instOn = true;
+export const instStats = { piezas: 0, dibujos: 0 };
+function instOk(m) { return m && !m.isShaderMaterial && (!m.transparent || m.blending === THREE.AdditiveBlending); }
+export function instancify(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.inst || o.isSprite) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    if (!ms.every(instOk)) return;
+    o.userData.inst = true; if (instOn) o.layers.set(INST_LAYER);
+    instProxies.push(o);
+  });
+}
+export function setInstancing(on) {
+  instOn = !!on;
+  for (const o of instProxies) o.layers.set(instOn ? INST_LAYER : 0);
+  for (const G of instGroups.values()) G.im.visible = false;
+}
+const _imV = new THREE.Vector3(), _matIds = new WeakMap();
+let _matSeq = 1;
+const matKey = (m) => { if (!Array.isArray(m)) return m.id; let k = _matIds.get(m); if (!k) { k = 'a' + _matSeq++; _matIds.set(m, k); } return k; };
+function instGroup(o) {
+  const ud = o.userData;
+  if (ud._ikG !== o.geometry || ud._ikM !== o.material || ud._ikF !== (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0) + o.renderOrder * 4) {
+    ud._ikG = o.geometry; ud._ikM = o.material; ud._ikF = (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0) + o.renderOrder * 4;
+    ud._ik = o.geometry.id + '|' + matKey(o.material) + '|' + ud._ikF;
+  }
+  let G = instGroups.get(ud._ik);
+  if (!G) {
+    const im = new THREE.InstancedMesh(o.geometry, o.material, 16);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false; im.matrixAutoUpdate = false; im.castShadow = o.castShadow; im.receiveShadow = o.receiveShadow; im.renderOrder = o.renderOrder;
+    im.count = 0; im.visible = false; im.userData.instGroup = true; scene.add(im);
+    G = { im, n: 0, idle: 0 }; instGroups.set(ud._ik, G);
+  }
+  if (G.n >= G.im.instanceMatrix.count) { /* crece al doble */
+    const old = G.im, im = new THREE.InstancedMesh(old.geometry, old.material, old.instanceMatrix.count * 2);
+    im.instanceMatrix.array.set(old.instanceMatrix.array); Object.assign(im, { frustumCulled: false, matrixAutoUpdate: false, castShadow: old.castShadow, receiveShadow: old.receiveShadow, renderOrder: old.renderOrder });
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.userData.instGroup = true; scene.remove(old); old.dispose(); scene.add(im); G.im = im;
+  }
+  return G;
+}
+function attached(o) { let p = o, vis = 1; while (p) { if (!p.visible) vis = 0; if (p === scene) return vis; p = p.parent; } return -1; } /* -1: fuera de la escena; 0: oculto; 1: se ve */
+function updateInstances() {
+  for (const G of instGroups.values()) G.n = 0;
+  if (!instOn) return;
+  let used = 0;
+  for (let i = instProxies.length - 1; i >= 0; i--) {
+    const o = instProxies[i], a = attached(o);
+    if (a !== 1) {
+      /* fuera de la escena (botín levantado, mundo nuevo): se olvida enseguida, así no retiene el mundo viejo;
+         si vuelve a aparecer se dibuja como una pieza común */
+      if (a === -1) { o.userData.inst = false; o.layers.set(0); instProxies[i] = instProxies[instProxies.length - 1]; instProxies.pop(); }
+      continue;
+    }
+    const g = o.geometry; if (!g) continue;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const mw = o.matrixWorld; _imV.copy(g.boundingSphere.center).applyMatrix4(mw);
+    if (drawnSphere(_imV.x, _imV.y, _imV.z, g.boundingSphere.radius * mw.getMaxScaleOnAxis()) === 0) continue;
+    const G = instGroup(o);
+    G.im.instanceMatrix.array.set(mw.elements, G.n * 16); G.n++; used++;
+  }
+  let draws = 0;
+  for (const [k, G] of instGroups) {
+    const im = G.im; im.count = G.n; im.visible = G.n > 0;
+    if (G.n) {
+      draws++; G.idle = 0;
+      im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, G.n * 16); im.instanceMatrix.needsUpdate = true;
+    } else if (++G.idle > 900) { scene.remove(im); im.dispose(); instGroups.delete(k); }
+  }
+  instStats.piezas = used; instStats.dibujos = draws;
+}
+/* cada esqueleto se calcula una sola vez por cuadro, aunque el AO vuelva a dibujar la escena */
+let drawFrame = 0, inDraw = false; /* inDraw: solo dentro del cuadro del juego (los íconos y bailes de la tienda posan y dibujan varias veces seguidas) */
+const _skelUpdate = THREE.Skeleton.prototype.update;
+THREE.Skeleton.prototype.update = function () { if (inDraw) { if (this._ecoF === drawFrame) return; this._ecoF = drawFrame; } _skelUpdate.call(this); };
+/* las matrices de toda la escena se calculan una sola vez por cuadro (antes, una vez por pasada) */
+scene.matrixWorldAutoUpdate = false;
+const _smRender = renderer.shadowMap.render.bind(renderer.shadowMap);
+/* El AO vuelve a dibujar la escena y three.js recalculaba el mapa de sombras otra vez, idéntico y sin
+   usarlo (el AO no lleva luces). Ahora se calcula una sola vez por cuadro para la misma escena y luz. */
+let _smFrame = -1, _smScene = null, _smLight = null;
+renderer.shadowMap.render = function (lights, sc, cam) {
+  if (lights.length) {
+    if (_smFrame === drawFrame && _smScene === sc && _smLight === lights[0] && sc === scene) return;
+    _smFrame = drawFrame; _smScene = sc; _smLight = lights[0];
+  }
+  const list = shadowCullOn && shadowCasters && cam && cam.isPerspectiveCamera && lights.length ? shadowCasters() : null;
+  if (list) {
+    prepDrawTest(cam);
+    const planes = _scFr.planes;
+    let t = 0;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      if (!o.visible || o.isInstancedMesh || o.isSkinnedMesh || o.frustumCulled === false) continue;
+      const ud = o.userData;
+      let S;
+      if (ud.shadowR) { const k = Math.max(o.scale.x, o.scale.y, o.scale.z); _scS.center.setFromMatrixPosition(o.matrixWorld); _scS.center.y += ud.shadowY * k; _scS.radius = ud.shadowR * k; S = _scS; }
+      else if (o.isMesh) { if (!o.castShadow && !o.children.length) continue; const g = o.geometry; if (!g) continue; if (!g.boundingSphere) g.computeBoundingSphere(); S = _scS.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); }
+      else if (o.isGroup || o.type === 'Object3D') { S = groupSphere(o); if (!S) continue; }
+      else continue;
+      t++;
+      if (!capsuleSeen(S.center, S.radius + SH_PAD, planes)) { o.visible = false; _scHidden.push(o); }
+    }
+    shadowStats.tested = t; shadowStats.skipped = _scHidden.length;
+  }
+  if (sc === scene && shadowCasters && lights.length) rigSwap(shadowCasters(), 'sombra');
+  try { _smRender(lights, sc, cam); } finally { rigRestore(); for (const o of _scHidden) o.visible = true; _scHidden.length = 0; }
+};
 export function render(dt, time, playerPos) {
   shaderTime.value = time;
   if (sky) { sky.position.copy(camera.position); sky.material.uniforms.time.value = time; }
@@ -8200,6 +8546,13 @@ export function render(dt, time, playerPos) {
   for (const m of farCull) { const bs = m.geometry.boundingSphere; m.visible = cp.distanceTo(bs.center) - bs.radius < m.userData.far * Q.farK; }
   impU.uLod.value = Q.lod;
   for (const m of lodCull) m.visible = Math.hypot(cp.x - m.userData.cx, cp.z - m.userData.cz) < Q.lod;
-  composer.render(dt);
+  drawFrame++;
+  camera.updateMatrixWorld();
+  prepDrawTest(camera);
+  if (beforeDraw) beforeDraw();
+  scene.updateMatrixWorld();
+  updateInstances();
+  inDraw = true;
+  try { composer.render(dt); } finally { inDraw = false; }
 }
 export const rnd = rng;

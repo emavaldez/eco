@@ -8,6 +8,7 @@ import { ECO_COURSES, ECO_MISSIONS, ECO_OPENERS, ECO_ITEM_NAME } from './eco-mis
 import { VARIANTS, VARIANT_BY } from './modos.js';
 import * as I18N from './i18n.js';
 I18N.setLang(I18N.detect(), false);
+GX.setShadowCasters(() => (world ? world.children : null));
 
 /* =========================================================
    ECO — juegos sin violencia en una isla (y una ciudad) gigante
@@ -1041,7 +1042,7 @@ function addChest(x, z, kind = 'chest', rot = rand(0, Math.PI * 2), tier = 0, yI
     balloon = GX.makeCargoChute();
     g.add(balloon); g.position.y = y + 90;
   }
-  world.add(g);
+  world.add(g); GX.instancify(g);
   const ch = { g, pivot, glow, x, z, y, rot, kind, tier, modelTier, base, lid, detailed: false, open: false, openT: 0, falling: kind === 'supply', balloon, indoor: yIn !== undefined, region: yIn !== undefined ? regionAt(x, y + 0.1, z) : null };
   chests.push(ch); return ch;
 }
@@ -1054,7 +1055,7 @@ function spawnLoot(item, x, z, y) {
   const mm = GX.itemMesh(item), bs = mm.geometry.boundingSphere; mm.scale.setScalar(Math.min(2.3, 0.62 / Math.max(0.05, bs ? bs.radius : 0.2))); model.add(mm);
   const gl = glowSprite(RAR[item.rar].h, item.rar >= 3 ? 2.2 : 1.4, 0.32); gl.position.y = 0.7; g.add(gl);
   if (item.rar >= 3) { const beam = new THREE.Mesh(BEAM, beamMats[item.rar]); beam.position.y = 3; if (regionAt(x, y + 0.1, z)) { beam.scale.y = 0.45; beam.position.y = 1.35; } g.add(beam); }
-  world.add(g);
+  world.add(g); GX.instancify(g);
   const L = { item, g, model, x, z, y, alive: true, ph: rand(0, 6), region: regionAt(x, y + 0.1, z) };
   loot.push(L); return L;
 }
@@ -4817,15 +4818,32 @@ function animChar(c, dt) {
   }
   if (c.fly && ground && !c.onGround) { /* volando: piernas quietas */ }
   if (c.recoilT > 0) c.recoilT = Math.max(0, c.recoilT - dt * 6);
-  GX.poseHumanoid(H, {
+  const S = {
     bot: !c.isPlayer && !c.isClone,
     dt: c.iceT > 0 ? 0 : dt, near, dist: camD, swim: !!c.swimming, phase: c.phase, speed: c.onGround ? sp : c.fly ? 0 : 0, t: time + c.id, idle: sp < 0.5, state: c.state, dead: 0,
     balloons: c.balG?.visible, hover: c.hovG?.visible, umbrella: c.umbG?.visible ? c.umbG.position : null,
     armed: false, aim: c.isPlayer ? pitch * 0.3 : 0, reload: 0, recoil: c.recoilT || 0, using: false, tool: true,
     swing: c.swingT > 0 ? Math.sin((1 - c.swingT / (c.swingDur || 0.42)) * Math.PI) : 0, emote: c.emote,
     air: c.state === 'ground' && !c.onGround && !c.fly && !c.swimming && c.alive && c.frozenT <= 0, vy: c.vel.y, fwd: sp,
-  });
+  };
+  /* si no se dibuja (ni él ni su sombra) no hace falta moverle los huesos: se pone al día justo antes de aparecer */
+  if (H.offscreen && !c.isPlayer) { H.pendDt = (H.pendDt || 0) + S.dt; H.pendS = S; return; }
+  if (H.pendDt) { S.dt += H.pendDt; H.pendDt = 0; H.pendS = null; }
+  GX.poseHumanoid(H, S);
 }
+/* antes de dibujar: quién se ve y quién se tiene que poner al día */
+GX.setBeforeDraw(() => {
+  if (state !== 'playing' && state !== 'over') return;
+  for (const c of everyone) {
+    const H = c.h; if (!H || !H.root) continue;
+    if (c.isPlayer || !H.root.visible) { H.offscreen = !c.isPlayer && !H.root.visible; continue; }
+    if (H.model && camera.position.distanceTo(c.pos) >= 380) { H.model.visible = false; H.offscreen = true; continue; } /* tan lejos no se dibuja */
+    const k = Math.max(H.root.scale.x, H.root.scale.y, H.root.scale.z, 1);
+    const seen = GX.drawnSphere(c.pos.x, c.pos.y + 1.1 * k, c.pos.z, 3.2 * k) > 0;
+    if (seen && H.pendS) { const S = H.pendS; S.dt = H.pendDt; H.pendDt = 0; H.pendS = null; H.root.updateMatrixWorld(true); GX.poseHumanoid(H, S); }
+    H.offscreen = !seen;
+  }
+});
 
 /* ---------- cámara ---------- */
 let camShake = 0, lobbyT = 0;

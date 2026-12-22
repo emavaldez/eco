@@ -95,4 +95,16 @@ three.js se carga desde jsDelivr (versión 0.187.0). Los personajes están en `m
 - `cloud.js` y `cloud-config.js`: login con Firebase y guardado en la cuenta.
 - `firebase/`: las reglas de seguridad de la base (`firestore.rules`) y cómo crear el proyecto. Vercel no la publica (`.vercelignore`).
 
+## Rendimiento
+
+El cuadro se arma con menos trabajo sin cambiar la imagen (`gfx.js`):
+
+- La sombra del sol se calcula una sola vez por cuadro (antes se repetía en la pasada del AO) y solo para lo que puede proyectar sombra dentro de la vista.
+- La ropa, los sombreros y las cabezas de disfraz de cada personaje van unidos en una pieza por material que sigue a los huesos; para la sombra y el AO alcanza con una sola pieza.
+- El botín y los cofres iguales se dibujan juntos (instancias).
+- Los personajes lejanos usan versiones con menos triángulos cuya diferencia mide menos de un cuarto de píxel, y los que no se ven ni dan sombra no mueven los huesos hasta que vuelven a aparecer.
+- Matrices y esqueletos se calculan una vez por cuadro.
+
+`GX.setShadowCull`, `GX.setRigidMerge` y `GX.setInstancing` apagan cada parte para comparar.
+
 Para desplegar en Vercel no hace falta configurar nada: importá el repositorio y cada `git push` publica una versión nueva.
